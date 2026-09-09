@@ -1,0 +1,217 @@
+---
+name: purchase-approval-frontend
+description: >-
+  Scaffolds a Purchase Approval web frontend with Next.js (Static Export) or
+  Vite (React), Tailwind CSS, React Hook Form, TanStack Query (React Query) for
+  API state management and caching, responsive decoupled React components, a
+  default empty layout with header and Home / Profile / Settings pages, JWT
+  register/login with token verification, proper providers, standard tests,
+  React Query loading states for approval queues, receipt photo upload with
+  browser-image-compression, and strict TypeScript interfaces for all API
+  payloads. Use when creating this frontend, a Next.js
+  static-export SPA, a Vite React purchase-approval UI, or when the user asks
+  for this stack.
+---
+
+# Purchase Approval Frontend
+
+This file is a **spec for a future agent**. Follow it to scaffold the app. Do not invent alternate libraries. Do not scaffold in the same turn this skill is only being authored.
+
+Read supporting files only as needed:
+
+- Install and config (Vite vs Next.js) → [stack-setup.md](stack-setup.md)
+- Providers, layout, auth, decoupled components → [architecture.md](architecture.md)
+- Strict API payload interfaces → [api-types.md](api-types.md)
+- Approval queues + React Query loading states → [approval-queues.md](approval-queues.md)
+- Required tests → [tests.md](tests.md)
+
+## Host choice
+
+**Default: Next.js (Static Export)** — App Router, `output: "export"`, client-side data via React Query.
+
+**Escape hatch: Vite (React)** — if the user names Vite, an SPA without Next, or wants `index.html` + React Router.
+
+Shared application code (types, api client, auth, forms, queues, presentational components) is the same. Only the shell differs: Next.js `src/app/**` vs Vite `react-router`.
+
+Do **not** mix hosts. Do **not** use Next.js server features that static export forbids (Server Actions, cookies, redirects config, proxy/middleware, ISR, default `next/image` optimizer, dynamic Route Handlers). Do **not** use axios, Redux, SWR, TanStack Router, or Pages Router.
+
+Versions observed 2026-09 (npm latest at research time): Next.js **16.3.x**, Vite **8.x**, React **19.2.x**, Tailwind CSS **v4**, TanStack Query **5.101.x**, React Hook Form **7.83.x**, `@hookform/resolvers` **5.5.x**. Always prefer official CLIs and `@latest` over pinning patches in generated docs.
+
+Official sources:
+
+- https://nextjs.org/docs/app/guides/static-exports
+- https://nextjs.org/docs/app/api-reference/cli/create-next-app
+- https://vite.dev/guide/
+- https://tailwindcss.com/docs/installation/framework-guides/nextjs
+- https://tailwindcss.com/docs/installation/using-vite
+- https://tanstack.com/query/latest/docs/framework/react/guides/queries
+- https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr
+- https://react-hook-form.com/get-started
+- https://vitest.dev/guide/
+
+## Locked stack
+
+| Layer | Choice |
+| --- | --- |
+| UI | React 19 + TypeScript (`strict`) |
+| Host | Next.js 16 App Router **static export** **or** Vite 8 `react-ts` |
+| Styling | Tailwind CSS v4 (`@import "tailwindcss"`) |
+| Forms | React Hook Form + Zod + `@hookform/resolvers` |
+| Data | `@tanstack/react-query` (`QueryClientProvider`) |
+| HTTP | `fetch` wrapper in `src/lib/api-client.ts` (no axios); `postForm` for receipt photos |
+| Images | `browser-image-compression` for receipt photos (≤ 1 MB / 1920px when the library loads) |
+| Auth | JWT Bearer register/login + `GET /api/v1/auth/me` verification |
+| Tests | Vitest + jsdom + React Testing Library + jest-dom + user-event |
+
+Build responsive, decoupled React components.
+
+Include a default empty layout with a header and Home, Profile, and Settings pages.
+
+Include standard JWT register/login with token verification.
+
+Implement React Query to handle loading states for the approval queues.
+
+Ensure strict TypeScript interfaces for all API payloads.
+
+## Workflow
+
+Copy and track:
+
+```
+Progress:
+- [ ] Pick host (Next static export default, or Vite)
+- [ ] Scaffold + Tailwind v4 + TypeScript strict
+- [ ] Providers in the required order
+- [ ] Empty layout + Header + Home / Profile / Settings
+- [ ] JWT register / login / token verification + guards
+- [ ] Strict API interfaces in src/types/api.ts
+- [ ] Approval queues with React Query pending / error / empty / refetch UI
+- [ ] Buyer receipt photo: compress + multipart `POST .../receipt` (no typed URL)
+- [ ] Standard tests + vitest run passing
+```
+
+1. Scaffold with the official CLI for the chosen host. Follow [stack-setup.md](stack-setup.md).
+2. Implement file tree, provider order, layout, and auth from [architecture.md](architecture.md).
+3. Add payload types from [api-types.md](api-types.md). Every `api.get/post` call uses those types — no `any`.
+4. Build queues from [approval-queues.md](approval-queues.md). Queue pages own `useQuery`; presentational components receive data only.
+5. Write tests from [tests.md](tests.md). Run `npx vitest run` before declaring done.
+6. Ship `.env.example`. Never commit secrets.
+
+## File tree (required)
+
+Shared under `src/` on both hosts:
+
+```
+src/
+  app/providers.tsx
+  components/
+    layout/app-layout.tsx
+    layout/header.tsx
+    query-status.tsx          # pending / error / empty / refetch
+    status-badge.tsx
+  features/auth/
+    auth-provider.tsx
+    use-auth.ts
+    protected-route.tsx
+    guest-route.tsx
+    login-form.tsx
+    register-form.tsx
+    schemas.ts
+  features/queues/
+    queue-list.tsx            # presentational
+    queue-card.tsx            # presentational
+    use-queue.ts              # useQuery wrapper
+    query-keys.ts
+  lib/
+    api-client.ts
+    auth-storage.ts
+    query-client.ts
+    env.ts
+    compress-receipt.ts       # browser-image-compression wrapper
+    datetime.ts               # formatYangon — Asia/Yangon date and time
+  types/
+    api.ts                    # all request/response interfaces
+  pages/                      # Vite: route elements. Next: re-export from app/
+    home-page.tsx
+    profile-page.tsx
+    settings-page.tsx
+    login-page.tsx
+    register-page.tsx
+    queues/
+      manager-queue-page.tsx
+      boss-queue-page.tsx
+      buyer-queue-page.tsx
+      finance-queue-page.tsx
+  test/
+    setup.ts
+    render.tsx
+```
+
+**Next.js extra** (`src/app/`): `layout.tsx`, `globals.css`, `page.tsx`, `profile/page.tsx`, `settings/page.tsx`, `login/page.tsx`, `register/page.tsx`, `queues/manager/page.tsx`, `queues/boss/page.tsx`, `queues/buyer/page.tsx`, `queues/finance/page.tsx`. Those files are thin wrappers around `src/pages/*`. Root layout wraps `AppProviders` + `AppLayout`.
+
+**Vite extra**: `src/main.tsx`, `src/index.css`, `src/app/router.tsx`. `AppLayout` uses `<Outlet />`.
+
+Colocate `*.test.ts(x)` next to the unit under test.
+
+## Provider order (required)
+
+```
+StrictMode
+  QueryClientProvider     // src/lib/query-client.ts
+    AuthProvider          // JWT session + /me verification
+      children            // router (Vite) or AppLayout + pages (Next)
+```
+
+Next.js: `src/app/providers.tsx` is `'use client'`. Mount it from the root Server Component layout. Do not put `QueryClientProvider` directly in a Server Component.
+
+Vite: create the router **once** at module scope. `AuthProvider` must not call `useNavigate` (it sits above the router). Route guards handle redirects.
+
+## Pages
+
+Empty shell: `AppLayout` = `Header` + `<main>{children}</main>`. No sidebar, no dummy widgets.
+
+| Path | Page | Access |
+| --- | --- | --- |
+| `/` | Home | public |
+| `/profile` | Profile | authenticated |
+| `/settings` | Settings | authenticated |
+| `/login` | Login | guest |
+| `/register` | Register | guest |
+| `/queues/manager` | Manager (first-line) queue | role `MANAGER` |
+| `/queues/boss` | Boss queue | role `BOSS` |
+| `/queues/buyer` | Buyer queue | role `BUYER` |
+| `/queues/finance` | Over-budget / manual finance queue | role `MANAGER` (Finance Manager — same person as first-line review) |
+
+Header: app name, nav (Home, Profile, Settings), role-filtered queue links, auth actions (Login + Register, or Logout). **`MANAGER` is the Finance Manager** — show both `/queues/manager` and `/queues/finance`. Do not invent a `FINANCE` role. Responsive: row on `md+`, stacked/wrapped on small screens.
+
+Home / Profile / Settings stay empty on purpose (heading + one-line description). Profile may show `user.name` / `user.email` / `user.role`. Queue pages are the data-heavy surfaces.
+
+## Auth contract
+
+Align with the backend starter (`/api/v1`):
+
+```
+POST /api/v1/auth/register  { name, email, password }  → { user, accessToken }
+POST /api/v1/auth/login     { email, password }        → { user, accessToken }
+GET  /api/v1/auth/me        Authorization: Bearer <token>  → { user }
+```
+
+`user` is `{ id, name, email, role, isActive }`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. `MANAGER` is the Finance Manager. `ADMIN` is identity-only (users). `BOSS` can also manage users. There is no `FINANCE` or `EMPLOYEE` role in v1. Register creates `BUYER`. Header: Admin and Boss get a Users link (`/users`).
+
+On boot, if a stored token exists, verify it with `/me`. 401 clears the session. Attach `Authorization: Bearer <token>` on every API call after login. Persist the access token in `sessionStorage` (key `accessToken`). Guard `window` (Next prerender + jsdom). Do not add refresh-token machinery unless the user asks. Do not decode JWT for authorization.
+
+## Definition of done
+
+- `npm run build` and `npx vitest run` succeed
+- Next host: `output: "export"` and build emits `out/` (no server features)
+- Unauthenticated `/profile` and `/settings` redirect to `/login`
+- Authenticated `/login` and `/register` redirect to `/`
+- Wrong-role queue routes redirect to `/`
+- Register and login forms validate with Zod + React Hook Form
+- Token verification runs on startup via `/me`
+- Each approval queue renders pending, error, empty, and success states via React Query
+- Every API helper is typed with interfaces from `src/types/api.ts`
+- Components that display queue data do not call `fetch` or `useQuery`
+- Buyer logs a receipt as **multipart photo + amount**, not a typed URL; compress runs when `browser-image-compression` is available
+- Timestamps use `formatYangon` (date and time, `Asia/Yangon`). CSV export downloads are authenticated blobs, not JSON
+- User-facing copy is **English only** (`lang="en"`). No language toggle.

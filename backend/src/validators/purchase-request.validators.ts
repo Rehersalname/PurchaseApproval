@@ -1,0 +1,107 @@
+import type { Request } from "express"
+import { body, param, query } from "express-validator"
+import { HttpError } from "../utils/http-error"
+
+const RECEIPT_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"]
+const MAX_RECEIPT_BYTES = 5 * 1024 * 1024
+
+export const createPurchaseRequestValidators = [
+  body("title")
+    .trim()
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.titleRequired")),
+  body("budgetAmount")
+    .isFloat({ min: 0 })
+    .withMessage((_value, { req }) => req.t("validation.budgetAmountInvalid"))
+    .toFloat(),
+  body("description").optional({ nullable: true }).isString(),
+  body("currency")
+    .optional()
+    .isIn(["MMK"])
+    .withMessage((_value, { req }) => req.t("validation.currencyInvalid")),
+  body("submit").optional().isBoolean().toBoolean(),
+]
+
+export const patchPurchaseRequestValidators = [
+  param("id").notEmpty(),
+  body("title")
+    .optional()
+    .trim()
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.titleRequired")),
+  body("budgetAmount")
+    .optional()
+    .isFloat({ min: 0 })
+    .withMessage((_value, { req }) => req.t("validation.budgetAmountInvalid"))
+    .toFloat(),
+  body("description").optional({ nullable: true }).isString(),
+  body("currency")
+    .optional()
+    .isIn(["MMK"])
+    .withMessage((_value, { req }) => req.t("validation.currencyInvalid")),
+]
+
+export const idParamValidators = [param("id").notEmpty()]
+
+export const reviewValidators = [
+  param("id").notEmpty(),
+  body("decision")
+    .isIn(["APPROVE", "REJECT"])
+    .withMessage((_value, { req }) => req.t("validation.decisionInvalid")),
+  body("note").optional({ nullable: true }).isString(),
+]
+
+export const manualReviewValidators = [
+  param("id").notEmpty(),
+  body("note")
+    .trim()
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.noteRequired")),
+]
+
+export const listPurchaseRequestValidators = [
+  query("status").optional().isString(),
+  query("submitterId").optional().isString(),
+  query("createdFrom").optional().isISO8601(),
+  query("createdTo").optional().isISO8601(),
+  query("updatedFrom").optional().isISO8601(),
+  query("updatedTo").optional().isISO8601(),
+  query("closedFrom").optional().isISO8601(),
+  query("closedTo").optional().isISO8601(),
+]
+
+export const receiptValidators = [
+  param("id").notEmpty(),
+  body("amount")
+    .isFloat({ min: 0 })
+    .withMessage((_value, { req }) => req.t("validation.amountInvalid"))
+    .toFloat(),
+  (req: Request, _res: unknown, next: (err?: unknown) => void) => {
+    const file = req.file
+    if (!file) {
+      next(
+        new HttpError(422, "VALIDATION_ERROR", [
+          { path: "receipt", msg: req.t("validation.receiptRequired") },
+        ]),
+      )
+      return
+    }
+    if (!RECEIPT_MIME_TYPES.includes(file.mimetype)) {
+      next(
+        new HttpError(422, "VALIDATION_ERROR", [
+          { path: "receipt", msg: req.t("validation.receiptTypeInvalid") },
+        ]),
+      )
+      return
+    }
+    if (file.size > MAX_RECEIPT_BYTES) {
+      next(
+        new HttpError(422, "VALIDATION_ERROR", [
+          { path: "receipt", msg: req.t("validation.receiptTooLarge") },
+        ]),
+      )
+      return
+    }
+    next()
+  },
+]

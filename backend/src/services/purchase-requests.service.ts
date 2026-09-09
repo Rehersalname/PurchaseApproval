@@ -1,0 +1,560 @@
+import type { Prisma, PurchaseRequest, PurchaseRequestStatus as DbStatus } from "@prisma/client"
+import { prisma } from "../db/prisma"
+import { checkFinanceVariance } from "../domain/finance-variance"
+import {
+  applyTransition,
+  canTransition,
+  type FsmEvent,
+  type PurchaseRequestStatus,
+} from "../domain/purchase-fsm"
+import { HttpError } from "../utils/http-error"
+import { toCsv } from "../utils/csv"
+import { formatYangon, formatYangonOrEmpty } from "../utils/datetime"
+import { notifyRole, notifyUsers } from "./notifications.service"
+import { postCloseToLedger } from "./ledger.service"
+import { deleteReceiptFile, openReceiptStream, saveReceiptFile } from "./receipt-storage"
+
+const STATUSES: PurchaseRequestStatus[] = [
+  "SUBMITTED",
+  "PENDING_MANAGER",
+  "PENDING_BOSS",
+  "APPROVED_READY",
+  "RECEIPT_LOGGED",
+  "FINANCE_REVIEW",
+  "MANUAL_REVIEW",
+  "CLOSED",
+]
+
+const submitterSelect = { id: true, name: true, role: true } as const
+
+type RequestWithSubmitter = PurchaseRequest & {
+  submitter: { id: string; name: string; role: string }
+}
+
+type EventWithActor = {
+  id: string
+  event: string
+  fromStatus: DbStatus
+  toStatus: DbStatus
+  note: string | null
+  createdAt: Date
+  actorId: string | null
+  actor: { name: string; role: string } | null
+}
+
+export type PurchaseRequestFilters = {
+  status?: string
+  submitterId?: string
+  createdFrom?: string
+  createdTo?: string
+  updatedFrom?: string
+  updatedTo?: string
+  closedFrom?: string
+  closedTo?: string
+}
+
+function applyFsm(from: PurchaseRequestStatus, event: FsmEvent): PurchaseRequestStatus {
+  if (!canTransition(from, event)) {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+  return applyTransition(from, event)
+}
+
+function isStatus(value: string): value is PurchaseRequestStatus {
+  return STATUSES.includes(value as PurchaseRequestStatus)
+}
+
+function publicReceiptUrl(id: string, stored: string | null): string | null {
+  if (!stored) {
+    return null
+  }
+  return `/api/v1/purchase-requests/${id}/receipt-file`
+}
+
+function toPublicPurchaseRequest(
+  row: RequestWithSubmitter,
+  events?: EventWithActor[],
+) {
+  return {
+    id: row.id,
+    submitterId: row.submitterId,
+    submitterName: row.submitter.name,
+    title: row.title,
+    description: row.description,
+    budgetAmount: Number(row.budgetAmount),
+    amount: row.amount === null ? null : Number(row.amount),
+    currency: row.currency,
+    receiptUrl: publicReceiptUrl(row.id, row.receiptUrl),
+    receiptMimeType: row.receiptMimeType,
+    receiptOriginalName: row.receiptOriginalName,
+    status: row.status,
+    reviewerNote: row.reviewerNote,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    closedAt: row.closedAt ? row.closedAt.toISOString() : null,
+    ...(events
+      ? {
+          events: events.map((item) => ({
+            id: item.id,
+            event: item.event,
+            fromStatus: item.fromStatus,
+            toStatus: item.toStatus,
+            note: item.note,
+            createdAt: item.createdAt.toISOString(),
+            actorId: item.actorId,
+            actorName: item.actor?.name ?? "System",
+            actorRole: item.actor?.role ?? "SYSTEM",
+          })),
+        }
+      : {}),
+  }
+}
+
+function buildWhere(filters: PurchaseRequestFilters): Prisma.PurchaseRequestWhereInput {
+  const where: Prisma.PurchaseRequestWhereInput = {}
+  if (filters.status) {
+    if (!isStatus(filters.status)) {
+      throw new HttpError(422, "VALIDATION_ERROR", [
+        { path: "status", msg: "Invalid status" },
+      ])
+    }
+    where.status = filters.status
+  }
+  if (filters.submitterId) {
+    where.submitterId = filters.submitterId
+  }
+  if (filters.createdFrom || filters.createdTo) {
+    where.createdAt = {
+      ...(filters.createdFrom ? { gte: new Date(filters.createdFrom) } : {}),
+      ...(filters.createdTo ? { lte: new Date(filters.createdTo) } : {}),
+    }
+  }
+  if (filters.updatedFrom || filters.updatedTo) {
+    where.updatedAt = {
+      ...(filters.updatedFrom ? { gte: new Date(filters.updatedFrom) } : {}),
+      ...(filters.updatedTo ? { lte: new Date(filters.updatedTo) } : {}),
+    }
+  }
+  if (filters.closedFrom || filters.closedTo) {
+    where.closedAt = {
+      ...(filters.closedFrom ? { gte: new Date(filters.closedFrom) } : {}),
+      ...(filters.closedTo ? { lte: new Date(filters.closedTo) } : {}),
+    }
+  }
+  return where
+}
+
+async function loadRequest(id: string): Promise<RequestWithSubmitter> {
+  const row = await prisma.purchaseRequest.findUnique({
+    where: { id },
+    include: { submitter: { select: submitterSelect } },
+  })
+  if (!row) {
+    throw new HttpError(404, "NOT_FOUND")
+  }
+  return row
+}
+
+async function recordTransition(
+  tx: Prisma.TransactionClient,
+  input: {
+    request: PurchaseRequest
+    event: FsmEvent
+    actorId: string | null
+    note?: string | null
+    extraData?: Prisma.PurchaseRequestUpdateInput
+  },
+): Promise<PurchaseRequest> {
+  const from = input.request.status as PurchaseRequestStatus
+  const to = applyFsm(from, input.event)
+  const closedAt =
+    to === "CLOSED" && !input.request.closedAt
+      ? new Date()
+      : input.request.closedAt
+  const updated = await tx.purchaseRequest.update({
+    where: { id: input.request.id },
+    data: {
+      status: to,
+      ...(input.note !== undefined ? { reviewerNote: input.note } : {}),
+      ...(to === "CLOSED" ? { closedAt } : {}),
+      ...input.extraData,
+    },
+  })
+  await tx.purchaseRequestEvent.create({
+    data: {
+      purchaseRequestId: input.request.id,
+      actorId: input.actorId,
+      event: input.event,
+      fromStatus: from,
+      toStatus: to,
+      note: input.note ?? null,
+    },
+  })
+  if (to === "CLOSED") {
+    await postCloseToLedger(tx, updated)
+  }
+  return updated
+}
+
+async function afterStatusNotifications(
+  tx: Prisma.TransactionClient,
+  request: PurchaseRequest,
+  event: FsmEvent,
+): Promise<void> {
+  if (event === "MANAGER_REJECT" || event === "BOSS_REJECT") {
+    await notifyUsers(tx, {
+      userIds: [request.submitterId],
+      type: "RESUBMIT_REQUIRED",
+      purchaseRequestId: request.id,
+      title: "Resubmit required",
+      body: `Your purchase request "${request.title}" was rejected. Please edit and resubmit.`,
+    })
+    return
+  }
+  if (request.status === "PENDING_MANAGER") {
+    await notifyRole(tx, "MANAGER", {
+      type: "ACTION_REQUIRED",
+      purchaseRequestId: request.id,
+      title: "Manager review required",
+      body: `Purchase request "${request.title}" is waiting for Finance Manager review.`,
+    })
+  }
+  if (request.status === "PENDING_BOSS") {
+    await notifyRole(tx, "BOSS", {
+      type: "ACTION_REQUIRED",
+      purchaseRequestId: request.id,
+      title: "Boss review required",
+      body: `Purchase request "${request.title}" is waiting for Boss review.`,
+    })
+  }
+  if (request.status === "APPROVED_READY") {
+    await notifyUsers(tx, {
+      userIds: [request.submitterId],
+      type: "ACTION_REQUIRED",
+      purchaseRequestId: request.id,
+      title: "Ready to buy",
+      body: `Purchase request "${request.title}" is approved. Log the receipt when purchased.`,
+    })
+  }
+  if (request.status === "MANUAL_REVIEW") {
+    await notifyRole(tx, "MANAGER", {
+      type: "ACTION_REQUIRED",
+      purchaseRequestId: request.id,
+      title: "Manual finance review required",
+      body: `Purchase request "${request.title}" is over budget and needs a close note.`,
+    })
+  }
+}
+
+export async function listPurchaseRequests(filters: PurchaseRequestFilters) {
+  const items = await prisma.purchaseRequest.findMany({
+    where: buildWhere(filters),
+    include: { submitter: { select: submitterSelect } },
+    orderBy: { createdAt: "desc" },
+  })
+  return { items: items.map((row) => toPublicPurchaseRequest(row)) }
+}
+
+export async function exportPurchaseRequestsCsv(filters: PurchaseRequestFilters): Promise<string> {
+  const { items } = await listPurchaseRequests(filters)
+  return toCsv(
+    [
+      "id",
+      "title",
+      "status",
+      "submitterName",
+      "budgetAmountMMK",
+      "amountMMK",
+      "currency",
+      "createdAt",
+      "updatedAt",
+      "closedAt",
+    ],
+    items.map((item) => [
+      item.id,
+      item.title,
+      item.status,
+      item.submitterName,
+      item.budgetAmount,
+      item.amount ?? "",
+      item.currency,
+      formatYangon(item.createdAt),
+      formatYangon(item.updatedAt),
+      formatYangonOrEmpty(item.closedAt),
+    ]),
+  )
+}
+
+export async function getPurchaseRequest(id: string) {
+  const row = await prisma.purchaseRequest.findUnique({
+    where: { id },
+    include: {
+      submitter: { select: submitterSelect },
+      events: {
+        orderBy: { createdAt: "asc" },
+        include: { actor: { select: { name: true, role: true } } },
+      },
+    },
+  })
+  if (!row) {
+    throw new HttpError(404, "NOT_FOUND")
+  }
+  return { purchaseRequest: toPublicPurchaseRequest(row, row.events) }
+}
+
+export async function createPurchaseRequest(
+  actor: { userId: string; role: string },
+  input: {
+    title: string
+    description?: string | null
+    budgetAmount: number
+    currency?: string
+    submit?: boolean
+  },
+) {
+  if (actor.role !== "BUYER") {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  const created = await prisma.$transaction(async (tx) => {
+    let row = await tx.purchaseRequest.create({
+      data: {
+        submitterId: actor.userId,
+        title: input.title,
+        description: input.description ?? null,
+        budgetAmount: input.budgetAmount,
+        currency: input.currency ?? "MMK",
+        status: "SUBMITTED",
+      },
+    })
+    if (input.submit) {
+      row = await recordTransition(tx, {
+        request: row,
+        event: "SUBMIT",
+        actorId: actor.userId,
+      })
+      await afterStatusNotifications(tx, row, "SUBMIT")
+    }
+    return row
+  })
+  const loaded = await loadRequest(created.id)
+  return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+}
+
+export async function patchPurchaseRequest(
+  actor: { userId: string; role: string },
+  id: string,
+  input: {
+    title?: string
+    description?: string | null
+    budgetAmount?: number
+    currency?: string
+  },
+) {
+  const row = await loadRequest(id)
+  if (actor.role !== "BUYER" || row.submitterId !== actor.userId) {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  if (row.status !== "SUBMITTED") {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+  const updated = await prisma.purchaseRequest.update({
+    where: { id },
+    data: {
+      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.budgetAmount !== undefined ? { budgetAmount: input.budgetAmount } : {}),
+      ...(input.currency !== undefined ? { currency: input.currency } : {}),
+    },
+    include: { submitter: { select: submitterSelect } },
+  })
+  return { purchaseRequest: toPublicPurchaseRequest(updated) }
+}
+
+export async function submitPurchaseRequest(
+  actor: { userId: string; role: string },
+  id: string,
+) {
+  const row = await loadRequest(id)
+  if (actor.role !== "BUYER" || row.submitterId !== actor.userId) {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  if (!row.title || Number(row.budgetAmount) < 0) {
+    throw new HttpError(422, "VALIDATION_ERROR")
+  }
+  const updated = await prisma.$transaction(async (tx) => {
+    const next = await recordTransition(tx, {
+      request: row,
+      event: "SUBMIT",
+      actorId: actor.userId,
+    })
+    await afterStatusNotifications(tx, next, "SUBMIT")
+    return next
+  })
+  const loaded = await loadRequest(updated.id)
+  return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+}
+
+export async function managerReview(
+  actor: { userId: string; role: string },
+  id: string,
+  input: { decision: "APPROVE" | "REJECT"; note?: string | null },
+) {
+  if (actor.role !== "MANAGER") {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  const row = await loadRequest(id)
+  const event: FsmEvent =
+    input.decision === "APPROVE" ? "MANAGER_APPROVE" : "MANAGER_REJECT"
+  const updated = await prisma.$transaction(async (tx) => {
+    const next = await recordTransition(tx, {
+      request: row,
+      event,
+      actorId: actor.userId,
+      note: input.note ?? null,
+    })
+    await afterStatusNotifications(tx, next, event)
+    return next
+  })
+  const loaded = await loadRequest(updated.id)
+  return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+}
+
+export async function bossReview(
+  actor: { userId: string; role: string },
+  id: string,
+  input: { decision: "APPROVE" | "REJECT"; note?: string | null },
+) {
+  if (actor.role !== "BOSS") {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  const row = await loadRequest(id)
+  const event: FsmEvent =
+    input.decision === "APPROVE" ? "BOSS_APPROVE" : "BOSS_REJECT"
+  const updated = await prisma.$transaction(async (tx) => {
+    const next = await recordTransition(tx, {
+      request: row,
+      event,
+      actorId: actor.userId,
+      note: input.note ?? null,
+    })
+    await afterStatusNotifications(tx, next, event)
+    return next
+  })
+  const loaded = await loadRequest(updated.id)
+  return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+}
+
+export async function logReceipt(
+  actor: { userId: string; role: string },
+  id: string,
+  input: { amount: number; file: Express.Multer.File },
+) {
+  const row = await loadRequest(id)
+  if (actor.role !== "BUYER" || row.submitterId !== actor.userId) {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  if (!canTransition(row.status as PurchaseRequestStatus, "LOG_RECEIPT")) {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+
+  let varianceEvent: FsmEvent
+  try {
+    const result = checkFinanceVariance({
+      budgetAmount: Number(row.budgetAmount),
+      amount: input.amount,
+    })
+    varianceEvent = result === "WITHIN_BUDGET" ? "VARIANCE_WITHIN" : "VARIANCE_OVER"
+  } catch {
+    throw new HttpError(422, "VALIDATION_ERROR")
+  }
+
+  const storedName = await saveReceiptFile(input.file)
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      let current = await recordTransition(tx, {
+        request: row,
+        event: "LOG_RECEIPT",
+        actorId: actor.userId,
+        extraData: {
+          amount: input.amount,
+          receiptUrl: storedName,
+          receiptMimeType: input.file.mimetype,
+          receiptOriginalName: input.file.originalname,
+        },
+      })
+      current = await recordTransition(tx, {
+        request: current,
+        event: "RUN_VARIANCE",
+        actorId: actor.userId,
+      })
+      current = await recordTransition(tx, {
+        request: current,
+        event: varianceEvent,
+        actorId: actor.userId,
+      })
+      await afterStatusNotifications(tx, current, varianceEvent)
+      return current
+    })
+    const loaded = await loadRequest(updated.id)
+    return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+  } catch (error) {
+    await deleteReceiptFile(storedName)
+    throw error
+  }
+}
+
+export async function streamReceiptFile(
+  id: string,
+): Promise<{ stream: ReturnType<typeof openReceiptStream>; mimeType: string; originalName: string }> {
+  const row = await loadRequest(id)
+  if (!row.receiptUrl || !row.receiptMimeType) {
+    throw new HttpError(404, "NOT_FOUND")
+  }
+  return {
+    stream: openReceiptStream(row.receiptUrl),
+    mimeType: row.receiptMimeType,
+    originalName: row.receiptOriginalName ?? "receipt",
+  }
+}
+
+export async function manualReview(
+  actor: { userId: string; role: string },
+  id: string,
+  input: { note: string },
+) {
+  if (actor.role !== "MANAGER") {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  const row = await loadRequest(id)
+  const updated = await prisma.$transaction(async (tx) => {
+    const next = await recordTransition(tx, {
+      request: row,
+      event: "MANUAL_CLOSE",
+      actorId: actor.userId,
+      note: input.note,
+    })
+    await afterStatusNotifications(tx, next, "MANUAL_CLOSE")
+    return next
+  })
+  const loaded = await loadRequest(updated.id)
+  return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+}
+
+export async function listQueue(
+  name: "manager" | "boss" | "buyer" | "finance",
+  actor: { userId: string; role: string },
+) {
+  if (name === "manager") {
+    return listPurchaseRequests({ status: "PENDING_MANAGER" })
+  }
+  if (name === "boss") {
+    return listPurchaseRequests({ status: "PENDING_BOSS" })
+  }
+  if (name === "finance") {
+    return listPurchaseRequests({ status: "MANUAL_REVIEW" })
+  }
+  return listPurchaseRequests({
+    status: "APPROVED_READY",
+    submitterId: actor.userId,
+  })
+}

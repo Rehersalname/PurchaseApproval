@@ -1,0 +1,42 @@
+import { adminUser, bossUser, buyerUser, managerUser } from "@/test/fixtures"
+import { renderApp, screen, within } from "@/test/render"
+
+describe("Header", () => {
+  it("shows Home, Profile, and Settings links", async () => {
+    await renderApp(null, { route: "/" })
+    const header = screen.getByRole("banner")
+    expect(within(header).getByRole("link", { name: "Home" })).toBeInTheDocument()
+    expect(within(header).getByRole("link", { name: "Profile" })).toBeInTheDocument()
+    expect(within(header).getByRole("link", { name: "Settings" })).toBeInTheDocument()
+    expect(within(header).getByRole("link", { name: "Requests" })).toBeInTheDocument()
+    expect(within(header).getByRole("link", { name: "Reports" })).toBeInTheDocument()
+  })
+
+  it("shows Login and Register when logged out", async () => {
+    await renderApp(null, { route: "/" })
+    const header = screen.getByRole("banner")
+    expect(within(header).getByRole("link", { name: "Login" })).toBeInTheDocument()
+    expect(within(header).getByRole("link", { name: "Register" })).toBeInTheDocument()
+  })
+
+  it("shows Logout for a Buyer and hides Users", async () => {
+    await renderApp(null, { route: "/", user: buyerUser })
+    expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument()
+  })
+
+  it("hides Users for a Finance Manager", async () => {
+    await renderApp(null, { route: "/", user: managerUser })
+    expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument()
+  })
+
+  it("shows Users for Boss", async () => {
+    await renderApp(null, { route: "/", user: bossUser })
+    expect(screen.getByRole("link", { name: "Users" })).toBeInTheDocument()
+  })
+
+  it("shows Users for Admin", async () => {
+    await renderApp(null, { route: "/", user: adminUser })
+    expect(screen.getByRole("link", { name: "Users" })).toBeInTheDocument()
+  })
+})

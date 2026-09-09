@@ -1,0 +1,105 @@
+import {
+  ClipboardListIcon,
+  HouseIcon,
+  LogInIcon,
+  LogOutIcon,
+  SettingsIcon,
+  UserIcon,
+  UserPlusIcon,
+  UsersIcon,
+} from "lucide-react"
+import { useTranslation } from "react-i18next"
+import { NavLink } from "react-router"
+import { ModeToggle } from "@/components/mode-toggle"
+import { NotificationBell } from "@/components/layout/notification-bell"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import { useAuth } from "@/features/auth/use-auth"
+import { cn } from "@/lib/utils"
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  cn(
+    "inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm",
+    isActive
+      ? "font-semibold text-foreground underline decoration-2 underline-offset-4"
+      : "text-muted-foreground hover:text-foreground",
+  )
+
+export function Header() {
+  const { t } = useTranslation()
+  const { user, isAuthenticated, logout } = useAuth()
+  const canManageUsers = user?.role === "ADMIN" || user?.role === "BOSS"
+
+  return (
+    <header className="border-b bg-background">
+      <div className="container mx-auto flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6">
+          <p className="font-heading text-base font-semibold tracking-tight">
+            {t("app.name")}
+          </p>
+          <nav aria-label={t("app.name")} className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center">
+            <NavLink to="/" className={navLinkClass} end>
+              <HouseIcon className="size-4" />
+              {t("nav.home")}
+            </NavLink>
+            <NavLink to="/requests" className={navLinkClass}>
+              <ClipboardListIcon className="size-4" />
+              {t("nav.requests")}
+            </NavLink>
+            <NavLink to="/reports" className={navLinkClass}>
+              {t("nav.reports")}
+            </NavLink>
+            <NavLink to="/profile" className={navLinkClass}>
+              <UserIcon className="size-4" />
+              {t("nav.profile")}
+            </NavLink>
+            <NavLink to="/settings" className={navLinkClass}>
+              <SettingsIcon className="size-4" />
+              {t("nav.settings")}
+            </NavLink>
+            {canManageUsers ? (
+              <NavLink to="/users" className={navLinkClass}>
+                <UsersIcon className="size-4" />
+                {t("nav.users")}
+              </NavLink>
+            ) : null}
+          </nav>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <NotificationBell />
+          <ModeToggle />
+          {isAuthenticated ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-10"
+              onClick={logout}
+            >
+              <LogOutIcon />
+              {t("nav.logout")}
+            </Button>
+          ) : (
+            <>
+              <NavLink
+                to="/login"
+                className={cn(buttonVariants({ variant: "outline" }), "min-h-10")}
+              >
+                <LogInIcon />
+                {t("nav.login")}
+              </NavLink>
+              <NavLink
+                to="/register"
+                className={cn(buttonVariants(), "min-h-10")}
+              >
+                <UserPlusIcon />
+                {t("nav.register")}
+              </NavLink>
+            </>
+          )}
+        </div>
+      </div>
+      <Separator />
+    </header>
+  )
+}

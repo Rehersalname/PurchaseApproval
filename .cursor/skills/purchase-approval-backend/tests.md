@@ -1,0 +1,96 @@
+# Tests
+
+Jest + ts-jest + Supertest on Express. FastAPI uses pytest + httpx with the same cases. Do not skip required files. `npm test` is `jest --runInBand`.
+
+## Setup
+
+`tests/setup.ts`:
+
+- Load `.env.test`
+- Apply migrations to `purchase_approval_test` (`prisma migrate deploy`)
+- `afterEach`: delete `PurchaseRequest` then `User`
+- `afterAll`: `disconnectPrisma()`
+
+Integration tests import `createApp()` — never `listen()`.
+
+## Unit (`tests/unit/`)
+
+### `finance-variance.test.ts` (required, comprehensive)
+
+See [finance-variance.md](finance-variance.md). Must include both **Within Budget** and **Over Budget** groups, plus invalid-input throws. Zero database.
+
+### `password.test.ts`
+
+- Hash differs from plaintext; verify true/false
+
+### `jwt.test.ts`
+
+- Round-trip `sub` and `role`
+- Tampered / garbage → 401 `UNAUTHORIZED`
+- Expired (`expiresIn: "0s"`) → 401
+
+### `http-error.test.ts`
+
+- Stores `statusCode`, `code`, optional `details`
+
+### `env.test.ts`
+
+- Missing or short `JWT_SECRET` throws
+- Non-postgres `DATABASE_URL` throws
+
+### `auth.service.test.ts`
+
+Mock Prisma user delegate.
+
+- Register returns user + token, no `passwordHash`, role `BUYER`
+- Duplicate email → 409
+- Bad password and unknown email → 401 `INVALID_CREDENTIALS`
+
+### `authorize.test.ts`
+
+- Missing `req.role` → 401
+- Role not allowed → 403
+- Allowed role calls `next()`
+
+## Integration (`tests/integration/`)
+
+### `health.test.ts`
+
+- `GET /health` → 200 `{ status: "ok" }`
+
+### `auth.test.ts`
+
+- Register → 201 `user` + `accessToken`
+- Duplicate email → 409
+- Short password → 422
+- Login → token works on `GET /me`
+- `GET /me` missing/bad token → 401
+- Unknown `/api/v1/nope` → 404
+
+### `rbac.test.ts`
+
+- Manager queue without token → 401
+- Buyer token on `/queues/manager` → 403
+- Manager token → 200 `{ items }`
+- Manager token on `/queues/finance` → 200
+- Buyer cannot call manager-review or finance-review → 403
+- Audit: every `/api/v1` route is public-allow-listed or has `authenticate` + `authorize` (inspect the Express layer stack)
+
+### `purchase-flow.test.ts`
+
+Seed users: `BUYER`, `MANAGER` (Finance Manager), `BOSS`. Happy path:
+
+1. Buyer creates request → `PENDING_MANAGER`
+2. Manager approve → `PENDING_BOSS`
+3. Boss approve → `APPROVED`
+4. Same Buyer **receipt** (multipart JPEG + `amount`) **within budget** → `RECONCILED`
+5. Repeat 1–3; buyer receipt **over budget** → `PENDING_FINANCE_REVIEW`
+6. **Same Manager** finance-review → `RECONCILED`
+
+Also: reject at manager → `REJECTED`; wrong-status approve → 409; receipt without file or with a non-image → 422.
+
+## Rules
+
+- Assert status, `error.code`, and payload shapes
+- Variance math is unit-tested in isolation; integration only checks resulting `status`
+- Keep test DB gitignored data; commit migrations

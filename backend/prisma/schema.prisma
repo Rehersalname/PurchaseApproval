@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  BUYER
+  MANAGER
+  BOSS
+  ADMIN
+}
+
+enum PurchaseRequestStatus {
+  SUBMITTED
+  PENDING_MANAGER
+  PENDING_BOSS
+  APPROVED_READY
+  RECEIPT_LOGGED
+  FINANCE_REVIEW
+  MANUAL_REVIEW
+  CLOSED
+}
+
+enum AccountKind {
+  CASH
+  CASH_EQUIVALENT
+  EXPENSE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(BUYER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  submittedRequests PurchaseRequest[]
+  events            PurchaseRequestEvent[]
+  notifications     Notification[]
+}
+
+model PurchaseRequest {
+  id                  String                 @id @default(cuid())
+  submitterId         String
+  title               String
+  description         String?
+  budgetAmount        Decimal                @db.Decimal(12, 2)
+  amount              Decimal?               @db.Decimal(12, 2)
+  currency            String                 @default("MMK")
+  receiptUrl          String?
+  receiptMimeType     String?
+  receiptOriginalName String?
+  status              PurchaseRequestStatus  @default(SUBMITTED)
+  reviewerNote        String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  closedAt            DateTime?
+
+  submitter     User                   @relation(fields: [submitterId], references: [id])
+  events        PurchaseRequestEvent[]
+  notifications Notification[]
+  ledgerEntry   LedgerEntry?
+
+  @@index([status])
+  @@index([submitterId])
+  @@index([closedAt])
+}
+
+model PurchaseRequestEvent {
+  id                String                @id @default(cuid())
+  purchaseRequestId String
+  actorId           String?
+  event             String
+  fromStatus        PurchaseRequestStatus
+  toStatus          PurchaseRequestStatus
+  note              String?
+  createdAt         DateTime              @default(now())
+
+  purchaseRequest PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  actor           User?           @relation(fields: [actorId], references: [id])
+
+  @@index([purchaseRequestId, createdAt])
+}
+
+model Notification {
+  id                String    @id @default(cuid())
+  userId            String
+  type              String
+  purchaseRequestId String?
+  title             String
+  body              String
+  readAt            DateTime?
+  createdAt         DateTime  @default(now())
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purchaseRequest PurchaseRequest? @relation(fields: [purchaseRequestId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model FinancialAccount {
+  id             String      @id @default(cuid())
+  name           String
+  kind           AccountKind
+  isDefaultCash  Boolean     @default(false)
+  openingBalance Decimal     @default(0) @db.Decimal(12, 2)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  debitEntries  LedgerEntry[] @relation("DebitAccount")
+  creditEntries LedgerEntry[] @relation("CreditAccount")
+}
+
+model LedgerEntry {
+  id                String   @id @default(cuid())
+  purchaseRequestId String   @unique
+  debitAccountId    String
+  creditAccountId   String
+  amount            Decimal  @db.Decimal(12, 2)
+  occurredAt        DateTime
+  description       String
+
+  purchaseRequest PurchaseRequest  @relation(fields: [purchaseRequestId], references: [id])
+  debitAccount    FinancialAccount @relation("DebitAccount", fields: [debitAccountId], references: [id])
+  creditAccount   FinancialAccount @relation("CreditAccount", fields: [creditAccountId], references: [id])
+}

@@ -1,0 +1,176 @@
+import type { Request, Response, NextFunction } from "express"
+import { matchedData } from "express-validator"
+import * as purchaseRequestsService from "../services/purchase-requests.service"
+
+function actor(req: Request) {
+  return { userId: req.userId as string, role: req.role as string }
+}
+
+export async function list(req: Request, res: Response, next: NextFunction) {
+  try {
+    const filters = matchedData(req, { locations: ["query"] }) as {
+      status?: string
+      submitterId?: string
+      createdFrom?: string
+      createdTo?: string
+      updatedFrom?: string
+      updatedTo?: string
+      closedFrom?: string
+      closedTo?: string
+    }
+    const result = await purchaseRequestsService.listPurchaseRequests(filters)
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function exportCsv(req: Request, res: Response, next: NextFunction) {
+  try {
+    const filters = matchedData(req, { locations: ["query"] }) as {
+      status?: string
+      submitterId?: string
+      createdFrom?: string
+      createdTo?: string
+      updatedFrom?: string
+      updatedTo?: string
+      closedFrom?: string
+      closedTo?: string
+    }
+    const csv = await purchaseRequestsService.exportPurchaseRequestsCsv(filters)
+    res.setHeader("Content-Type", "text/csv; charset=utf-8")
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="purchase-requests.csv"',
+    )
+    res.status(200).send(csv)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function getById(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = matchedData(req) as { id: string }
+    const result = await purchaseRequestsService.getPurchaseRequest(id)
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function create(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as {
+      title: string
+      description?: string
+      budgetAmount: number
+      currency?: string
+      submit?: boolean
+    }
+    const result = await purchaseRequestsService.createPurchaseRequest(actor(req), data)
+    res.status(201).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function patch(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as {
+      id: string
+      title?: string
+      description?: string | null
+      budgetAmount?: number
+      currency?: string
+    }
+    const result = await purchaseRequestsService.patchPurchaseRequest(
+      actor(req),
+      data.id,
+      data,
+    )
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function submit(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = matchedData(req) as { id: string }
+    const result = await purchaseRequestsService.submitPurchaseRequest(actor(req), id)
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function managerReview(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as {
+      id: string
+      decision: "APPROVE" | "REJECT"
+      note?: string
+    }
+    const result = await purchaseRequestsService.managerReview(actor(req), data.id, data)
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function bossReview(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as {
+      id: string
+      decision: "APPROVE" | "REJECT"
+      note?: string
+    }
+    const result = await purchaseRequestsService.bossReview(actor(req), data.id, data)
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function logReceipt(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as { id: string; amount: number }
+    if (!req.file) {
+      throw new Error("receipt file missing")
+    }
+    const result = await purchaseRequestsService.logReceipt(actor(req), data.id, {
+      amount: data.amount,
+      file: req.file,
+    })
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function receiptFile(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = matchedData(req) as { id: string }
+    const { stream, mimeType, originalName } =
+      await purchaseRequestsService.streamReceiptFile(id)
+    res.setHeader("Content-Type", mimeType)
+    res.setHeader("Content-Disposition", `inline; filename="${originalName}"`)
+    stream.on("error", next)
+    stream.pipe(res)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function manualReview(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as { id: string; note: string }
+    const result = await purchaseRequestsService.manualReview(actor(req), data.id, {
+      note: data.note,
+    })
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}

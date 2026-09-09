@@ -1,0 +1,117 @@
+import { getAccessToken } from "@/lib/auth-storage"
+import { getApiBaseUrl } from "@/lib/env"
+import type { ApiErrorBody } from "@/types/api"
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code?: string
+
+  constructor(status: number, message: string, code?: string) {
+    super(message)
+    this.name = "ApiError"
+    this.status = status
+    this.code = code
+  }
+}
+
+function isFormData(body: BodyInit | null | undefined): body is FormData {
+  return typeof FormData !== "undefined" && body instanceof FormData
+}
+
+async function parseError(response: Response): Promise<ApiError> {
+  try {
+    const body = (await response.json()) as ApiErrorBody
+    return new ApiError(
+      response.status,
+      body.error?.message ?? response.statusText,
+      body.error?.code,
+    )
+  } catch {
+    return new ApiError(response.status, response.statusText)
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  const token = getAccessToken()
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`)
+  }
+
+  if (init.body && !isFormData(init.body) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
+
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
+    ...init,
+    headers,
+  })
+
+  if (!response.ok) {
+    throw await parseError(response)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  return (await response.json()) as T
+}
+
+export const api = {
+  get<T>(path: string) {
+    return request<T>(path, { method: "GET" })
+  },
+
+  post<T, B>(path: string, body?: B) {
+    return request<T>(path, {
+      method: "POST",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  },
+
+  patch<T, B>(path: string, body?: B) {
+    return request<T>(path, {
+      method: "PATCH",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  },
+
+  postForm<T>(path: string, formData: FormData) {
+    return request<T>(path, {
+      method: "POST",
+      body: formData,
+    })
+  },
+
+  async getBlob(path: string): Promise<Blob> {
+    const headers = new Headers()
+    const token = getAccessToken()
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`)
+    }
+
+    const response = await fetch(`${getApiBaseUrl()}${path}`, {
+      method: "GET",
+      headers,
+    })
+
+    if (!response.ok) {
+      throw await parseError(response)
+    }
+
+    return response.blob()
+  },
+}
+
+export function buildQuery(params: Record<string, string | number | undefined | null>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") {
+      continue
+    }
+    search.set(key, String(value))
+  }
+  const serialized = search.toString()
+  return serialized ? `?${serialized}` : ""
+}
