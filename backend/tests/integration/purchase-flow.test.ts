@@ -145,6 +145,64 @@ describe("purchase flow", () => {
     expect(resubmit.body.purchaseRequest.status).toBe("PENDING_MANAGER")
   })
 
+  it("restarts at Manager review after a Boss rejection", async () => {
+    const buyer = await createTestUser("BUYER")
+    const manager = await createTestUser("MANAGER")
+    const boss = await createTestUser("BOSS")
+    const created = await createSubmitted(buyer.accessToken, 100, true)
+    await approveManager(created.id, manager.accessToken)
+
+    const rejected = await request(app)
+      .post(`/api/v1/purchase-requests/${created.id}/boss-review`)
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+      .send({ decision: "REJECT", note: "Choose another vendor" })
+    expect(rejected.status).toBe(200)
+    expect(rejected.body.purchaseRequest.status).toBe("SUBMITTED")
+
+    const resubmit = await request(app)
+      .post(`/api/v1/purchase-requests/${created.id}/submit`)
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+    expect(resubmit.status).toBe(200)
+    expect(resubmit.body.purchaseRequest.status).toBe("PENDING_MANAGER")
+
+    const notifications = await request(app)
+      .get("/api/v1/notifications")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+    expect(
+      notifications.body.items.some(
+        (item: { type: string; purchaseRequestId: string }) =>
+          item.type === "RESUBMIT_REQUIRED" &&
+          item.purchaseRequestId === created.id,
+      ),
+    ).toBe(true)
+  })
+
+  it("rejects receipt logging by a Buyer who does not own the request", async () => {
+    const owner = await createTestUser("BUYER")
+    const otherBuyer = await createTestUser("BUYER")
+    const manager = await createTestUser("MANAGER")
+    const boss = await createTestUser("BOSS")
+    const id = await readyToBuy(
+      owner.accessToken,
+      manager.accessToken,
+      boss.accessToken,
+    )
+
+    const response = await request(app)
+      .post(`/api/v1/purchase-requests/${id}/receipt`)
+      .set("Authorization", `Bearer ${otherBuyer.accessToken}`)
+      .field("amount", "80")
+      .attach("receipt", jpeg, { filename: "r.jpg", contentType: "image/jpeg" })
+
+    expect(response.status).toBe(403)
+    expect(response.body.error.code).toBe("FORBIDDEN")
+    const stored = await prisma.purchaseRequest.findUniqueOrThrow({
+      where: { id },
+    })
+    expect(stored.status).toBe("APPROVED_READY")
+    expect(stored.amount).toBeNull()
+  })
+
   it("returns 409 ILLEGAL_TRANSITION for a wrong-status approve", async () => {
     const buyer = await createTestUser("BUYER")
     const manager = await createTestUser("MANAGER")
@@ -182,5 +240,103 @@ describe("purchase flow", () => {
       })
     expect(plain.status).toBe(422)
     expect(plain.body.error.code).toBe("VALIDATION_ERROR")
+  })
+
+  it("lets only one of two concurrent Manager approvals succeed", async () => {
+    const buyer = await createTestUser("BUYER")
+    const manager = await createTestUser("MANAGER")
+    const created = await createSubmitted(buyer.accessToken, 100, true)
+
+    const [first, second] = await Promise.all([
+      request(app)
+        .post(`/api/v1/purchase-requests/${created.id}/manager-review`)
+        .set("Authorization", `Bearer ${manager.accessToken}`)
+        .send({ decision: "APPROVE" }),
+      request(app)
+        .post(`/api/v1/purchase-requests/${created.id}/manager-review`)
+        .set("Authorization", `Bearer ${manager.accessToken}`)
+        .send({ decision: "APPROVE" }),
+    ])
+
+    const statuses = [first.status, second.status].sort()
+    expect(statuses).toEqual([200, 409])
+    const winner = first.status === 200 ? first : second
+    expect(winner.body.purchaseRequest.status).toBe("PENDING_BOSS")
+    expect(
+      [first, second].find((item) => item.status === 409)?.body.error.code,
+    ).toBe("ILLEGAL_TRANSITION")
+
+    const events = await prisma.purchaseRequestEvent.findMany({
+      where: { purchaseRequestId: created.id, event: "MANAGER_APPROVE" },
+    })
+    expect(events).toHaveLength(1)
+  })
+
+  it("lets only one of two concurrent receipts close the request once", async () => {
+    const buyer = await createTestUser("BUYER")
+    const manager = await createTestUser("MANAGER")
+    const boss = await createTestUser("BOSS")
+    const id = await readyToBuy(buyer.accessToken, manager.accessToken, boss.accessToken)
+
+    const [first, second] = await Promise.all([
+      request(app)
+        .post(`/api/v1/purchase-requests/${id}/receipt`)
+        .set("Authorization", `Bearer ${buyer.accessToken}`)
+        .field("amount", "80")
+        .attach("receipt", jpeg, { filename: "a.jpg", contentType: "image/jpeg" }),
+      request(app)
+        .post(`/api/v1/purchase-requests/${id}/receipt`)
+        .set("Authorization", `Bearer ${buyer.accessToken}`)
+        .field("amount", "90")
+        .attach("receipt", jpeg, { filename: "b.jpg", contentType: "image/jpeg" }),
+    ])
+
+    const statuses = [first.status, second.status].sort()
+    expect(statuses).toEqual([200, 409])
+    const winner = first.status === 200 ? first : second
+    expect(winner.body.purchaseRequest.status).toBe("CLOSED")
+
+    const ledgers = await prisma.ledgerEntry.findMany({
+      where: { purchaseRequestId: id },
+    })
+    expect(ledgers).toHaveLength(1)
+
+    const logEvents = await prisma.purchaseRequestEvent.findMany({
+      where: { purchaseRequestId: id, event: "LOG_RECEIPT" },
+    })
+    expect(logEvents).toHaveLength(1)
+  })
+
+  it("does not apply both approve and reject when they race", async () => {
+    const buyer = await createTestUser("BUYER")
+    const manager = await createTestUser("MANAGER")
+    const created = await createSubmitted(buyer.accessToken, 100, true)
+
+    const [approve, reject] = await Promise.all([
+      request(app)
+        .post(`/api/v1/purchase-requests/${created.id}/manager-review`)
+        .set("Authorization", `Bearer ${manager.accessToken}`)
+        .send({ decision: "APPROVE" }),
+      request(app)
+        .post(`/api/v1/purchase-requests/${created.id}/manager-review`)
+        .set("Authorization", `Bearer ${manager.accessToken}`)
+        .send({ decision: "REJECT", note: "Too expensive" }),
+    ])
+
+    const statuses = [approve.status, reject.status].sort()
+    expect(statuses).toEqual([200, 409])
+
+    const row = await prisma.purchaseRequest.findUniqueOrThrow({
+      where: { id: created.id },
+    })
+    expect(["PENDING_BOSS", "SUBMITTED"]).toContain(row.status)
+
+    const reviewEvents = await prisma.purchaseRequestEvent.findMany({
+      where: {
+        purchaseRequestId: created.id,
+        event: { in: ["MANAGER_APPROVE", "MANAGER_REJECT"] },
+      },
+    })
+    expect(reviewEvents).toHaveLength(1)
   })
 })

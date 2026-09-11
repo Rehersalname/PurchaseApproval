@@ -1,5 +1,6 @@
 import request from "supertest"
 import { createApp } from "../../src/app"
+import { prisma } from "../../src/db/prisma"
 import { createTestUser } from "../helpers/users"
 
 const app = createApp()
@@ -59,6 +60,32 @@ describe("finance", () => {
       .set("Authorization", `Bearer ${buyer.accessToken}`)
     expect(reportCsv.status).toBe(200)
     expect(reportCsv.headers["content-disposition"]).toMatch(/finance-report.csv/)
+
+    const reports = await request(app)
+      .get("/api/v1/finance/reports")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+    expect(reports.status).toBe(200)
+    expect(reports.body.items).toHaveLength(1)
+    expect(reports.body.items[0]).toMatchObject({
+      id,
+      title: "Paper",
+      amount: 40,
+      budgetAmount: 100,
+      withinBudget: true,
+    })
+    expect(reports.body.totals).toMatchObject({
+      count: 1,
+      totalActual: 40,
+      totalBudget: 100,
+      overBudgetCount: 0,
+    })
+
+    await prisma.ledgerEntry.delete({ where: { purchaseRequestId: id } })
+    const reportWithoutPosting = await request(app)
+      .get("/api/v1/finance/reports")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+    expect(reportWithoutPosting.status).toBe(200)
+    expect(reportWithoutPosting.body.items).toEqual([])
   })
 
   it("lets any authenticated user patch opening balances", async () => {

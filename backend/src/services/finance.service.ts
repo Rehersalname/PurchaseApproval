@@ -100,40 +100,42 @@ export async function listLedger() {
   }
 }
 
-function closedWhere(from?: string, to?: string) {
+function ledgerOccurredWhere(from?: string, to?: string) {
+  if (!from && !to) {
+    return {}
+  }
   return {
-    status: "CLOSED" as const,
-    ...(from || to
-      ? {
-          closedAt: {
-            ...(from ? { gte: new Date(from) } : {}),
-            ...(to ? { lte: new Date(to) } : {}),
-          },
-        }
-      : {}),
+    occurredAt: {
+      ...(from ? { gte: new Date(from) } : {}),
+      ...(to ? { lte: new Date(to) } : {}),
+    },
   }
 }
 
 export async function getFinanceReports(from?: string, to?: string) {
-  const items = await prisma.purchaseRequest.findMany({
-    where: closedWhere(from, to),
-    include: { submitter: { select: { name: true } } },
-    orderBy: { closedAt: "desc" },
+  const items = await prisma.ledgerEntry.findMany({
+    where: ledgerOccurredWhere(from, to),
+    include: {
+      purchaseRequest: { include: { submitter: { select: { name: true } } } },
+    },
+    orderBy: { occurredAt: "desc" },
   })
   const rows = items.map((item) => {
-    const budgetAmount = Number(item.budgetAmount)
-    const amount = item.amount === null ? 0 : Number(item.amount)
+    const request = item.purchaseRequest
+    const budgetAmount = Number(request.budgetAmount)
+    const amount = Number(item.amount)
     const variance = checkFinanceVariance({ budgetAmount, amount })
+    const closedAt = request.closedAt ?? item.occurredAt
     return {
-      id: item.id,
-      title: item.title,
-      submitterName: item.submitter.name,
+      id: request.id,
+      title: request.title,
+      submitterName: request.submitter.name,
       budgetAmount,
       amount,
       varianceAmount: amount - budgetAmount,
       withinBudget: variance === "WITHIN_BUDGET",
-      currency: item.currency,
-      closedAt: item.closedAt ? item.closedAt.toISOString() : null,
+      currency: request.currency,
+      closedAt: closedAt.toISOString(),
     }
   })
   const totalActual = rows.reduce((sum, row) => sum + row.amount, 0)

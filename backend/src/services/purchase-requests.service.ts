@@ -164,7 +164,7 @@ async function recordTransition(
     event: FsmEvent
     actorId: string | null
     note?: string | null
-    extraData?: Prisma.PurchaseRequestUpdateInput
+    extraData?: Prisma.PurchaseRequestUpdateManyMutationInput
   },
 ): Promise<PurchaseRequest> {
   const from = input.request.status as PurchaseRequestStatus
@@ -173,8 +173,8 @@ async function recordTransition(
     to === "CLOSED" && !input.request.closedAt
       ? new Date()
       : input.request.closedAt
-  const updated = await tx.purchaseRequest.update({
-    where: { id: input.request.id },
+  const result = await tx.purchaseRequest.updateMany({
+    where: { id: input.request.id, status: from },
     data: {
       status: to,
       ...(input.note !== undefined ? { reviewerNote: input.note } : {}),
@@ -182,6 +182,15 @@ async function recordTransition(
       ...input.extraData,
     },
   })
+  if (result.count !== 1) {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+  const updated = await tx.purchaseRequest.findUnique({
+    where: { id: input.request.id },
+  })
+  if (!updated) {
+    throw new HttpError(404, "NOT_FOUND")
+  }
   await tx.purchaseRequestEvent.create({
     data: {
       purchaseRequestId: input.request.id,
@@ -359,16 +368,19 @@ export async function patchPurchaseRequest(
   if (row.status !== "SUBMITTED") {
     throw new HttpError(409, "ILLEGAL_TRANSITION")
   }
-  const updated = await prisma.purchaseRequest.update({
-    where: { id },
+  const result = await prisma.purchaseRequest.updateMany({
+    where: { id, submitterId: actor.userId, status: "SUBMITTED" },
     data: {
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.budgetAmount !== undefined ? { budgetAmount: input.budgetAmount } : {}),
       ...(input.currency !== undefined ? { currency: input.currency } : {}),
     },
-    include: { submitter: { select: submitterSelect } },
   })
+  if (result.count !== 1) {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+  const updated = await loadRequest(id)
   return { purchaseRequest: toPublicPurchaseRequest(updated) }
 }
 
