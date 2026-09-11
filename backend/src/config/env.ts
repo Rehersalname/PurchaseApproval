@@ -46,7 +46,7 @@ export function parseEnv(source: NodeJS.Dict<string | undefined>): Env {
     throw new Error("DATABASE_URL must be a postgres URL")
   }
 
-  const corsOrigin = source.CORS_ORIGIN ?? ""
+  const corsOrigin = (source.CORS_ORIGIN ?? "").replace(/\/$/, "")
   if (!corsOrigin) {
     throw new Error("CORS_ORIGIN is required")
   }

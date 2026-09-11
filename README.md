@@ -123,6 +123,37 @@ Run API and SPA in two terminals (`backend`: `npm run dev`, `frontend`: `npm run
 
 Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). Opening cash balances are edited in Settings via `GET`/`PATCH /api/v1/finance/accounts`.
 
+## Deploy on DigitalOcean App Platform
+
+The repo includes [`.do/app.yaml`](./.do/app.yaml). App Platform builds the Express API (`backend/`) as a web service, the Vite SPA (`frontend/`) as a static site, and a managed PostgreSQL 16 database. The SPA is served at `/`; the API is at `/api` and `/health` on the same hostname. Production builds call the API same-origin (do not set `VITE_API_BASE_URL` on the static site).
+
+Pushes to **`main`** auto-deploy (`deploy_on_push: true`).
+
+### First-time create
+
+1. Connect GitHub to DigitalOcean ([link your GitHub account](https://cloud.digitalocean.com/apps)).
+2. Create the app from this spec (requires [doctl](https://docs.digitalocean.com/reference/doctl/how-to/install/)):
+
+```bash
+doctl auth init
+doctl apps create --spec .do/app.yaml
+```
+
+Or in the control panel: **Create App** → GitHub → `Rehersalname/PurchaseApproval` → branch `main`. If DigitalOcean detects `.do/app.yaml`, keep those settings.
+
+3. In **Settings → api → Environment Variables**, replace `JWT_SECRET` with a random string of at least 32 characters. Mark it as encrypted/secret.
+4. Wait for the first deploy. Open the app URL; `GET /health` should return `{ "status": "ok" }`.
+5. Create an Admin: register a user in the UI, then connect to the managed database and set that user’s `role` to `ADMIN`. Do **not** run the local seed in production (`admin@local.test` / `Password123!`).
+
+Later deploys: merge to `main` and push. DigitalOcean rebuilds both components and runs `prisma migrate deploy` before the API starts.
+
+### Notes
+
+- Region is **Singapore (`sgp`)**. Change `region` in `.do/app.yaml` if you want another [App Platform region](https://docs.digitalocean.com/products/app-platform/details/availability/).
+- The database in the spec is `production: false` (dev-sized). Upgrade in the control panel when you need HA.
+- Receipt and avatar files are stored on the API container (`/tmp/uploads/...`) and are **lost on redeploy or restart**. Keep a single API instance. Object storage (Spaces) is a later change.
+- Custom domain: add it on the app in DigitalOcean; CORS uses `${APP_URL}` so it follows the primary URL.
+
 ## Directory structure
 
 ```text
@@ -130,6 +161,7 @@ PurchaseApproval/
 ├── PROJECT_SPEC.md              Source of truth for product behavior
 ├── PROJECT_SPEC.html            Visual twin of the spec
 ├── README.md
+├── .do/app.yaml                 DigitalOcean App Platform spec (GitHub auto-deploy)
 ├── frontend/                    Vite React SPA (port 5173)
 │   ├── src/
 │   │   ├── app/                 Providers + router

@@ -11,7 +11,12 @@ const globalForPrisma = globalThis as unknown as {
 function createPrisma(): PrismaClient {
   const pool =
     globalForPrisma.pool ??
-    new Pool({ connectionString: env.DATABASE_URL })
+    new Pool({
+      connectionString: env.DATABASE_URL,
+      ...(env.NODE_ENV === "production"
+        ? { ssl: { rejectUnauthorized: false } }
+        : {}),
+    })
   if (env.NODE_ENV !== "production") {
     globalForPrisma.pool = pool
   }

@@ -24,6 +24,11 @@ describe("parseEnv", () => {
     expect(env.AVATARS_DIR).toBe("uploads/avatars")
   })
 
+  it("strips a trailing slash from CORS_ORIGIN", () => {
+    const env = parseEnv({ ...valid, CORS_ORIGIN: "https://example.com/" })
+    expect(env.CORS_ORIGIN).toBe("https://example.com")
+  })
+
   it("throws when JWT_SECRET is missing", () => {
     expect(() => parseEnv({ ...valid, JWT_SECRET: undefined })).toThrow(
       /JWT_SECRET/,
