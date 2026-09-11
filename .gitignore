@@ -1,0 +1,20 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Secrets at the repo root (apps keep their own .env.example files)
+.env
+.env.*
+!.env.example
+
+# Accidental installs or builds at the repo root
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo

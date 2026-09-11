@@ -1,9 +1,27 @@
+# Dependencies and build
 node_modules
 dist
-.env
 coverage
+*.tsbuildinfo
+
+# Env — keep the example and the committed Jest env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Receipt uploads (keep the folder placeholder)
 uploads/**
 !uploads/receipts/
 !uploads/receipts/.gitkeep
+
+# Local DBs / generated Prisma client
 *.db
 src/generated
+
+# Logs and OS
+logs
+*.log
+.DS_Store
+Thumbs.db
+.idea
