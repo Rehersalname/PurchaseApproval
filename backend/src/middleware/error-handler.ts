@@ -10,14 +10,26 @@ function t(req: Request, key: string, fallback: string) {
   return translated === key ? fallback : translated
 }
 
+function multerFieldPath(field?: string): string {
+  return field === "avatar" || field === "receipt" ? field : (field ?? "file")
+}
+
+function multerTooLargeMessage(req: Request, field?: string): string {
+  if (field === "avatar") {
+    return t(req, "validation.avatarTooLarge", "Profile picture must be 5 MB or smaller")
+  }
+  return t(req, "validation.receiptTooLarge", "Receipt must be 5 MB or smaller")
+}
+
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof multer.MulterError) {
+    const fieldPath = multerFieldPath(err.field)
     if (err.code === "LIMIT_FILE_SIZE") {
       res.status(422).json({
         error: {
           code: "VALIDATION_ERROR",
           message: t(req, "errors.VALIDATION_ERROR", "Request validation failed"),
-          details: [{ path: "receipt", msg: t(req, "validation.receiptTooLarge", "Receipt photo is too large") }],
+          details: [{ path: fieldPath, msg: multerTooLargeMessage(req, err.field) }],
         },
       })
       return
@@ -26,7 +38,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
       error: {
         code: "VALIDATION_ERROR",
         message: t(req, "errors.VALIDATION_ERROR", "Request validation failed"),
-        details: [{ path: "receipt", msg: err.message }],
+        details: [{ path: fieldPath, msg: err.message }],
       },
     })
     return

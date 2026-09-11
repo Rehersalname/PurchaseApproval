@@ -7,6 +7,7 @@ import { z } from "zod"
 import { PageHeader } from "@/components/page-header"
 import { QueryStatus } from "@/components/query-status"
 import { Button } from "@/components/ui/button"
+import { UserAvatar } from "@/components/user-avatar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -198,12 +199,15 @@ function UserRow({
 
   return (
     <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <p className="font-medium">{item.name}</p>
-        <p className="text-sm text-muted-foreground">{item.email}</p>
-        <p className="text-sm text-muted-foreground">
-          {item.createdAt ? formatYangon(item.createdAt) : null}
-        </p>
+      <div className="flex items-center gap-3">
+        <UserAvatar avatarUrl={item.avatarUrl} name={item.name} />
+        <div>
+          <p className="font-medium">{item.name}</p>
+          <p className="text-sm text-muted-foreground">{item.email}</p>
+          <p className="text-sm text-muted-foreground">
+            {item.createdAt ? formatYangon(item.createdAt) : null}
+          </p>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor={`role-${item.id}`}>

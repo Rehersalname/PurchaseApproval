@@ -17,6 +17,7 @@ export type Env = {
   JWT_EXPIRES_IN: string
   CORS_ORIGIN: string
   UPLOADS_DIR: string
+  AVATARS_DIR: string
 }
 
 function isNodeEnv(value: string): value is NodeEnv {
@@ -64,6 +65,7 @@ export function parseEnv(source: NodeJS.Dict<string | undefined>): Env {
     JWT_EXPIRES_IN: source.JWT_EXPIRES_IN ?? "1d",
     CORS_ORIGIN: corsOrigin,
     UPLOADS_DIR: source.UPLOADS_DIR ?? "uploads/receipts",
+    AVATARS_DIR: source.AVATARS_DIR ?? "uploads/avatars",
   }
 }
 

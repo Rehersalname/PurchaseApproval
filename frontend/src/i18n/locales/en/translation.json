@@ -59,7 +59,13 @@
     "description": "Your account details.",
     "name": "Name",
     "email": "Email",
-    "role": "Role"
+    "role": "Role",
+    "picture": "Profile picture",
+    "picturePreview": "Profile picture preview",
+    "removePicture": "Remove profile picture",
+    "compressing": "Compressing photo…",
+    "uploadFailed": "Could not update the profile picture.",
+    "removeFailed": "Could not remove the profile picture."
   },
   "settings": {
     "title": "Settings",

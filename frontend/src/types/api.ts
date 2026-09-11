@@ -20,6 +20,7 @@ export interface User {
   role: Role
   isActive: boolean
   createdAt?: string
+  avatarUrl: string | null
 }
 
 export interface RegisterRequest {
@@ -64,6 +65,7 @@ export interface PurchaseRequestEvent {
   actorId: string | null
   actorName: string
   actorRole: Role | "SYSTEM"
+  actorAvatarUrl: string | null
 }
 
 export interface PurchaseRequest {

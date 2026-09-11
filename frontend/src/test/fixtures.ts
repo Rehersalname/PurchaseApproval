@@ -6,6 +6,7 @@ export const buyerUser: User = {
   email: "buyer@example.com",
   role: "BUYER",
   isActive: true,
+  avatarUrl: null,
 }
 
 export const managerUser: User = {
@@ -14,6 +15,7 @@ export const managerUser: User = {
   email: "manager@example.com",
   role: "MANAGER",
   isActive: true,
+  avatarUrl: null,
 }
 
 export const bossUser: User = {
@@ -22,6 +24,7 @@ export const bossUser: User = {
   email: "boss@example.com",
   role: "BOSS",
   isActive: true,
+  avatarUrl: null,
 }
 
 export const adminUser: User = {
@@ -30,6 +33,7 @@ export const adminUser: User = {
   email: "admin@example.com",
   role: "ADMIN",
   isActive: true,
+  avatarUrl: null,
 }
 
 export function makeRequest(

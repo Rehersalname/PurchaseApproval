@@ -35,6 +35,7 @@ describe("LoginForm", () => {
               email: "buyer@example.com",
               role: "BUYER",
               isActive: true,
+              avatarUrl: null,
             },
             accessToken: "token-1",
           })

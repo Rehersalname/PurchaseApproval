@@ -416,7 +416,7 @@
         <h2>Locked decisions</h2>
         <div class="cards">
           <article class="card"><h3>Roles</h3><p>Buyer, Finance Manager (<code>MANAGER</code>), Boss, <strong>Admin</strong>. Admin is identity-only (fix Boss user mistakes). Boss can do Admin’s user-admin actions. Admin cannot Approve / Reject.</p></article>
-          <article class="card"><h3>Visibility</h3><p>Everyone can list and open requests. Only the <strong>concerned</strong> person for the current status gets Approve / Reject (or the Buyer receipt form). Everyone else is read-only.</p></article>
+          <article class="card"><h3>Profile pictures</h3><p>Every role uploads, replaces, and removes <strong>their own</strong> photo. Nobody sets another user’s picture. Optional; initials fallback. Files under <code>uploads/avatars/</code>.</p></article>
           <article class="card"><h3>Money</h3><p><code>budgetAmount</code> = approved budget. <code>amount</code> = actual spend at receipt. Default currency <strong>Myanmar Kyat</strong> (<code>MMK</code>), not USD.</p></article>
           <article class="card"><h3>Variance</h3><p>Within budget → <code>CLOSED</code>. Over budget → Finance Manager (<code>MANAGER</code>) <code>MANUAL_REVIEW</code>.</p></article>
           <article class="card"><h3>Notifications</h3><p>In-app only. Reject sends Buyer back to resubmit.</p></article>
@@ -466,6 +466,7 @@
           <li>Cash / cash-equivalents dashboard and centralized reports from <code>CLOSED</code> ledger posts</li>
           <li>Request history timeline (date and time, Asia/Yangon) and CSV export for every authenticated user</li>
           <li>Header, Home, Profile, Settings, plus requests and reports screens</li>
+          <li><strong>Profile pictures</strong> for every role (own upload/replace/remove); shown in the header, Users, and History</li>
         </ul>
         <h3>3.2 Out of scope (v1)</h3>
         <ul>
@@ -525,7 +526,7 @@
         <ul>
           <li>Register <code>{ name, email, password }</code> → <code>{ user, accessToken }</code> with role <code>BUYER</code>.</li>
           <li>Login <code>{ email, password }</code> → <code>{ user, accessToken }</code>. Deactivated → <code>401 ACCOUNT_DISABLED</code>.</li>
-          <li><code>GET /me</code> returns <code>{ user }</code> (<code>id</code>, <code>name</code>, <code>email</code>, <code>role</code>, <code>isActive</code>). Never <code>passwordHash</code>.</li>
+          <li><code>GET /me</code> returns <code>{ user }</code> (<code>id</code>, <code>name</code>, <code>email</code>, <code>role</code>, <code>isActive</code>, <code>avatarUrl</code>). Never <code>passwordHash</code>.</li>
           <li>bcrypt passwords. JWT payload <code>{ sub, role }</code>. RBAC reads role from the verified token. Re-login after a role change.</li>
         </ul>
 
@@ -581,7 +582,16 @@
         <p>Any authenticated user. <code>GET /purchase-requests/export</code> (same filters as list) and <code>GET /finance/reports/export</code> (same period as reports). UTF-8 BOM. Amounts in <code>MMK</code>. Timestamps use the Yangon display string. No Excel or PDF in v1. UI: Export CSV on <code>/requests</code> and <code>/reports</code>.</p>
 
         <h3>FR-15 User administration</h3>
-        <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). Create users at any role; correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code>, <code>PATCH /users/:id</code> (<code>isActive</code>). Cannot change own role, deactivate self, or deactivate the last active Admin (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>.</p>
+        <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). Create users at any role; correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code>, <code>PATCH /users/:id</code> (<code>isActive</code>). Cannot change own role, deactivate self, or deactivate the last active Admin (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>. User JSON includes <code>avatarUrl</code>.</p>
+
+        <h3>FR-16 Profile pictures</h3>
+        <ul>
+          <li>Every authenticated role may upload, replace, and remove <strong>their own</strong> profile picture. Optional. Nobody sets another user’s picture (not even Admin/Boss).</li>
+          <li>Client compress when <code>browser-image-compression</code> loads: <code>maxSizeMB: 1</code>, <code>maxWidthOrHeight: 512</code>, prefer JPEG. Preview locally. If compress fails, upload original only if ≤ 5 MB.</li>
+          <li>JPEG/PNG/WebP. <code>POST /api/v1/users/me/avatar</code> multipart file field <code>avatar</code> → <code>{ user }</code>. <code>DELETE /api/v1/users/me/avatar</code> → 204. <code>GET /api/v1/users/:id/avatar-file</code> any authenticated user; 404 if none.</li>
+          <li>Store under <code>uploads/avatars/</code> (gitignored, unguessable name). Not under <code>public/</code>. Server still rejects non-images and files over 5 MB (<code>422</code>).</li>
+          <li>UI: <code>/profile</code> upload/remove; header current-user avatar; Users list and History show avatars or initials. Fetch with <code>Authorization</code> + object URL.</li>
+        </ul>
       </section>
 
       <section id="nfr">
@@ -603,6 +613,7 @@
               <tr><td>NFR-11</td><td>Receipt photos: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 1920px when <code>browser-image-compression</code> loads. Files live in <code>uploads/receipts/</code> (gitignored).</td></tr>
               <tr><td>NFR-12</td><td>Display timezone <code>Asia/Yangon</code> for everyone (including abroad). UI and CSV: <code>9 Sep 2026, 4:12 PM (Yangon)</code>. API stores UTC. No browser-local zone in v1.</td></tr>
               <tr><td>NFR-13</td><td>User-facing text is English only (<code>lang="en"</code>). API <code>error.message</code> is English.</td></tr>
+              <tr><td>NFR-14</td><td>Profile pictures: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 512px when <code>browser-image-compression</code> loads. Files live in <code>uploads/avatars/</code> (gitignored).</td></tr>
             </tbody>
           </table>
         </div>
@@ -648,8 +659,8 @@
 
         <h3>Related models</h3>
         <ul>
-          <li><strong>User</strong> — <code>id</code>, <code>name</code>, <code>email</code> unique, <code>passwordHash</code>, <code>role</code> <code>BUYER | MANAGER | BOSS | ADMIN</code>, <code>isActive</code> (<code>MANAGER</code> = Finance Manager; never a <code>FINANCE</code> value)</li>
-          <li><strong>PurchaseRequestEvent</strong> — transition audit (<code>fromStatus</code>, <code>toStatus</code>, <code>actorId</code>, <code>event</code>, <code>note?</code>, <code>createdAt</code>). API adds <code>actorName</code>, <code>actorRole</code></li>
+          <li><strong>User</strong> — <code>id</code>, <code>name</code>, <code>email</code> unique, <code>passwordHash</code>, <code>role</code> <code>BUYER | MANAGER | BOSS | ADMIN</code>, <code>isActive</code>, <code>avatarUrl</code> / <code>avatarMimeType</code> / <code>avatarOriginalName</code> (<code>MANAGER</code> = Finance Manager; never a <code>FINANCE</code> value)</li>
+          <li><strong>PurchaseRequestEvent</strong> — transition audit (<code>fromStatus</code>, <code>toStatus</code>, <code>actorId</code>, <code>event</code>, <code>note?</code>, <code>createdAt</code>). API adds <code>actorName</code>, <code>actorRole</code>, <code>actorAvatarUrl</code></li>
           <li><strong>Notification</strong> — in-app inbox</li>
           <li><strong>FinancialAccount</strong> — <code>CASH | CASH_EQUIVALENT | EXPENSE</code>, opening balance, one default cash</li>
           <li><strong>LedgerEntry</strong> — unique <code>purchaseRequestId</code>, debit/credit accounts, actual <code>amount</code></li>
@@ -667,10 +678,13 @@
             <tbody>
               <tr><td>POST</td><td><code>/auth/register</code></td><td>Public</td><td>—</td></tr>
               <tr><td>POST</td><td><code>/auth/login</code></td><td>Public</td><td>—</td></tr>
-              <tr><td>GET</td><td><code>/auth/me</code></td><td>JWT</td><td>Any</td></tr>
+              <tr><td>GET</td><td><code>/auth/me</code></td><td>JWT</td><td>Any. <code>{ user }</code> includes <code>avatarUrl</code></td></tr>
               <tr><td>GET</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
               <tr><td>POST</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
               <tr><td>PATCH</td><td><code>/users/:id</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
+              <tr><td>POST</td><td><code>/users/me/avatar</code></td><td>JWT</td><td>Any role. Multipart file <code>avatar</code> → <code>{ user }</code></td></tr>
+              <tr><td>DELETE</td><td><code>/users/me/avatar</code></td><td>JWT</td><td>Any role. 204</td></tr>
+              <tr><td>GET</td><td><code>/users/:id/avatar-file</code></td><td>JWT</td><td>Any authenticated role; streams image; 404 if none</td></tr>
               <tr><td>GET</td><td><code>/purchase-requests</code></td><td>JWT</td><td>Any (list). Optional status, submitter, created/updated/closed from–to</td></tr>
               <tr><td>GET</td><td><code>/purchase-requests/export</code></td><td>JWT</td><td>Any. Same filters. CSV</td></tr>
               <tr><td>GET</td><td><code>/purchase-requests/:id</code></td><td>JWT</td><td>Any (read). Includes <code>events</code> timeline</td></tr>
@@ -705,19 +719,19 @@
         <h2>9. UI overview</h2>
         <p>Vite + React 19 SPA (<code>frontend/</code>), Tailwind CSS v4, React Hook Form + Zod for submit and receipt logging. Display amounts as Myanmar Kyat (<code>MMK</code>); do not format as USD. Display every timestamp as <code>9 Sep 2026, 4:12 PM (Yangon)</code>.</p>
         <h3>Shell</h3>
-        <p>Header: app name, Home, Requests, Reports, Profile, Settings, <strong>Users</strong> (Admin and Boss only), notification bell, auth actions. <code>AppLayout</code> = Header + main. Stacked header on small screens.</p>
+        <p>Header: app name, Home, Requests, Reports, Profile, Settings, <strong>Users</strong> (Admin and Boss only), notification bell, current-user avatar (initials fallback), auth actions. <code>AppLayout</code> = Header + main. Stacked header on small screens.</p>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Route</th><th>Purpose</th></tr></thead>
             <tbody>
               <tr><td><code>/</code></td><td>Home + counts of items actionable by current role (informational)</td></tr>
               <tr><td><code>/login</code> <code>/register</code></td><td>JWT forms</td></tr>
-              <tr><td><code>/profile</code></td><td>Name, email, role (read-only)</td></tr>
+              <tr><td><code>/profile</code></td><td>Name, email, role (read-only), own profile picture upload/replace/remove</td></tr>
               <tr><td><code>/settings</code></td><td>Opening balances for Cash and Cash Equivalents via <code>GET</code> / <code>PATCH /finance/accounts</code> (any authenticated user in v1)</td></tr>
-              <tr><td><code>/users</code></td><td>User list + create/edit role / deactivate. Admin or Boss only</td></tr>
+              <tr><td><code>/users</code></td><td>User list (avatar + name) + create/edit role / deactivate. Admin or Boss only</td></tr>
               <tr><td><code>/requests</code></td><td>All requests; status + created/updated/closed datetime filters; Export CSV; actions only for the concerned actor. Columns include created, updated, closed (date and time)</td></tr>
               <tr><td><code>/requests/new</code></td><td>New request form. Currency defaults to <code>MMK</code> (Myanmar Kyat)</td></tr>
-              <tr><td><code>/requests/[id]</code></td><td>Detail + History timeline (date, time, actor, action, note). Action panel only if this user is the concerned actor; otherwise read-only. Buyer in <code>APPROVED_READY</code>: RHF amount + photo upload with compress + preview</td></tr>
+              <tr><td><code>/requests/[id]</code></td><td>Detail + History timeline (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise read-only. Buyer in <code>APPROVED_READY</code>: RHF amount + photo upload with compress + preview</td></tr>
               <tr><td><code>/reports</code></td><td>Liquidity dashboard + period report (date and time) + Export CSV</td></tr>
             </tbody>
           </table>
@@ -725,7 +739,7 @@
         <p>Show Approve / Reject (or the receipt form) only when this user is the <strong>concerned actor</strong>. If they are not concerned, omit the panel — the page is read-only. There is no Manager “Ready to Buy” button. If the UI is stale, the API may still return 409; refresh and drop the buttons.</p>
         <p>Receipt form (Buyer, <code>APPROVED_READY</code>): React Hook Form — <code>amount</code> plus file input. Run compress in <code>src/lib/compress-receipt.ts</code> before <code>FormData</code> submit. Show thumbnail preview and “Compressing photo…”. Detail view fetches the stored image with <code>Authorization</code> and uses <code>URL.createObjectURL</code> for <code>&lt;img src&gt;</code>.</p>
         <p><strong>Reports:</strong> Cash, Cash equivalents, combined liquidity; closed purchases with budget vs actual and closed-at (date and time); period outflows and over-budget count. <strong>Export CSV</strong> for the current period.</p>
-        <p><strong>History:</strong> vertical timeline on detail, oldest first. Each row: <code>9 Sep 2026, 4:12 PM (Yangon)</code>, actor, action, note. Read-only.</p>
+        <p><strong>History:</strong> vertical timeline on detail, oldest first. Each row: <code>9 Sep 2026, 4:12 PM (Yangon)</code>, actor avatar (initials fallback) + name, action, note. Read-only.</p>
       </section>
 
       <section id="workflows">
@@ -812,6 +826,7 @@ MANUAL_REVIEW     --MANUAL_CLOSE-->     CLOSED</pre>
               <tr><td>View reports / ledger</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
               <tr><td>Export CSV (list or reports)</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
               <tr><td>Create / list / patch users</td><td class="no">No</td><td class="no">No</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+              <tr><td>Own profile picture upload / remove</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
             </tbody>
           </table>
         </div>
@@ -827,6 +842,7 @@ MANUAL_REVIEW     --MANUAL_CLOSE-->     CLOSED</pre>
   prisma/schema.prisma prisma/seed.ts
   docker-compose.yml            # postgres:16, host 5434
   uploads/receipts/
+  uploads/avatars/
 frontend/
   src/app/providers.tsx src/app/router.tsx   # Vite React Router, not Next.js
   src/pages/ features/ components/ lib/ types/api.ts
@@ -855,6 +871,7 @@ frontend/
           <li>Dashboard Cash totals match ledger + opening balance.</li>
           <li>Request detail shows a History timeline as <code>9 Sep 2026, 4:12 PM (Yangon)</code>. CSV export works for list and reports for any authenticated user.</li>
           <li>Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated.</li>
+          <li>Every role can set and remove their own profile picture; others see it (or initials) in the header, Users, and History. Files live under <code>uploads/avatars/</code>.</li>
         </ul>
       </section>
 

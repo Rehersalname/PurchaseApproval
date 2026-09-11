@@ -45,3 +45,37 @@ export async function patch(req: Request, res: Response, next: NextFunction) {
     next(error)
   }
 }
+
+export async function uploadAvatar(req: Request, res: Response, next: NextFunction) {
+  try {
+    if (!req.file) {
+      throw new Error("avatar file missing")
+    }
+    const result = await usersService.uploadOwnAvatar(req.userId as string, req.file)
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function deleteAvatar(req: Request, res: Response, next: NextFunction) {
+  try {
+    await usersService.deleteOwnAvatar(req.userId as string)
+    res.status(204).send()
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function avatarFile(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = matchedData(req) as { id: string }
+    const { stream, mimeType, originalName } = await usersService.streamAvatarFile(id)
+    res.setHeader("Content-Type", mimeType)
+    res.setHeader("Content-Disposition", `inline; filename="${originalName}"`)
+    stream.on("error", next)
+    stream.pipe(res)
+  } catch (error) {
+    next(error)
+  }
+}

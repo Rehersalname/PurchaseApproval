@@ -8,6 +8,7 @@ const valid = {
   JWT_EXPIRES_IN: "1h",
   CORS_ORIGIN: "http://localhost:5173",
   UPLOADS_DIR: "uploads/receipts-test",
+  AVATARS_DIR: "uploads/avatars-test",
 }
 
 describe("parseEnv", () => {
@@ -15,6 +16,12 @@ describe("parseEnv", () => {
     const env = parseEnv(valid)
     expect(env.PORT).toBe(3000)
     expect(env.CORS_ORIGIN).toBe("http://localhost:5173")
+    expect(env.AVATARS_DIR).toBe("uploads/avatars-test")
+  })
+
+  it("defaults AVATARS_DIR to uploads/avatars", () => {
+    const env = parseEnv({ ...valid, AVATARS_DIR: undefined })
+    expect(env.AVATARS_DIR).toBe("uploads/avatars")
   })
 
   it("throws when JWT_SECRET is missing", () => {

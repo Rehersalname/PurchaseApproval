@@ -84,6 +84,10 @@ export const api = {
     })
   },
 
+  delete<T>(path: string) {
+    return request<T>(path, { method: "DELETE" })
+  },
+
   async getBlob(path: string): Promise<Blob> {
     const headers = new Headers()
     const token = getAccessToken()

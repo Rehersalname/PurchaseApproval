@@ -1,4 +1,5 @@
 import { adminUser, buyerUser, managerUser } from "@/test/fixtures"
+import { jsonResponse, requestPath } from "@/test/fetch"
 import { renderApp, screen } from "@/test/render"
 
 describe("UsersPage", () => {
@@ -6,6 +7,21 @@ describe("UsersPage", () => {
     await renderApp(null, { route: "/users", user: adminUser })
     expect(await screen.findByRole("heading", { name: "Users" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Create user" })).toBeInTheDocument()
+  })
+
+  it("shows avatar initials next to name and email", async () => {
+    await renderApp(null, {
+      route: "/users",
+      user: adminUser,
+      fetchHandler: (url) => {
+        if (requestPath(url).endsWith("/api/v1/users")) {
+          return jsonResponse({ items: [buyerUser] })
+        }
+      },
+    })
+    expect(await screen.findByText(buyerUser.email)).toBeInTheDocument()
+    expect(screen.getByText(buyerUser.name)).toBeInTheDocument()
+    expect(screen.getByText("BO")).toBeInTheDocument()
   })
 
   it("redirects a Buyer away from users", async () => {

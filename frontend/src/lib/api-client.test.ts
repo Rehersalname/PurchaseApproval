@@ -76,4 +76,13 @@ describe("api-client", () => {
     expect(blob).toBeInstanceOf(Blob)
     expect(await blob.text()).toBe("hello")
   })
+
+  it("delete returns undefined on 204", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 204 })),
+    )
+
+    await expect(api.delete("/api/v1/users/me/avatar")).resolves.toBeUndefined()
+  })
 })

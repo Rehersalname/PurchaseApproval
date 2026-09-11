@@ -20,13 +20,15 @@ type AuthContextValue = {
   login: (body: LoginRequest) => Promise<void>
   register: (body: RegisterRequest) => Promise<void>
   logout: () => void
+  setUser: (user: User) => void
+  refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUserState] = useState<User | null>(null)
   const [isReady, setIsReady] = useState(false)
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const token = getAccessToken()
       if (!token) {
         if (!cancelled) {
-          setUser(null)
+          setUserState(null)
           setIsReady(true)
         }
         return
@@ -48,12 +50,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           queryFn: () => api.get<MeResponse>("/api/v1/auth/me"),
         })
         if (!cancelled) {
-          setUser(data.user)
+          setUserState(data.user)
         }
       } catch {
         clearAccessToken()
         if (!cancelled) {
-          setUser(null)
+          setUserState(null)
         }
       } finally {
         if (!cancelled) {
@@ -75,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body,
       )
       setAccessToken(data.accessToken)
-      setUser(data.user)
+      setUserState(data.user)
       await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me })
     },
     [queryClient],
@@ -88,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body,
       )
       setAccessToken(data.accessToken)
-      setUser(data.user)
+      setUserState(data.user)
       await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me })
     },
     [queryClient],
@@ -97,7 +99,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     clearAccessToken()
     queryClient.removeQueries({ queryKey: queryKeys.auth.all })
-    setUser(null)
+    setUserState(null)
+  }, [queryClient])
+
+  const setUser = useCallback(
+    (next: User) => {
+      setUserState(next)
+      queryClient.setQueryData<MeResponse>(queryKeys.auth.me, { user: next })
+    },
+    [queryClient],
+  )
+
+  const refreshUser = useCallback(async () => {
+    const data = await queryClient.fetchQuery({
+      queryKey: queryKeys.auth.me,
+      queryFn: () => api.get<MeResponse>("/api/v1/auth/me"),
+    })
+    setUserState(data.user)
   }, [queryClient])
 
   const value = useMemo(
@@ -108,8 +126,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      setUser,
+      refreshUser,
     }),
-    [isReady, login, logout, register, user],
+    [isReady, login, logout, refreshUser, register, setUser, user],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
