@@ -121,7 +121,7 @@ Run API and SPA in two terminals (`backend`: `npm run dev`, `frontend`: `npm run
 | `npm run db:migrate` | backend | Prisma migrate (dev) |
 | `npm run db:seed` | backend | Upsert seed users and default accounts |
 
-Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Opening cash balances are edited in Settings via `GET`/`PATCH /api/v1/finance/accounts`.
+Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). Opening cash balances are edited in Settings via `GET`/`PATCH /api/v1/finance/accounts`.
 
 ## Directory structure
 
@@ -154,6 +154,7 @@ PurchaseApproval/
 │   ├── prisma/                  Schema, migrations, seed
 │   ├── docker-compose.yml       postgres:16 on host 5434
 │   ├── uploads/receipts/        Multipart receipt files (not public/)
+│   ├── uploads/avatars/         Profile pictures (not public/)
 │   ├── .env.example
 │   └── package.json
 └── .cursor/                     Project agent skills (optional for humans)

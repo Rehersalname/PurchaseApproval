@@ -29,6 +29,7 @@ Clarifications locked with the product owner (2026-09-09):
 - History is the **per-request timeline** (`PurchaseRequestEvent`). No company-wide activity page in v1.
 - **CSV export** is available to every authenticated user (same as list/read). No Excel/PDF in v1.
 - **UI language is English only.** Notifications, buttons, validation, API `message` text, and CSV headers are English. No language toggle and no extra locales.
+- **Profile pictures (2026-09-11):** every role may upload, replace, and remove **their own** profile photo. Nobody sets another user’s picture (not even Admin/Boss). Optional; initials fallback when missing. Same MIME/size rules as receipts; files under `uploads/avatars/` (gitignored).
 
 ---
 
@@ -72,6 +73,7 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 - Cash and cash-equivalents dashboard plus a centralized report view driven by `CLOSED` ledger posts.
 - Request **history timeline** (date and time, Asia/Yangon) and **CSV export** for everyone who can list.
 - Empty chrome: header, Home, Profile, Settings, plus the approval and reporting screens below.
+- **Profile pictures** for every role: own upload/replace/remove on `/profile`; shown in the header, `/users`, and request History.
 
 ### 3.2 Out of scope (v1)
 
@@ -116,7 +118,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 - Register: `{ name, email, password }` → `{ user, accessToken }` with `role: BUYER`.
 - Login: `{ email, password }` → `{ user, accessToken }`. Deactivated user → `401 ACCOUNT_DISABLED`.
-- `GET /me` verifies the Bearer token and returns `{ user }` (`id`, `name`, `email`, `role`, `isActive`).
+- `GET /me` verifies the Bearer token and returns `{ user }` (`id`, `name`, `email`, `role`, `isActive`, `avatarUrl`).
 - Passwords hashed with bcrypt. JWT payload: `{ sub, role }`. Stateless: RBAC reads `role` from the verified token. Re-login required after a role change.
 
 ### FR-2 Request CRUD and list
@@ -215,7 +217,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 ### FR-13 Check history (request timeline)
 
 - History is **only** the per-request timeline on `/requests/[id]`. No global activity page in v1.
-- `GET /purchase-requests/:id` includes `events` oldest-first: `id`, `event`, `fromStatus`, `toStatus`, `note`, `createdAt`, `actorId`, `actorName`, `actorRole`.
+- `GET /purchase-requests/:id` includes `events` oldest-first: `id`, `event`, `fromStatus`, `toStatus`, `note`, `createdAt`, `actorId`, `actorName`, `actorRole`, `actorAvatarUrl`.
 - Variance / system steps still appear as rows; `actorRole` may be the Buyer who logged the receipt (same HTTP call) or `"SYSTEM"` when there is no user actor.
 - Everyone who can open the request can see History (read-only). Notes from reject / manual close show on that row.
 
@@ -231,12 +233,26 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 - Who: **`ADMIN` or `BOSS`** (Boss may perform every Admin identity action). `MANAGER` and `BUYER` cannot.
 - Purpose: create users at any role level; **correct a Boss mistake** (wrong role, wrong person) without letting Admin approve purchases.
-- `GET /api/v1/users` — list users (`id`, `name`, `email`, `role`, `isActive`, `createdAt`). Never `passwordHash`.
+- `GET /api/v1/users` — list users (`id`, `name`, `email`, `role`, `isActive`, `createdAt`, `avatarUrl`). Never `passwordHash`.
 - `POST /api/v1/users` — `{ name, email, password, role }` where `role` is `BUYER | MANAGER | BOSS | ADMIN`.
 - `PATCH /api/v1/users/:id` — `{ name?, role?, isActive? }`. Deactivate instead of delete.
 - Forbidden: change **own** role; deactivate **self**; deactivate the **last remaining active ADMIN** (`409 LAST_ADMIN`).
 - Admin is **never** a concerned actor. Wrong-role review endpoints → 403.
 - UI: `/users` for Admin and Boss only. Header link “Users”.
+- User JSON includes `avatarUrl` (authenticated GET path or `null`). List/create/patch never accept a typed avatar URL.
+
+### FR-16 Profile pictures
+
+- **Every authenticated role** (`BUYER`, `MANAGER`, `BOSS`, `ADMIN`) may upload, replace, and remove **their own** profile picture. Optional — a missing picture is valid.
+- Nobody uploads or deletes another user’s picture. Admin/Boss user-admin does **not** include avatar management for others.
+- **Client auto-compress** when `browser-image-compression` loads: `maxSizeMB: 1`, `maxWidthOrHeight: 512`, `useWebWorker: true`, prefer `image/jpeg`. Show a local preview. If compression fails, upload the original **only if** it is ≤ 5 MB.
+- Accept `image/jpeg`, `image/png`, `image/webp`. File input: `accept="image/*"` (camera capture optional).
+- `POST /api/v1/users/me/avatar` as **multipart/form-data**, file field `avatar`. Not JSON. Returns `{ user }`. Replacing a picture deletes the previous stored file.
+- `DELETE /api/v1/users/me/avatar` → **204**, clears stored file and `avatarUrl`.
+- `GET /api/v1/users/:id/avatar-file` — any authenticated user; streams the image. **404** if that user has no picture (or unknown id). Do not store files under `public/`.
+- Server validates MIME + size (max **5 MB**), writes to `uploads/avatars/` (gitignored, unguessable filename). Persist `avatarUrl` (stored name internally; public JSON exposes `/api/v1/users/:id/avatar-file`), `avatarMimeType`, `avatarOriginalName`.
+- Client compression is UX only. The server still rejects non-images and oversized files (`422 VALIDATION_ERROR`).
+- UI: `/profile` has the upload/remove controls. Header shows the current user’s avatar (initials fallback). `/users` and request History show each person’s avatar when `avatarUrl` / `actorAvatarUrl` is set. Fetch files with `Authorization` and `URL.createObjectURL` (same as receipts).
 
 ---
 
@@ -257,6 +273,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 | NFR-11 | Receipt photos: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 1920px when `browser-image-compression` loads. Files live in `uploads/receipts/` (gitignored). |
 | NFR-12 | Display timezone `Asia/Yangon` for everyone (including abroad). UI and CSV: `9 Sep 2026, 4:12 PM (Yangon)`. API stores UTC. No browser-local zone in v1. |
 | NFR-13 | User-facing text is English only (`lang="en"`). API `error.message` is English. |
+| NFR-14 | Profile pictures: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 512px when `browser-image-compression` loads. Files live in `uploads/avatars/` (gitignored). |
 
 ---
 
@@ -285,6 +302,9 @@ Phase 1 originally listed a subset (`PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED
 - `name`, `email` (unique), `passwordHash`
 - `role` enum `BUYER | MANAGER | BOSS | ADMIN` (later optional: `EMPLOYEE` only — never `FINANCE`)
 - `isActive` Boolean default true
+- `avatarUrl` String? — stored filename internally; API JSON is the authenticated GET path or `null`
+- `avatarMimeType` String?
+- `avatarOriginalName` String?
 - timestamps
 
 **PurchaseRequest**
@@ -309,7 +329,7 @@ Phase 1 originally listed a subset (`PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED
 **PurchaseRequestEvent**
 
 - `id`, `purchaseRequestId`, `actorId` (nullable for pure system rows), `event` (string, e.g. `MANAGER_REJECT`), `fromStatus`, `toStatus`, `note?`, `createdAt` (UTC; UI shows Asia/Yangon date and time)
-- API also returns `actorName`, `actorRole` (join; `SYSTEM` if no actor)
+- API also returns `actorName`, `actorRole` (join; `SYSTEM` if no actor), `actorAvatarUrl` (`null` if no actor or no picture)
 
 **Notification**
 
@@ -345,10 +365,13 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | --- | --- | --- | --- |
 | POST | `/auth/register` | Public | — |
 | POST | `/auth/login` | Public | — |
-| GET | `/auth/me` | JWT | Any |
+| GET | `/auth/me` | JWT | Any. `{ user }` includes `avatarUrl` |
 | GET | `/users` | JWT | `ADMIN` or `BOSS` |
 | POST | `/users` | JWT | `ADMIN` or `BOSS` `{ name, email, password, role }` |
 | PATCH | `/users/:id` | JWT | `ADMIN` or `BOSS` `{ name?, role?, isActive? }` |
+| POST | `/users/me/avatar` | JWT | Any role. Multipart file `avatar` → `{ user }` |
+| DELETE | `/users/me/avatar` | JWT | Any role. **204** |
+| GET | `/users/:id/avatar-file` | JWT | Any authenticated role; streams image; **404** if none |
 | GET | `/purchase-requests` | JWT | Any (list). Optional `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes) |
 | GET | `/purchase-requests/export` | JWT | Any. Same filters as list. CSV (UTF-8 BOM) |
 | GET | `/purchase-requests/:id` | JWT | Any (read). Includes `events` timeline |
@@ -384,7 +407,7 @@ Stack: Vite + React 19 SPA (`frontend/`), Tailwind CSS v4, shadcn/ui, React Hook
 
 ### 9.1 Shell
 
-- Header: app name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, Login/Register or Logout.
+- Header: app name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, current-user avatar (initials fallback), Login/Register or Logout.
 - `AppLayout` = Header + `<main>`. No sidebar required in v1.
 - Responsive: stacked header on small screens; request table becomes cards.
 
@@ -394,12 +417,12 @@ Stack: Vite + React 19 SPA (`frontend/`), Tailwind CSS v4, shadcn/ui, React Hook
 | --- | --- |
 | `/` | Home: short explanation + counts of items **actionable by current role** (informational; not a permission wall) |
 | `/login`, `/register` | JWT forms |
-| `/profile` | Name, email, role (read-only role) |
+| `/profile` | Name, email, role (read-only role), **own** profile picture upload/replace/remove |
 | `/settings` | Opening balances for Cash and Cash Equivalents via `GET` / `PATCH /finance/accounts` (any authenticated user in v1) |
-| `/users` | User list + create/edit role / deactivate. **`ADMIN` or `BOSS` only.** |
+| `/users` | User list (avatar + name) + create/edit role / deactivate. **`ADMIN` or `BOSS` only.** |
 | `/requests` | Table/list of all requests; filters (status + created/updated/closed datetime); **Export CSV**; row actions **only for the concerned actor**. Columns include created, updated, closed (date and time). |
 | `/requests/new` | RHF: title, description, `budgetAmount`; currency defaults to `MMK` (Myanmar Kyat); save draft or submit |
-| `/requests/[id]` | Detail + **History timeline** (date, time, actor, action, note). Action panel only if this user is the concerned actor; otherwise **read-only**. Buyer in `APPROVED_READY`: RHF amount + photo upload with compress + preview. |
+| `/requests/[id]` | Detail + **History timeline** (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise **read-only**. Buyer in `APPROVED_READY`: RHF amount + photo upload with compress + preview. |
 | `/reports` | Cash & cash-equivalents dashboard + centralized report (period picker, date and time) + **Export CSV** |
 
 ### 9.3 Action panel rules (UI)
@@ -419,7 +442,7 @@ Receipt form (Buyer, `APPROVED_READY`): React Hook Form — `amount` number + fi
 
 ### 9.5 History UI
 
-Vertical timeline on detail, oldest first (**locked: oldest first**). Each row: `formatYangon(createdAt)` e.g. `9 Sep 2026, 4:12 PM (Yangon)`, actor name + role, action label, note. Read-only for everyone who can open the request.
+Vertical timeline on detail, oldest first (**locked: oldest first**). Each row: `formatYangon(createdAt)` e.g. `9 Sep 2026, 4:12 PM (Yangon)`, actor avatar (initials fallback) + name + role, action label, note. Read-only for everyone who can open the request.
 
 ---
 
@@ -496,6 +519,7 @@ Authentication required except register, login, health.
 | View reports / ledger | Yes | Yes | Yes | Yes |
 | Export CSV (list or reports) | Yes | Yes | Yes | Yes |
 | Create / list / patch users | No | No | Yes | Yes |
+| Own profile picture upload / remove | Yes | Yes | Yes | Yes |
 
 “See all, act only when concerned” is the v1 visibility rule. On a given request, non-concerned users are **read-only**. Role checks are **server-side** on every mutating endpoint. Missing JWT → 401. Wrong role or not owner → 403. Wrong state → 409.
 
@@ -537,6 +561,7 @@ prisma/migrations/
 prisma/seed.ts
 docker-compose.yml             # postgres:16, host 5434 → 5432
 uploads/receipts/              # gitignored; not public/
+uploads/avatars/               # gitignored profile pictures
 ```
 
 Layer rules: routes must not import Prisma; controllers must not import Prisma; services throw `HttpError`; `domain/*` is pure.
@@ -604,6 +629,7 @@ The same domain names (`checkFinanceVariance`, status enums, `/api/v1` shapes) m
 - Dashboard totals equal the sum of `CLOSED` ledger amounts for Cash (given opening balance).
 - Request detail shows a History timeline with date and time (`9 Sep 2026, 4:12 PM (Yangon)`). CSV export works for list and reports for any authenticated user.
 - Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated.
+- Every role can set and remove their own profile picture; others see it (or initials) in the header, `/users`, and History. Files live under `uploads/avatars/`.
 
 ---
 

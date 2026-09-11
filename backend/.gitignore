@@ -10,10 +10,12 @@ coverage
 !.env.example
 !.env.test
 
-# Receipt uploads (keep the folder placeholder)
+# Receipt and avatar uploads (keep the folder placeholders)
 uploads/**
 !uploads/receipts/
 !uploads/receipts/.gitkeep
+!uploads/avatars/
+!uploads/avatars/.gitkeep
 
 # Local DBs / generated Prisma client
 *.db

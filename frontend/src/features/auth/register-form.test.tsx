@@ -37,6 +37,7 @@ describe("RegisterForm", () => {
             email: "ada@example.com",
             role: "BUYER",
             isActive: true,
+            avatarUrl: null,
           },
           accessToken: "token-2",
         })

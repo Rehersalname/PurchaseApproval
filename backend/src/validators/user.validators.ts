@@ -1,5 +1,10 @@
+import type { Request } from "express"
 import { body, param } from "express-validator"
 import { ROLES } from "../types/role"
+import { HttpError } from "../utils/http-error"
+
+const AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"]
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024
 
 export const createUserValidators = [
   body("name")
@@ -33,4 +38,37 @@ export const patchUserValidators = [
     .isIn([...ROLES])
     .withMessage((_value, { req }) => req.t("validation.roleInvalid")),
   body("isActive").optional().isBoolean(),
+]
+
+export const userIdParamValidators = [param("id").notEmpty()]
+
+export const avatarValidators = [
+  (req: Request, _res: unknown, next: (err?: unknown) => void) => {
+    const file = req.file
+    if (!file) {
+      next(
+        new HttpError(422, "VALIDATION_ERROR", [
+          { path: "avatar", msg: req.t("validation.avatarRequired") },
+        ]),
+      )
+      return
+    }
+    if (!AVATAR_MIME_TYPES.includes(file.mimetype)) {
+      next(
+        new HttpError(422, "VALIDATION_ERROR", [
+          { path: "avatar", msg: req.t("validation.avatarTypeInvalid") },
+        ]),
+      )
+      return
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      next(
+        new HttpError(422, "VALIDATION_ERROR", [
+          { path: "avatar", msg: req.t("validation.avatarTooLarge") },
+        ]),
+      )
+      return
+    }
+    next()
+  },
 ]

@@ -17,6 +17,7 @@ describe("RequestDetailPage", () => {
           actorId: buyerUser.id,
           actorName: buyerUser.name,
           actorRole: "BUYER",
+          actorAvatarUrl: null,
         },
       ],
     })

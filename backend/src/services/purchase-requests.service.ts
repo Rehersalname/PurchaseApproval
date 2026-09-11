@@ -10,6 +10,7 @@ import {
 import { HttpError } from "../utils/http-error"
 import { toCsv } from "../utils/csv"
 import { formatYangon, formatYangonOrEmpty } from "../utils/datetime"
+import { publicAvatarUrl } from "../utils/public-user"
 import { notifyRole, notifyUsers } from "./notifications.service"
 import { postCloseToLedger } from "./ledger.service"
 import { deleteReceiptFile, openReceiptStream, saveReceiptFile } from "./receipt-storage"
@@ -39,7 +40,7 @@ type EventWithActor = {
   note: string | null
   createdAt: Date
   actorId: string | null
-  actor: { name: string; role: string } | null
+  actor: { name: string; role: string; avatarUrl: string | null } | null
 }
 
 export type PurchaseRequestFilters = {
@@ -104,6 +105,7 @@ function toPublicPurchaseRequest(
             actorId: item.actorId,
             actorName: item.actor?.name ?? "System",
             actorRole: item.actor?.role ?? "SYSTEM",
+            actorAvatarUrl: publicAvatarUrl(item.actorId, item.actor?.avatarUrl),
           })),
         }
       : {}),
@@ -292,7 +294,7 @@ export async function getPurchaseRequest(id: string) {
       submitter: { select: submitterSelect },
       events: {
         orderBy: { createdAt: "asc" },
-        include: { actor: { select: { name: true, role: true } } },
+        include: { actor: { select: { name: true, role: true, avatarUrl: true } } },
       },
     },
   })

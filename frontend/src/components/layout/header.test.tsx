@@ -17,12 +17,16 @@ describe("Header", () => {
     const header = screen.getByRole("banner")
     expect(within(header).getByRole("link", { name: "Login" })).toBeInTheDocument()
     expect(within(header).getByRole("link", { name: "Register" })).toBeInTheDocument()
+    expect(within(header).queryByRole("link", { name: buyerUser.name })).not.toBeInTheDocument()
   })
 
   it("shows Logout for a Buyer and hides Users", async () => {
     await renderApp(null, { route: "/", user: buyerUser })
+    const header = screen.getByRole("banner")
     expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument()
+    expect(within(header).getByRole("link", { name: buyerUser.name })).toBeInTheDocument()
+    expect(within(header).getByText("BO")).toBeInTheDocument()
   })
 
   it("hides Users for a Finance Manager", async () => {

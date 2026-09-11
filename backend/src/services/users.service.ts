@@ -3,6 +3,7 @@ import { prisma } from "../db/prisma"
 import { HttpError } from "../utils/http-error"
 import { hashPassword } from "../utils/password"
 import { toPublicUser } from "../utils/public-user"
+import { deleteAvatarFile, openAvatarStream, saveAvatarFile } from "./avatar-storage"
 
 export async function listUsers() {
   const users = await prisma.user.findMany({
@@ -14,6 +15,7 @@ export async function listUsers() {
       role: true,
       isActive: true,
       createdAt: true,
+      avatarUrl: true,
     },
   })
   return {
@@ -82,4 +84,64 @@ export async function patchUser(
     },
   })
   return { user: toPublicUser(user) }
+}
+
+export async function uploadOwnAvatar(userId: string, file: Express.Multer.File) {
+  const user = await prisma.user.findUnique({ where: { id: userId } })
+  if (!user) {
+    throw new HttpError(401, "UNAUTHORIZED")
+  }
+
+  const storedName = await saveAvatarFile(file)
+  try {
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        avatarUrl: storedName,
+        avatarMimeType: file.mimetype,
+        avatarOriginalName: file.originalname,
+      },
+    })
+    if (user.avatarUrl && user.avatarUrl !== storedName) {
+      await deleteAvatarFile(user.avatarUrl)
+    }
+    return { user: toPublicUser(updated) }
+  } catch (error) {
+    await deleteAvatarFile(storedName)
+    throw error
+  }
+}
+
+export async function deleteOwnAvatar(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } })
+  if (!user) {
+    throw new HttpError(401, "UNAUTHORIZED")
+  }
+  if (user.avatarUrl) {
+    await deleteAvatarFile(user.avatarUrl)
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      avatarUrl: null,
+      avatarMimeType: null,
+      avatarOriginalName: null,
+    },
+  })
+}
+
+export async function streamAvatarFile(id: string): Promise<{
+  stream: ReturnType<typeof openAvatarStream>
+  mimeType: string
+  originalName: string
+}> {
+  const user = await prisma.user.findUnique({ where: { id } })
+  if (!user?.avatarUrl || !user.avatarMimeType) {
+    throw new HttpError(404, "NOT_FOUND")
+  }
+  return {
+    stream: openAvatarStream(user.avatarUrl),
+    mimeType: user.avatarMimeType,
+    originalName: user.avatarOriginalName ?? "avatar",
+  }
 }

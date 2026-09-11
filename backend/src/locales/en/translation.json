@@ -29,6 +29,9 @@
     "receiptRequired": "A receipt photo is required",
     "receiptTypeInvalid": "Receipt must be a JPEG, PNG, or WebP image",
     "receiptTooLarge": "Receipt must be 5 MB or smaller",
+    "avatarRequired": "A profile picture is required",
+    "avatarTypeInvalid": "Profile picture must be a JPEG, PNG, or WebP image",
+    "avatarTooLarge": "Profile picture must be 5 MB or smaller",
     "openingBalanceInvalid": "Opening balance must be a number greater than or equal to 0"
   }
 }

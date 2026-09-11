@@ -13,6 +13,7 @@ import { NavLink } from "react-router"
 import { ModeToggle } from "@/components/mode-toggle"
 import { NotificationBell } from "@/components/layout/notification-bell"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { UserAvatar } from "@/components/user-avatar"
 import { Separator } from "@/components/ui/separator"
 import { useAuth } from "@/features/auth/use-auth"
 import { cn } from "@/lib/utils"
@@ -69,16 +70,29 @@ export function Header() {
         <div className="flex flex-wrap items-center gap-2">
           <NotificationBell />
           <ModeToggle />
-          {isAuthenticated ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-10"
-              onClick={logout}
-            >
-              <LogOutIcon />
-              {t("nav.logout")}
-            </Button>
+          {isAuthenticated && user ? (
+            <>
+              <NavLink
+                to="/profile"
+                aria-label={user.name}
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <UserAvatar
+                  avatarUrl={user.avatarUrl}
+                  name={user.name}
+                  size="default"
+                />
+              </NavLink>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10"
+                onClick={logout}
+              >
+                <LogOutIcon />
+                {t("nav.logout")}
+              </Button>
+            </>
           ) : (
             <>
               <NavLink

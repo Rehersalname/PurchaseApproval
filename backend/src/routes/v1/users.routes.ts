@@ -1,14 +1,23 @@
 import { Router } from "express"
+import multer from "multer"
 import * as usersController from "../../controllers/users.controller"
 import { authenticate } from "../../middleware/authenticate"
 import { authorize } from "../../middleware/authorize"
 import { validate } from "../../middleware/validate"
+import { AUTHENTICATED_ROLES } from "../../types/role"
 import {
+  avatarValidators,
   createUserValidators,
   patchUserValidators,
+  userIdParamValidators,
 } from "../../validators/user.validators"
 
 export const usersRouter = Router()
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+})
 
 usersRouter.get(
   "/",
@@ -24,6 +33,32 @@ usersRouter.post(
   createUserValidators,
   validate,
   usersController.create,
+)
+
+usersRouter.post(
+  "/me/avatar",
+  authenticate,
+  authorize(...AUTHENTICATED_ROLES),
+  avatarUpload.single("avatar"),
+  avatarValidators,
+  validate,
+  usersController.uploadAvatar,
+)
+
+usersRouter.delete(
+  "/me/avatar",
+  authenticate,
+  authorize(...AUTHENTICATED_ROLES),
+  usersController.deleteAvatar,
+)
+
+usersRouter.get(
+  "/:id/avatar-file",
+  authenticate,
+  authorize(...AUTHENTICATED_ROLES),
+  userIdParamValidators,
+  validate,
+  usersController.avatarFile,
 )
 
 usersRouter.patch(
