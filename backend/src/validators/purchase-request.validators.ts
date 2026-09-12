@@ -1,5 +1,6 @@
 import type { Request } from "express"
 import { body, param, query } from "express-validator"
+import { imageMatchesDeclaredMime } from "../utils/image-bytes"
 import { HttpError } from "../utils/http-error"
 
 const RECEIPT_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"]
@@ -86,7 +87,7 @@ export const receiptValidators = [
       )
       return
     }
-    if (!RECEIPT_MIME_TYPES.includes(file.mimetype)) {
+    if (!RECEIPT_MIME_TYPES.includes(file.mimetype) || !imageMatchesDeclaredMime(file)) {
       next(
         new HttpError(422, "VALIDATION_ERROR", [
           { path: "receipt", msg: req.t("validation.receiptTypeInvalid") },

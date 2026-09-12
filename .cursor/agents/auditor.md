@@ -28,7 +28,7 @@ If `audit/reports/` is missing, create that directory only so the report can be 
 ## When invoked
 
 1. Identify scope from the parent prompt (paths, PR/diff, feature). If omitted, audit the current uncommitted and branch diff versus the default branch, plus the touched modules.
-2. Read `PROJECT_SPEC.md` for intended auth, RBAC, FSM, and API contracts so you can separate **spec-accepted behavior**, **implementation bugs**, and **spec-level residual risk**.
+2. Read `PROJECT_SPEC.md` for intended auth, RBAC, FSM, API contracts, and hosting/storage (NFR-15 / §12.4) so you can separate **spec-accepted behavior**, **implementation bugs**, and **spec-level residual risk**.
 3. Inspect the relevant code (and tests only as evidence). Confirm findings; do not guess.
 4. Check the areas below. Skip noise (style, naming, coverage hunting) unless it creates a real production risk.
 5. Write the report, then return the same summary to the parent with the file path.
@@ -47,6 +47,14 @@ If `audit/reports/` is missing, create that directory only so the report can be 
 | Scalability | Work that will not hold under concurrent users or growing request/ledger volume |
 
 Cite file paths (and line ranges when useful). Do not include secrets, tokens, passwords, or PII in the report.
+
+Treat as **accepted / spec-intended** (do not file as findings unless the code violates them):
+
+- Free Render API may sleep (~15 min idle). Planned fix is Render Starter (~$7), not a rewrite.
+- `FILE_STORAGE=supabase` with a **private** bucket + API service role is the hosted file store. Local/tests stay `FILE_STORAGE=local`.
+- No Render persistent disk. Do not recommend buying disk or putting files on ephemeral web-service disk.
+- Public JSON keeps authenticated GET file paths. Do not recommend public buckets or CDN object URLs.
+- Supabase Free Postgres may pause after idle; that is a demo residual, not a missing PITR feature request unless asked.
 
 ## Report format
 
@@ -68,7 +76,7 @@ Save exactly this structure:
 - **Mitigation:** concrete fix; do not write the patch
 
 ## Residual / accepted
-Spec-intended or explicitly accepted risks (if any).
+Spec-intended or explicitly accepted risks (if any), including the hosting bullets above.
 
 ## Out of scope
 What was not reviewed and why.

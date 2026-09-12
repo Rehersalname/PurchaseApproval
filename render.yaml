@@ -1,0 +1,50 @@
+# Free demo: Render API + static site, Supabase Postgres + Storage.
+# Dashboard: New → Blueprint → this repo / main (or this branch).
+# Then paste the sync:false env values (see README).
+
+services:
+  - type: web
+    name: purchase-approval-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FILE_STORAGE
+        value: supabase
+      - key: SUPABASE_RECEIPTS_BUCKET
+        value: receipts
+      - key: SUPABASE_AVATARS_BUCKET
+        value: avatars
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+
+  - type: web
+    name: purchase-approval-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false

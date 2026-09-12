@@ -42,6 +42,8 @@ If you cannot tell intentional vs accidental, **do not edit**. Ask the parent/us
 - Match writing style: short locked bullets, bold role/status names, exact status enums and error codes, English-only product copy.
 - Prefer amending the relevant paragraph or table cell over adding a new top-level section.
 - Keep v1 locks unless the implementation **and** product clearly moved (roles, FSM, `MMK`, `Asia/Yangon`, English UI, Next.js fullstack, in-app notifications).
+- Keep the **2026-09-12 hosting lock**: Render + Supabase, `FILE_STORAGE` local vs supabase, authenticated GET file paths, no Render disk, later ~$7 = Render API Starter only. Do not rewrite that back to disk-only or invent Firebase / Spaces as the v1 path.
+- Do not renumber existing FR/NFR ids. NFR-15 is hosting; amend it in place if the shipped host changes.
 - Do not bump Version in the header unless the user asked for a version change.
 - Do not rewrite `.cursor/skills/` unless the user explicitly asks. Spec follows shipped product; skills are scaffolding, not the living spec.
 - Do not delete Out of scope or Open items just because code does not implement them yet.
@@ -55,7 +57,7 @@ The spec should be accurate enough that a future agent can implement or review *
 - API paths, methods, auth, and error codes match route handlers.
 - Data model fields match Prisma (including optionality).
 - UI routes and who sees which actions match the app.
-- Architectural statements match the repo (for example Next.js App Router + Route Handlers + Prisma, not a stack the skills still mention as an escape hatch).
+- Architectural statements match the repo (Vite + Express, Render + Supabase for the hosted demo, `FILE_STORAGE`, not a stack the skills still mention as an escape hatch).
 
 ## Output
 

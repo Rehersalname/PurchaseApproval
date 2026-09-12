@@ -55,9 +55,10 @@ createRoot(document.getElementById("root")!).render(
 
 `src/lib/api-client.ts` — thin `fetch` wrapper:
 
-- `baseURL` from `getApiBaseUrl()`
+- `baseURL` from `getApiBaseUrl()` (local default `http://localhost:3000`; Render static sets `VITE_API_BASE_URL` at build time)
 - JSON headers
 - If `getAccessToken()` is set, send `Authorization: Bearer ${token}`
+- Receipt and avatar bytes: `api.getBlob` on authenticated GET paths. Do not use public bucket URLs or put Supabase keys in the SPA.
 - Throw a typed `ApiError` on non-OK (`status`, `code?`, `message` from `{ error: { code, message } }` when present)
 - Helpers: `api.get<T>(path)`, `api.post<T, B>(path, body?)` with explicit generics from `src/types/api.ts`
 - `api.postForm<T>(path, formData: FormData)` — same auth/error handling; **do not** set `Content-Type` (browser sets multipart boundary). Used for receipt photo upload.

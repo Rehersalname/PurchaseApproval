@@ -76,12 +76,26 @@ services:
       - key: JWT_EXPIRES_IN
         scope: RUN_TIME
         value: 1d
-      - key: UPLOADS_DIR
+      - key: DIRECT_URL
+        scope: RUN_AND_BUILD_TIME
+        value: ${db.DATABASE_URL}
+      - key: FILE_STORAGE
         scope: RUN_TIME
-        value: /tmp/uploads/receipts
-      - key: AVATARS_DIR
+        value: supabase
+      - key: SUPABASE_RECEIPTS_BUCKET
         scope: RUN_TIME
-        value: /tmp/uploads/avatars
+        value: receipts
+      - key: SUPABASE_AVATARS_BUCKET
+        scope: RUN_TIME
+        value: avatars
+      - key: SUPABASE_URL
+        scope: RUN_TIME
+        type: secret
+        value: REPLACE_ME_set_in_DigitalOcean_dashboard
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        scope: RUN_TIME
+        type: secret
+        value: REPLACE_ME_set_in_DigitalOcean_dashboard
 
 static_sites:
   - name: web

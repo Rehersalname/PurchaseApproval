@@ -37,6 +37,8 @@ See [finance-variance.md](finance-variance.md). Must include both **Within Budge
 
 - Missing or short `JWT_SECRET` throws
 - Non-postgres `DATABASE_URL` throws
+- Default `FILE_STORAGE` is `local`; `supabase` without `SUPABASE_URL` / service role throws
+- Integration receipt/avatar tests stay on `FILE_STORAGE=local` (no live Supabase)
 
 ### `auth.service.test.ts`
 

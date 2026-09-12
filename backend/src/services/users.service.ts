@@ -1,5 +1,6 @@
 import type { Role } from "@prisma/client"
 import { prisma } from "../db/prisma"
+import { withExclusive } from "../utils/async-lock"
 import { HttpError } from "../utils/http-error"
 import { hashPassword } from "../utils/password"
 import { toPublicUser } from "../utils/public-user"
@@ -87,51 +88,79 @@ export async function patchUser(
 }
 
 export async function uploadOwnAvatar(userId: string, file: Express.Multer.File) {
-  const user = await prisma.user.findUnique({ where: { id: userId } })
-  if (!user) {
-    throw new HttpError(401, "UNAUTHORIZED")
-  }
-
-  const storedName = await saveAvatarFile(file)
-  try {
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: {
-        avatarUrl: storedName,
-        avatarMimeType: file.mimetype,
-        avatarOriginalName: file.originalname,
-      },
-    })
-    if (user.avatarUrl && user.avatarUrl !== storedName) {
-      await deleteAvatarFile(user.avatarUrl)
+  return withExclusive(`avatar:${userId}`, async () => {
+    const user = await prisma.user.findUnique({ where: { id: userId } })
+    if (!user) {
+      throw new HttpError(401, "UNAUTHORIZED")
     }
-    return { user: toPublicUser(updated) }
-  } catch (error) {
-    await deleteAvatarFile(storedName)
-    throw error
-  }
+
+    const storedName = await saveAvatarFile(file)
+    let committed = false
+    try {
+      const replaced = await prisma.user.updateMany({
+        where: { id: userId, avatarUrl: user.avatarUrl },
+        data: {
+          avatarUrl: storedName,
+          avatarMimeType: file.mimetype,
+          avatarOriginalName: file.originalname,
+        },
+      })
+      if (replaced.count === 0) {
+        throw new HttpError(409, "CONFLICT")
+      }
+      committed = true
+      if (user.avatarUrl && user.avatarUrl !== storedName) {
+        try {
+          await deleteAvatarFile(user.avatarUrl)
+        } catch (error) {
+          console.error("Failed to delete superseded avatar", error)
+        }
+      }
+      const updated = await prisma.user.findUniqueOrThrow({ where: { id: userId } })
+      return { user: toPublicUser(updated) }
+    } catch (error) {
+      if (!committed) {
+        try {
+          await deleteAvatarFile(storedName)
+        } catch (cleanupError) {
+          console.error("Failed to roll back avatar upload", cleanupError)
+        }
+      }
+      throw error
+    }
+  })
 }
 
 export async function deleteOwnAvatar(userId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId } })
-  if (!user) {
-    throw new HttpError(401, "UNAUTHORIZED")
-  }
-  if (user.avatarUrl) {
-    await deleteAvatarFile(user.avatarUrl)
-  }
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      avatarUrl: null,
-      avatarMimeType: null,
-      avatarOriginalName: null,
-    },
+  return withExclusive(`avatar:${userId}`, async () => {
+    const user = await prisma.user.findUnique({ where: { id: userId } })
+    if (!user) {
+      throw new HttpError(401, "UNAUTHORIZED")
+    }
+    if (!user.avatarUrl) {
+      return
+    }
+    const cleared = await prisma.user.updateMany({
+      where: { id: userId, avatarUrl: user.avatarUrl },
+      data: {
+        avatarUrl: null,
+        avatarMimeType: null,
+        avatarOriginalName: null,
+      },
+    })
+    if (cleared.count === 0) {
+      return
+    }
+    try {
+      await deleteAvatarFile(user.avatarUrl)
+    } catch (error) {
+      console.error("Failed to delete removed avatar", error)
+    }
   })
 }
 
 export async function streamAvatarFile(id: string): Promise<{
-  stream: ReturnType<typeof openAvatarStream>
+  stream: Awaited<ReturnType<typeof openAvatarStream>>
   mimeType: string
   originalName: string
 }> {
@@ -140,7 +169,7 @@ export async function streamAvatarFile(id: string): Promise<{
     throw new HttpError(404, "NOT_FOUND")
   }
   return {
-    stream: openAvatarStream(user.avatarUrl),
+    stream: await openAvatarStream(user.avatarUrl),
     mimeType: user.avatarMimeType,
     originalName: user.avatarOriginalName ?? "avatar",
   }

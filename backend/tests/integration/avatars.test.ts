@@ -98,6 +98,26 @@ describe("profile pictures", () => {
       })
     expect(plaintext.status).toBe(422)
     expect(plaintext.body.error.code).toBe("VALIDATION_ERROR")
+
+    const spoofed = await request(app)
+      .post("/api/v1/users/me/avatar")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .attach("avatar", Buffer.from("hello"), {
+        filename: "a.jpg",
+        contentType: "image/jpeg",
+      })
+    expect(spoofed.status).toBe(422)
+    expect(spoofed.body.error.code).toBe("VALIDATION_ERROR")
+
+    const oversized = await request(app)
+      .post("/api/v1/users/me/avatar")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .attach("avatar", Buffer.alloc(5 * 1024 * 1024 + 1), {
+        filename: "large.jpg",
+        contentType: "image/jpeg",
+      })
+    expect(oversized.status).toBe(422)
+    expect(oversized.body.error.code).toBe("VALIDATION_ERROR")
   })
 
   it("DELETE clears the file and /me avatarUrl", async () => {

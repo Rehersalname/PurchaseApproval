@@ -23,7 +23,7 @@ Map folders:
 
 Do **not** use Passport unless the user asks; `jsonwebtoken` verify in the guard is enough and stays consistent with Express.
 
-Receipt photo: `FileInterceptor('receipt')` + disk storage under `uploads/receipts/` (same MIME/size rules). Do not accept a JSON `receiptUrl`.
+Receipt photo: `FileInterceptor('receipt')` + the same `FILE_STORAGE` switch as Express (`local` → `uploads/receipts/`; `supabase` → private bucket). Same MIME/size rules. Do not accept a JSON `receiptUrl`. See [hosting.md](hosting.md).
 
 `createApp` equivalent: export `NestFactory.create` app without `listen` for Supertest.
 
@@ -61,4 +61,4 @@ Migrations: Alembic against PostgreSQL.
 Tests: pytest; variance tests ported 1:1 from [finance-variance.md](finance-variance.md).  
 Register/login JSON bodies stay `{ name, email, password }` / `{ email, password }` (not OAuth2 form), so the sibling frontend works unchanged. Swagger OAuth2 form is optional extra, not the SPA contract.
 
-Receipt log uses `UploadFile` / `python-multipart` on `POST .../receipt` (`amount` form field + `receipt` file). Same 5 MB / JPEG-PNG-WebP rules. Store under `uploads/receipts/`.
+Receipt log uses `UploadFile` / `python-multipart` on `POST .../receipt` (`amount` form field + `receipt` file). Same 5 MB / JPEG-PNG-WebP rules. Store via the same `FILE_STORAGE` switch (`local` → `uploads/receipts/`; `supabase` → private bucket). See [hosting.md](hosting.md).

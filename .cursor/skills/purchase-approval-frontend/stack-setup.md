@@ -194,6 +194,8 @@ NEXT_PUBLIC_API_BASE_URL=http://localhost:3000
 
 Keep only the variable for the chosen host in the real `.env`. Default to `http://localhost:3000` if unset (backend starter port).
 
+Hosted demo (Render static site): set `VITE_API_BASE_URL` to the Render API origin at **build** time. Do not put Supabase keys in the SPA. File bytes stay behind authenticated API GET routes. Planned $7 upgrade is API-only (Render Starter); the static site stays free.
+
 `src/lib/env.ts`:
 
 ```ts

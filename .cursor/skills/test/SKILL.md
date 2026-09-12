@@ -15,6 +15,8 @@ Write and run a small, high-value set of tests for the code being changed. Focus
 
 `PROJECT_SPEC.md` wins on expected statuses, roles, error codes, and API shapes. Do not assert stale skill names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTED`).
 
+Backend tests use Docker Postgres on host **5434** and `FILE_STORAGE=local` (temp `UPLOADS_DIR` / `AVATARS_DIR`). Do not call live Supabase Storage or require `FILE_STORAGE=supabase` for the suite. Public JSON still exposes authenticated GET file paths, not bucket URLs.
+
 ## Workflow
 
 1. Identify the change (diff, bug, or new public surface).

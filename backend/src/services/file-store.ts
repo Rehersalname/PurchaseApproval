@@ -1,0 +1,102 @@
+import { randomBytes } from "crypto"
+import { createReadStream } from "fs"
+import { mkdir, unlink, writeFile } from "fs/promises"
+import path from "path"
+import { Readable } from "stream"
+import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+import { env } from "../config/env"
+import { HttpError } from "../utils/http-error"
+
+const EXT_BY_MIME: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+}
+
+export type FileKind = "receipt" | "avatar"
+
+function newStoredName(file: Express.Multer.File): string {
+  const ext = EXT_BY_MIME[file.mimetype] ?? ""
+  return `${randomBytes(16).toString("hex")}${ext}`
+}
+
+function localDir(kind: FileKind): string {
+  return path.resolve(kind === "receipt" ? env.UPLOADS_DIR : env.AVATARS_DIR)
+}
+
+function localPath(kind: FileKind, storedName: string): string {
+  return path.join(localDir(kind), path.basename(storedName))
+}
+
+function bucket(kind: FileKind): string {
+  return kind === "receipt" ? env.SUPABASE_RECEIPTS_BUCKET : env.SUPABASE_AVATARS_BUCKET
+}
+
+let supabaseClient: SupabaseClient | undefined
+
+function supabase(): SupabaseClient {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("Supabase storage is not configured")
+  }
+  if (!supabaseClient) {
+    supabaseClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+  }
+  return supabaseClient
+}
+
+export async function saveStoredFile(
+  kind: FileKind,
+  file: Express.Multer.File,
+): Promise<string> {
+  const storedName = newStoredName(file)
+  if (env.FILE_STORAGE === "supabase") {
+    const { error } = await supabase().storage.from(bucket(kind)).upload(storedName, file.buffer, {
+      contentType: file.mimetype,
+      upsert: false,
+    })
+    if (error) {
+      throw new Error(error.message)
+    }
+    return storedName
+  }
+  const dir = localDir(kind)
+  await mkdir(dir, { recursive: true })
+  await writeFile(localPath(kind, storedName), file.buffer)
+  return storedName
+}
+
+export async function deleteStoredFile(kind: FileKind, storedName: string): Promise<void> {
+  const name = path.basename(storedName)
+  if (env.FILE_STORAGE === "supabase") {
+    const { error } = await supabase().storage.from(bucket(kind)).remove([name])
+    if (error) {
+      throw new Error(error.message)
+    }
+    return
+  }
+  try {
+    await unlink(localPath(kind, name))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return
+    }
+    throw error
+  }
+}
+
+export async function openStoredFileStream(
+  kind: FileKind,
+  storedName: string,
+): Promise<Readable> {
+  const name = path.basename(storedName)
+  if (env.FILE_STORAGE === "supabase") {
+    const { data, error } = await supabase().storage.from(bucket(kind)).download(name)
+    if (error || !data) {
+      throw new HttpError(404, "NOT_FOUND")
+    }
+    return Readable.from(Buffer.from(await data.arrayBuffer()))
+  }
+  return createReadStream(localPath(kind, name))
+}

@@ -7,10 +7,10 @@ description: >-
   default empty layout with header and Home / Profile / Settings pages, JWT
   register/login with token verification, proper providers, standard tests,
   React Query loading states for approval queues, receipt photo upload with
-  browser-image-compression, and strict TypeScript interfaces for all API
-  payloads. Use when creating this frontend, a Next.js
-  static-export SPA, a Vite React purchase-approval UI, or when the user asks
-  for this stack.
+  browser-image-compression, Render static hosting with VITE_API_BASE_URL at
+  build time, and strict TypeScript interfaces for all API payloads. Use when
+  creating this frontend, a Next.js static-export SPA, a Vite React
+  purchase-approval UI, or when the user asks for this stack.
 ---
 
 # Purchase Approval Frontend
@@ -213,5 +213,7 @@ On boot, if a stored token exists, verify it with `/me`. 401 clears the session.
 - Every API helper is typed with interfaces from `src/types/api.ts`
 - Components that display queue data do not call `fetch` or `useQuery`
 - Buyer logs a receipt as **multipart photo + amount**, not a typed URL; compress runs when `browser-image-compression` is available
+- Receipt and avatar previews use authenticated `GET` paths + object URLs. Do not invent public bucket URLs.
+- Hosted SPA (Render static) sets `VITE_API_BASE_URL` to the API origin **at build time**. Local default remains `http://localhost:3000`.
 - Timestamps use `formatYangon` (date and time, `Asia/Yangon`). CSV export downloads are authenticated blobs, not JSON
 - User-facing copy is **English only** (`lang="en"`). No language toggle.

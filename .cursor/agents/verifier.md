@@ -31,7 +31,7 @@ Official Cursor subagent docs: https://cursor.com/docs/subagents
 | Spec coverage | Missing FR/API/UI behavior; wrong statuses, roles, or payloads |
 | Correctness | Incorrect control flow, edge cases, broken happy path |
 | Complexity | Extra abstractions, dead code, or layers the spec does not need |
-| Standards | Layering, error envelope, TypeScript, English-only copy, MMK / Asia/Yangon where the spec locks them |
+| Standards | Layering, error envelope, TypeScript, English-only copy, MMK / Asia/Yangon, `FILE_STORAGE` + authenticated file GET paths, Render + Supabase hosting where the spec locks them |
 | Maintainability | Unclear module boundaries, duplicated domain rules, hard-coded values that should be shared |
 | Consistency | Patterns that diverge from existing `backend/src` and `frontend/src` without a spec reason |
 

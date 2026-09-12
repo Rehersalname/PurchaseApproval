@@ -512,20 +512,24 @@ export async function logReceipt(
     const loaded = await loadRequest(updated.id)
     return { purchaseRequest: toPublicPurchaseRequest(loaded) }
   } catch (error) {
-    await deleteReceiptFile(storedName)
+    try {
+      await deleteReceiptFile(storedName)
+    } catch (cleanupError) {
+      console.error("Failed to roll back receipt upload", cleanupError)
+    }
     throw error
   }
 }
 
 export async function streamReceiptFile(
   id: string,
-): Promise<{ stream: ReturnType<typeof openReceiptStream>; mimeType: string; originalName: string }> {
+): Promise<{ stream: Awaited<ReturnType<typeof openReceiptStream>>; mimeType: string; originalName: string }> {
   const row = await loadRequest(id)
   if (!row.receiptUrl || !row.receiptMimeType) {
     throw new HttpError(404, "NOT_FOUND")
   }
   return {
-    stream: openReceiptStream(row.receiptUrl),
+    stream: await openReceiptStream(row.receiptUrl),
     mimeType: row.receiptMimeType,
     originalName: row.receiptOriginalName ?? "receipt",
   }

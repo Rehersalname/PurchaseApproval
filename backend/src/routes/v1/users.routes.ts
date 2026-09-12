@@ -3,6 +3,7 @@ import multer from "multer"
 import * as usersController from "../../controllers/users.controller"
 import { authenticate } from "../../middleware/authenticate"
 import { authorize } from "../../middleware/authorize"
+import { exclusiveUserAction } from "../../middleware/exclusive-user-action"
 import { validate } from "../../middleware/validate"
 import { AUTHENTICATED_ROLES } from "../../types/role"
 import {
@@ -39,6 +40,7 @@ usersRouter.post(
   "/me/avatar",
   authenticate,
   authorize(...AUTHENTICATED_ROLES),
+  exclusiveUserAction("avatar"),
   avatarUpload.single("avatar"),
   avatarValidators,
   validate,
@@ -49,6 +51,7 @@ usersRouter.delete(
   "/me/avatar",
   authenticate,
   authorize(...AUTHENTICATED_ROLES),
+  exclusiveUserAction("avatar"),
   usersController.deleteAvatar,
 )
 

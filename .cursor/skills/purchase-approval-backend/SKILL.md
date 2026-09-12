@@ -8,9 +8,10 @@ description: >-
   routes/controllers/services/middleware/validators/utilities, JWT
   register/login with token verification, error handling, request validation,
   environment configuration, Prisma migrations, API versioning, multipart
-  receipt photo storage under uploads/receipts, and standard
-  unit and integration tests. Use when creating this backend, an Express Prisma
-  PostgreSQL API, or when the user asks for this stack.
+  receipt photo storage (local uploads/receipts or private Supabase
+  Storage), Render + Supabase hosting with a later ~$7 Starter API, and
+  standard unit and integration tests. Use when creating this backend, an
+  Express Prisma PostgreSQL API, or when the user asks for this stack.
 ---
 
 # Purchase Approval Backend
@@ -24,6 +25,7 @@ Read supporting files only as needed:
 - RBAC on every endpoint → [rbac.md](rbac.md)
 - Finance Variance Check (pure function) → [finance-variance.md](finance-variance.md)
 - NestJS / FastAPI escape hatches → [hosts.md](hosts.md)
+- Render + Supabase + `FILE_STORAGE` → [hosting.md](hosting.md)
 - Required unit and integration tests → [tests.md](tests.md)
 
 ## Host choice
@@ -111,7 +113,9 @@ src/
   controllers/queues.controller.ts
   services/auth.service.ts
   services/purchase-requests.service.ts
+  services/file-store.ts
   services/receipt-storage.ts
+  services/avatar-storage.ts
   middleware/authenticate.ts
   middleware/authorize.ts
   middleware/error-handler.ts
@@ -208,7 +212,7 @@ Error body (all failures):
 - Invalid bodies return 422
 - Passwords are bcrypt-hashed; JWT is verified on protected routes
 - Buyer receipt upload calls `checkFinanceVariance`; equal/under → `RECONCILED`, over → `PENDING_FINANCE_REVIEW`
-- Missing/non-image/oversized receipt → 422; photo stored under `uploads/receipts/` (gitignored)
+- Missing/non-image/oversized receipt → 422; photo stored via `FILE_STORAGE` (`local` → `uploads/receipts/`; `supabase` → private bucket). Public JSON uses authenticated `GET .../receipt-file` only.
 - `GET :id` returns `events`; CSV export endpoints require auth and return `text/csv`
 - Error `message` strings are English only
 - Variance unit tests cover Within Budget and Over Budget without touching the database

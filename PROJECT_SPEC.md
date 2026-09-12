@@ -29,7 +29,8 @@ Clarifications locked with the product owner (2026-09-09):
 - History is the **per-request timeline** (`PurchaseRequestEvent`). No company-wide activity page in v1.
 - **CSV export** is available to every authenticated user (same as list/read). No Excel/PDF in v1.
 - **UI language is English only.** Notifications, buttons, validation, API `message` text, and CSV headers are English. No language toggle and no extra locales.
-- **Profile pictures (2026-09-11):** every role may upload, replace, and remove **their own** profile photo. Nobody sets another user’s picture (not even Admin/Boss). Optional; initials fallback when missing. Same MIME/size rules as receipts; files under `uploads/avatars/` (gitignored).
+- **Profile pictures (2026-09-11):** every role may upload, replace, and remove **their own** profile photo. Nobody sets another user’s picture (not even Admin/Boss). Optional; initials fallback when missing. Same MIME/size rules as receipts.
+- **Hosting and file storage (2026-09-12):** demo host is **Render** (static SPA + Express web service) + **Supabase** (Postgres + private Storage). `FILE_STORAGE=local` writes `uploads/receipts/` and `uploads/avatars/` (gitignored) for local/test. Hosted demo sets `FILE_STORAGE=supabase` (private buckets `receipts` / `avatars`). Public JSON still exposes authenticated GET paths only — never a public bucket URL, never `public/`. Do not attach a Render persistent disk. Planned paid step: Render API **Starter (~$7/mo)** so the API does not sleep; keep Supabase for Postgres and photos. Optional `.do/app.yaml` is an alternate host, not the demo default.
 
 ---
 
@@ -165,7 +166,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - **Client auto-compress (required when the library loads):** `browser-image-compression` with `maxSizeMB: 1`, `maxWidthOrHeight: 1920`, `useWebWorker: true`, prefer `image/jpeg`. Show a local preview of the compressed file. If compression fails, upload the original **only if** it is ≤ 5 MB; otherwise block submit.
 - Accept `image/jpeg`, `image/png`, `image/webp`. File input: `accept="image/*"` and `capture="environment"` so phones can take a photo.
 - `POST /api/v1/purchase-requests/:id/receipt` as **multipart/form-data**: field `amount`, file field `receipt`. Not JSON.
-- Server validates MIME + size (max **5 MB** after compress), writes to `uploads/receipts/` (gitignored, unguessable filename), sets `receiptUrl` to the authenticated GET path `/api/v1/purchase-requests/:id/receipt-file`. Do not store files under `public/` (anyone could guess URLs).
+- Server validates MIME + size (max **5 MB** after compress), stores an unguessable filename via `FILE_STORAGE` (`local` → `uploads/receipts/`; `supabase` → private bucket `receipts`). Sets `receiptUrl` to the authenticated GET path `/api/v1/purchase-requests/:id/receipt-file`. Do not store files under `public/` or expose a public bucket URL.
 - Client compression is UX only. The server still rejects non-images and oversized files.
 - Transition: `APPROVED_READY` → `RECEIPT_LOGGED`, then the service **must** immediately run FR-7 in the same use-case (one HTTP call applies several legal FSM steps).
 
@@ -250,7 +251,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - `POST /api/v1/users/me/avatar` as **multipart/form-data**, file field `avatar`. Not JSON. Returns `{ user }`. Replacing a picture deletes the previous stored file.
 - `DELETE /api/v1/users/me/avatar` → **204**, clears stored file and `avatarUrl`.
 - `GET /api/v1/users/:id/avatar-file` — any authenticated user; streams the image. **404** if that user has no picture (or unknown id). Do not store files under `public/`.
-- Server validates MIME + size (max **5 MB**), writes to `uploads/avatars/` (gitignored, unguessable filename). Persist `avatarUrl` (stored name internally; public JSON exposes `/api/v1/users/:id/avatar-file`), `avatarMimeType`, `avatarOriginalName`.
+- Server validates MIME + size (max **5 MB**), stores an unguessable filename via `FILE_STORAGE` (`local` → `uploads/avatars/`; `supabase` → private bucket `avatars`). Persist `avatarUrl` (stored name internally; public JSON exposes `/api/v1/users/:id/avatar-file`), `avatarMimeType`, `avatarOriginalName`.
 - Client compression is UX only. The server still rejects non-images and oversized files (`422 VALIDATION_ERROR`).
 - UI: `/profile` has the upload/remove controls. Header shows the current user’s avatar (initials fallback). `/users` and request History show each person’s avatar when `avatarUrl` / `actorAvatarUrl` is set. Fetch files with `Authorization` and `URL.createObjectURL` (same as receipts).
 
@@ -270,10 +271,11 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 | NFR-8 | Tests: unit (FSM + variance), integration (auth, illegal transitions, reject loop, variance routing, close posting). |
 | NFR-9 | PostgreSQL 15+; Prisma Migrate committed. No SQLite in v1. |
 | NFR-10 | Modular layers: Express routes stay thin; domain stays pure; the Vite app does not import Prisma. |
-| NFR-11 | Receipt photos: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 1920px when `browser-image-compression` loads. Files live in `uploads/receipts/` (gitignored). |
+| NFR-11 | Receipt photos: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 1920px when `browser-image-compression` loads. Bytes live in `uploads/receipts/` when `FILE_STORAGE=local`, or the private Supabase `receipts` bucket when `FILE_STORAGE=supabase`. |
 | NFR-12 | Display timezone `Asia/Yangon` for everyone (including abroad). UI and CSV: `9 Sep 2026, 4:12 PM (Yangon)`. API stores UTC. No browser-local zone in v1. |
 | NFR-13 | User-facing text is English only (`lang="en"`). API `error.message` is English. |
-| NFR-14 | Profile pictures: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 512px when `browser-image-compression` loads. Files live in `uploads/avatars/` (gitignored). |
+| NFR-14 | Profile pictures: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 512px when `browser-image-compression` loads. Bytes live in `uploads/avatars/` when `FILE_STORAGE=local`, or the private Supabase `avatars` bucket when `FILE_STORAGE=supabase`. |
+| NFR-15 | Hosted demo: Render static site + Render web service (`render.yaml`) and Supabase Postgres (`DATABASE_URL` pooler; `DIRECT_URL` for `prisma migrate deploy`). Free API may sleep (~15 min idle). Planned upgrade: Render Starter (~$7) always-on API; same Supabase DB and Storage. Tests and local stay on Docker Postgres + `FILE_STORAGE=local`. |
 
 ---
 
@@ -536,7 +538,20 @@ Authentication required except register, login, health.
 
 The two apps are shipped as independent folders. Vite SPA listens on **5173**. Express listens on **3000**. `VITE_API_BASE_URL` is the API origin (`http://localhost:3000`); the client calls **`/api/v1/*`** on that origin (auth is `/api/v1/auth/*`, not unversioned `/api/auth`). CORS origin is `http://localhost:5173`.
 
-Local PostgreSQL is Docker Compose **`postgres:16`** (`backend/docker-compose.yml`). Host port **5434** maps to container 5432 so a local Postgres on 5432 is unused. `DATABASE_URL` is `postgresql://app:app@localhost:5434/purchase_approval`. PostgreSQL in development, test, and production (NFR-9). No SQLite. No Next.js (App Router, Route Handlers, static export), NestJS, FastAPI, or workspaces.
+Local PostgreSQL is Docker Compose **`postgres:16`** (`backend/docker-compose.yml`). Host port **5434** maps to container 5432 so a local Postgres on 5432 is unused. `DATABASE_URL` is `postgresql://app:app@localhost:5434/purchase_approval`. Hosted demo uses **Supabase Postgres** (same Prisma schema). PostgreSQL in development, test, and production (NFR-9). No SQLite. No Next.js (App Router, Route Handlers, static export), NestJS, FastAPI, or workspaces.
+
+### 12.4 Hosting (locked 2026-09-12)
+
+| Environment | Compute | Database | Photo bytes |
+| --- | --- | --- | --- |
+| Local / CI | `npm run dev` on 5173 + 3000 | Docker `postgres:16` :5434 | `FILE_STORAGE=local` under `uploads/` |
+| Demo (free) | Render static `frontend/` + Render web `backend/` (`plan: free`) | Supabase Postgres | `FILE_STORAGE=supabase` private buckets |
+| Demo + ~$7 | Same; API instance **Starter** (no sleep) | Same Supabase Postgres | Same Supabase Storage |
+
+- Blueprint: repo-root `render.yaml`. SPA `VITE_API_BASE_URL` is the Render API origin. API `CORS_ORIGIN` is the static site origin. `JWT_SECRET` ≥ 32 chars.
+- `GET /health` stays on the Express root. Public file URLs stay the existing authenticated GET routes.
+- Do **not** use a Render persistent disk for receipts/avatars. Do **not** use Render free Postgres (30-day expiry) for the demo.
+- `.do/app.yaml` remains an alternate DigitalOcean spec. Prefer Render + Supabase for the $0 / $7 path.
 
 ### 12.1 Backend layout (`backend/`)
 
@@ -551,7 +566,7 @@ src/
     finance-variance.ts        # pure cents compare
   routes/v1/                   # thin: validators + middleware + controllers
   controllers/
-  services/                    # Prisma, domain, receipt-storage, ledger
+  services/                    # Prisma, domain, file-store, receipt/avatar-storage, ledger
   middleware/                  # authenticate, authorize, validate, errors, i18n
   validators/
   utils/
@@ -560,8 +575,8 @@ prisma/schema.prisma
 prisma/migrations/
 prisma/seed.ts
 docker-compose.yml             # postgres:16, host 5434 → 5432
-uploads/receipts/              # gitignored; not public/
-uploads/avatars/               # gitignored profile pictures
+uploads/receipts/              # gitignored local bytes; not public/
+uploads/avatars/               # gitignored local profile pictures
 ```
 
 Layer rules: routes must not import Prisma; controllers must not import Prisma; services throw `HttpError`; `domain/*` is pure.
@@ -625,11 +640,11 @@ The same domain names (`checkFinanceVariance`, status enums, `/api/v1` shapes) m
 - Illegal FSM transitions return 409 on the API (stale or crafted requests). The UI does not offer skip buttons.
 - Rejection notifies the Buyer in-app.
 - Over-budget never auto-closes; Manager manual close required.
-- Buyer cannot close Step 6 without a receipt photo; compressed JPEG/WebP is stored under `uploads/receipts/`.
+- Buyer cannot close Step 6 without a receipt photo; compressed JPEG/WebP is stored via `FILE_STORAGE` (local dir or Supabase `receipts`).
 - Dashboard totals equal the sum of `CLOSED` ledger amounts for Cash (given opening balance).
 - Request detail shows a History timeline with date and time (`9 Sep 2026, 4:12 PM (Yangon)`). CSV export works for list and reports for any authenticated user.
 - Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated.
-- Every role can set and remove their own profile picture; others see it (or initials) in the header, `/users`, and History. Files live under `uploads/avatars/`.
+- Every role can set and remove their own profile picture; others see it (or initials) in the header, `/users`, and History. Files live via `FILE_STORAGE` (local dir or Supabase `avatars`).
 
 ---
 
@@ -639,5 +654,7 @@ The same domain names (`checkFinanceVariance`, status enums, `/api/v1` shapes) m
 - Employee role for submit/resubmit (optional later). Do **not** introduce a `FINANCE` role; Manager already is the Finance Manager.
 - Email notifications.
 - Browser-local timezone toggle (v1 is Yangon-only with a `(Yangon)` label).
+- Render persistent disk for uploads (not planned; use Supabase Storage).
+- Moving Postgres off Supabase onto paid Render Postgres (optional later; $7 Starter is API-only).
 
 When these are needed, amend this specification; do not silently change the FSM.

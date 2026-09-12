@@ -46,4 +46,56 @@ describe("parseEnv", () => {
       parseEnv({ ...valid, DATABASE_URL: "file:./dev.db" }),
     ).toThrow(/postgres/)
   })
+
+  it("defaults FILE_STORAGE to local", () => {
+    const parsed = parseEnv(valid)
+    expect(parsed.FILE_STORAGE).toBe("local")
+  })
+
+  it("requires Supabase credentials when FILE_STORAGE is supabase", () => {
+    expect(() => parseEnv({ ...valid, FILE_STORAGE: "supabase" })).toThrow(
+      /SUPABASE_URL/,
+    )
+    const parsed = parseEnv({
+      ...valid,
+      FILE_STORAGE: "supabase",
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+    })
+    expect(parsed.FILE_STORAGE).toBe("supabase")
+    expect(parsed.SUPABASE_RECEIPTS_BUCKET).toBe("receipts")
+    expect(parsed.SUPABASE_AVATARS_BUCKET).toBe("avatars")
+  })
+
+  it("rejects blank Supabase credentials and bucket names", () => {
+    expect(() =>
+      parseEnv({
+        ...valid,
+        FILE_STORAGE: "supabase",
+        SUPABASE_URL: "   ",
+        SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+      }),
+    ).toThrow(/SUPABASE_URL/)
+    expect(() =>
+      parseEnv({
+        ...valid,
+        FILE_STORAGE: "supabase",
+        SUPABASE_URL: "https://example.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+        SUPABASE_RECEIPTS_BUCKET: "   ",
+      }),
+    ).toThrow(/SUPABASE_RECEIPTS_BUCKET/)
+  })
+
+  it("requires DIRECT_URL in production", () => {
+    expect(() => parseEnv({ ...valid, NODE_ENV: "production" })).toThrow(
+      /DIRECT_URL/,
+    )
+    const parsed = parseEnv({
+      ...valid,
+      NODE_ENV: "production",
+      DIRECT_URL: "postgresql://app:app@db.example:5432/purchase_approval",
+    })
+    expect(parsed.DIRECT_URL).toContain("5432")
+  })
 })

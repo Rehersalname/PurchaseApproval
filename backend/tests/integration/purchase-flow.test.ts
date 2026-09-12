@@ -65,6 +65,19 @@ describe("purchase flow", () => {
     expect(receipt.status).toBe(200)
     expect(receipt.body.purchaseRequest.status).toBe("CLOSED")
     expect(receipt.body.purchaseRequest.amount).toBe(80)
+    expect(receipt.body.purchaseRequest.receiptUrl).toBe(
+      `/api/v1/purchase-requests/${id}/receipt-file`,
+    )
+
+    const unauthenticatedFile = await request(app)
+      .get(receipt.body.purchaseRequest.receiptUrl)
+    expect(unauthenticatedFile.status).toBe(401)
+
+    const receiptFile = await request(app)
+      .get(receipt.body.purchaseRequest.receiptUrl)
+      .set("Authorization", `Bearer ${manager.accessToken}`)
+    expect(receiptFile.status).toBe(200)
+    expect(receiptFile.headers["content-type"]).toMatch(/image\/jpeg/)
 
     const detail = await request(app)
       .get(`/api/v1/purchase-requests/${id}`)
@@ -240,6 +253,28 @@ describe("purchase flow", () => {
       })
     expect(plain.status).toBe(422)
     expect(plain.body.error.code).toBe("VALIDATION_ERROR")
+
+    const spoofed = await request(app)
+      .post(`/api/v1/purchase-requests/${id}/receipt`)
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .field("amount", "80")
+      .attach("receipt", Buffer.from("hello"), {
+        filename: "fake.jpg",
+        contentType: "image/jpeg",
+      })
+    expect(spoofed.status).toBe(422)
+    expect(spoofed.body.error.code).toBe("VALIDATION_ERROR")
+
+    const oversized = await request(app)
+      .post(`/api/v1/purchase-requests/${id}/receipt`)
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .field("amount", "80")
+      .attach("receipt", Buffer.alloc(5 * 1024 * 1024 + 1), {
+        filename: "large.jpg",
+        contentType: "image/jpeg",
+      })
+    expect(oversized.status).toBe(422)
+    expect(oversized.body.error.code).toBe("VALIDATION_ERROR")
   })
 
   it("lets only one of two concurrent Manager approvals succeed", async () => {

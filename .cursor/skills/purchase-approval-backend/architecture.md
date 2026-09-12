@@ -29,6 +29,13 @@ No sessions, no cookies for auth, no CSRF (Bearer tokens). Stateless JWT only.
 - `JWT_EXPIRES_IN`: default `1d`
 - `CORS_ORIGIN`: non-empty
 - `UPLOADS_DIR`: optional; default `uploads/receipts`. Tests must use a temp directory.
+- `AVATARS_DIR`: optional; default `uploads/avatars`. Tests must use a temp directory.
+- `FILE_STORAGE`: `local` (default) | `supabase`. Hosted demo uses `supabase`.
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`: required when `FILE_STORAGE=supabase`. API-only; never ship to the SPA.
+- `SUPABASE_RECEIPTS_BUCKET` / `SUPABASE_AVATARS_BUCKET`: optional; defaults `receipts` / `avatars`.
+- `DIRECT_URL`: optional; Prisma migrate against Supabase direct `:5432`. Local falls back to `DATABASE_URL`.
+
+See [hosting.md](hosting.md) for Render Free vs later Starter (~$7) and why files never live on a Render disk.
 
 ## Prisma models
 
@@ -144,7 +151,7 @@ Server owns transitions. Do not trust a client-supplied `status`.
 | Buyer log receipt | `APPROVED` | variance result |
 | Finance Manager close | `PENDING_FINANCE_REVIEW` | `RECONCILED` |
 
-Buyer `POST .../receipt` (multipart): persist `actualCost` from `amount`, store the photo under `uploads/receipts/` with an unguessable filename, set `receiptUrl` to `/api/v1/purchase-requests/:id/receipt-file`, set `receiptMimeType` and `receiptOriginalName`, then:
+Buyer `POST .../receipt` (multipart): persist `actualCost` from `amount`, store the photo via `FILE_STORAGE` (`local` → `uploads/receipts/`; `supabase` → private bucket) with an unguessable filename, set `receiptUrl` to `/api/v1/purchase-requests/:id/receipt-file`, set `receiptMimeType` and `receiptOriginalName`, then:
 
 ```ts
 const result = checkFinanceVariance({
@@ -155,9 +162,9 @@ const result = checkFinanceVariance({
 // OVER_BUDGET → PENDING_FINANCE_REVIEW
 ```
 
-Do not persist a buyer-typed URL. Do not put files in `public/`. `GET .../receipt-file` streams the stored bytes (`Content-Type` from `receiptMimeType`) to anyone who can read the request.
+Do not persist a buyer-typed URL. Do not put files in `public/`. Do not expose a public bucket URL. `GET .../receipt-file` streams the stored bytes (`Content-Type` from `receiptMimeType`) to anyone who can read the request.
 
-`src/services/receipt-storage.ts` (or `utils/receipt-storage.ts`): save + stream. Gitignore `uploads/` (keep `uploads/receipts/.gitkeep` if useful). Tests write to a temp dir (`UPLOADS_DIR` env in test).
+`src/services/file-store.ts` plus thin `receipt-storage.ts` / `avatar-storage.ts`: save + delete + async stream. Gitignore `uploads/` (keep `.gitkeep` if useful). Tests use `FILE_STORAGE=local` and temp dirs (`UPLOADS_DIR` / `AVATARS_DIR`).
 
 Wrong-status transitions → `409 CONFLICT`. Missing id → `404 NOT_FOUND`.
 

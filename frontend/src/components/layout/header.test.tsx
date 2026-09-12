@@ -1,5 +1,5 @@
 import { adminUser, bossUser, buyerUser, managerUser } from "@/test/fixtures"
-import { renderApp, screen, within } from "@/test/render"
+import { renderApp, screen, userEvent, within } from "@/test/render"
 
 describe("Header", () => {
   it("shows Home, Profile, and Settings links", async () => {
@@ -42,5 +42,13 @@ describe("Header", () => {
   it("shows Users for Admin", async () => {
     await renderApp(null, { route: "/", user: adminUser })
     expect(screen.getByRole("link", { name: "Users" })).toBeInTheDocument()
+  })
+
+  it("opens the notification menu without crashing", async () => {
+    const user = userEvent.setup()
+    await renderApp(null, { route: "/", user: buyerUser })
+    await user.click(screen.getByRole("button", { name: /notifications/i }))
+    expect(screen.queryByText(/unexpected application error/i)).not.toBeInTheDocument()
+    expect(await screen.findByText("No notifications.")).toBeInTheDocument()
   })
 })

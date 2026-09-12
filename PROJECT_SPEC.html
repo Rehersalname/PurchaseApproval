@@ -409,18 +409,19 @@
           <div><dt>Status</dt><dd>Approved for implementation</dd></div>
           <div><dt>Locked</dt><dd>2026-09-09</dd></div>
         </dl>
-        <p class="lede" style="margin-top:14px">Stack: Vite React SPA + Express 5 API (separate projects) · Tailwind CSS · React Hook Form · PostgreSQL · Prisma ORM · JWT</p>
+        <p class="lede" style="margin-top:14px">Stack: Vite React SPA + Express 5 API (separate projects) · Tailwind CSS · React Hook Form · PostgreSQL · Prisma ORM · JWT · Hosted demo: Render + Supabase</p>
       </header>
 
       <section id="decisions">
         <h2>Locked decisions</h2>
         <div class="cards">
           <article class="card"><h3>Roles</h3><p>Buyer, Finance Manager (<code>MANAGER</code>), Boss, <strong>Admin</strong>. Admin is identity-only (fix Boss user mistakes). Boss can do Admin’s user-admin actions. Admin cannot Approve / Reject.</p></article>
-          <article class="card"><h3>Profile pictures</h3><p>Every role uploads, replaces, and removes <strong>their own</strong> photo. Nobody sets another user’s picture. Optional; initials fallback. Files under <code>uploads/avatars/</code>.</p></article>
+          <article class="card"><h3>Profile pictures</h3><p>Every role uploads, replaces, and removes <strong>their own</strong> photo. Nobody sets another user’s picture. Optional; initials fallback. Same MIME/size rules as receipts.</p></article>
           <article class="card"><h3>Money</h3><p><code>budgetAmount</code> = approved budget. <code>amount</code> = actual spend at receipt. Default currency <strong>Myanmar Kyat</strong> (<code>MMK</code>), not USD.</p></article>
           <article class="card"><h3>Variance</h3><p>Within budget → <code>CLOSED</code>. Over budget → Finance Manager (<code>MANAGER</code>) <code>MANUAL_REVIEW</code>.</p></article>
           <article class="card"><h3>Notifications</h3><p>In-app only. Reject sends Buyer back to resubmit.</p></article>
           <article class="card"><h3>Architecture</h3><p>Independent <code>frontend/</code> (Vite, port 5173) and <code>backend/</code> (Express 5, port 3000). No monorepo. Dashboards read the ledger.</p></article>
+          <article class="card"><h3>Hosting &amp; files</h3><p>Demo: <strong>Render</strong> (static SPA + Express) + <strong>Supabase</strong> (Postgres + private Storage). Local/test: <code>FILE_STORAGE=local</code> under <code>uploads/</code>. Hosted: <code>FILE_STORAGE=supabase</code> (buckets <code>receipts</code> / <code>avatars</code>). JSON still exposes authenticated GET paths only. No Render disk. Later: Render API <strong>Starter (~$7/mo)</strong>; keep Supabase for DB and photos.</p></article>
           <article class="card"><h3>Receipt photo</h3><p>Step 6 uploads a photo (camera or picker). Browser compresses with <code>browser-image-compression</code> when available. No typed URL.</p></article>
           <article class="card"><h3>Date &amp; time</h3><p>Everyone sees Yangon time: <code>9 Sep 2026, 4:12 PM (Yangon)</code> — including people abroad. Date and time always. No browser-local zone in v1.</p></article>
           <article class="card"><h3>Language</h3><p>English only. No language toggle and no extra locales.</p></article>
@@ -553,7 +554,7 @@
           <li><strong>Client auto-compress</strong> when <code>browser-image-compression</code> loads: <code>maxSizeMB: 1</code>, <code>maxWidthOrHeight: 1920</code>, <code>useWebWorker: true</code>, prefer JPEG. Show a local preview. If compress fails, upload the original only if it is ≤ 5 MB.</li>
           <li>Accept JPEG/PNG/WebP. File input: <code>accept="image/*"</code> and <code>capture="environment"</code>.</li>
           <li><code>POST /api/v1/purchase-requests/:id/receipt</code> as <strong>multipart/form-data</strong>: field <code>amount</code>, file field <code>receipt</code>. Not JSON.</li>
-          <li>Server validates MIME + size (max 5 MB), writes to <code>uploads/receipts/</code> (gitignored, unguessable name). <code>receiptUrl</code> is the authenticated path <code>GET /api/v1/purchase-requests/:id/receipt-file</code>. Do not store files under <code>public/</code>.</li>
+          <li>Server validates MIME + size (max 5 MB), stores an unguessable name via <code>FILE_STORAGE</code> (<code>local</code> → <code>uploads/receipts/</code>; <code>supabase</code> → private bucket <code>receipts</code>). <code>receiptUrl</code> is the authenticated path <code>GET /api/v1/purchase-requests/:id/receipt-file</code>. Do not store files under <code>public/</code> or expose a public bucket URL.</li>
           <li>Then the service must run FR-7 in the same use-case (one HTTP call applies several legal FSM steps).</li>
         </ul>
 
@@ -589,7 +590,7 @@
           <li>Every authenticated role may upload, replace, and remove <strong>their own</strong> profile picture. Optional. Nobody sets another user’s picture (not even Admin/Boss).</li>
           <li>Client compress when <code>browser-image-compression</code> loads: <code>maxSizeMB: 1</code>, <code>maxWidthOrHeight: 512</code>, prefer JPEG. Preview locally. If compress fails, upload original only if ≤ 5 MB.</li>
           <li>JPEG/PNG/WebP. <code>POST /api/v1/users/me/avatar</code> multipart file field <code>avatar</code> → <code>{ user }</code>. <code>DELETE /api/v1/users/me/avatar</code> → 204. <code>GET /api/v1/users/:id/avatar-file</code> any authenticated user; 404 if none.</li>
-          <li>Store under <code>uploads/avatars/</code> (gitignored, unguessable name). Not under <code>public/</code>. Server still rejects non-images and files over 5 MB (<code>422</code>).</li>
+          <li>Store via <code>FILE_STORAGE</code> (<code>local</code> → <code>uploads/avatars/</code>; <code>supabase</code> → private bucket <code>avatars</code>). Not under <code>public/</code> and not a public bucket URL. Server still rejects non-images and files over 5 MB (<code>422</code>).</li>
           <li>UI: <code>/profile</code> upload/remove; header current-user avatar; Users list and History show avatars or initials. Fetch with <code>Authorization</code> + object URL.</li>
         </ul>
       </section>
@@ -610,10 +611,11 @@
               <tr><td>NFR-8</td><td>Unit + integration tests (FSM, auth, reject loop, variance, close posting).</td></tr>
               <tr><td>NFR-9</td><td>PostgreSQL 15+. Prisma Migrate committed. No SQLite.</td></tr>
               <tr><td>NFR-10</td><td>Modular layers: Express routes stay thin; domain stays pure; the Vite app does not import Prisma.</td></tr>
-              <tr><td>NFR-11</td><td>Receipt photos: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 1920px when <code>browser-image-compression</code> loads. Files live in <code>uploads/receipts/</code> (gitignored).</td></tr>
+              <tr><td>NFR-11</td><td>Receipt photos: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 1920px when <code>browser-image-compression</code> loads. Bytes live in <code>uploads/receipts/</code> when <code>FILE_STORAGE=local</code>, or the private Supabase <code>receipts</code> bucket when <code>FILE_STORAGE=supabase</code>.</td></tr>
               <tr><td>NFR-12</td><td>Display timezone <code>Asia/Yangon</code> for everyone (including abroad). UI and CSV: <code>9 Sep 2026, 4:12 PM (Yangon)</code>. API stores UTC. No browser-local zone in v1.</td></tr>
               <tr><td>NFR-13</td><td>User-facing text is English only (<code>lang="en"</code>). API <code>error.message</code> is English.</td></tr>
-              <tr><td>NFR-14</td><td>Profile pictures: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 512px when <code>browser-image-compression</code> loads. Files live in <code>uploads/avatars/</code> (gitignored).</td></tr>
+              <tr><td>NFR-14</td><td>Profile pictures: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 512px when <code>browser-image-compression</code> loads. Bytes live in <code>uploads/avatars/</code> when <code>FILE_STORAGE=local</code>, or the private Supabase <code>avatars</code> bucket when <code>FILE_STORAGE=supabase</code>.</td></tr>
+              <tr><td>NFR-15</td><td>Hosted demo: Render static site + Render web service (<code>render.yaml</code>) and Supabase Postgres (<code>DATABASE_URL</code> pooler; <code>DIRECT_URL</code> for <code>prisma migrate deploy</code>). Free API may sleep (~15 min idle). Planned upgrade: Render Starter (~$7) always-on API; same Supabase DB and Storage. Tests and local stay on Docker Postgres + <code>FILE_STORAGE=local</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -836,12 +838,12 @@ MANUAL_REVIEW     --MANUAL_CLOSE-->     CLOSED</pre>
       <section id="architecture">
         <h2>12. Architecture</h2>
         <p><strong>Locked:</strong> two independent apps — <code>frontend/</code> (Vite + React 19 + Tailwind v4 + shadcn, port 5173) and <code>backend/</code> (Express 5 + Prisma 7 + PostgreSQL, port 3000). Separate <code>package.json</code>. No workspaces, no Next.js App Router, no Route Handlers. SPA calls <code>/api/v1</code> via <code>VITE_API_BASE_URL</code> (<code>http://localhost:3000</code>). CORS origin is <code>http://localhost:5173</code>.</p>
-        <div class="callout">Local Postgres is Docker Compose <code>postgres:16</code> (<code>backend/docker-compose.yml</code>). Host port <strong>5434</strong> maps to container 5432. <code>DATABASE_URL</code> uses <code>localhost:5434</code>. PostgreSQL in development, test, and production. Do not use SQLite. Auth paths are <code>/api/v1/auth/*</code>. <code>GET /health</code> is on the Express root.</div>
+        <div class="callout">Local Postgres is Docker Compose <code>postgres:16</code> (<code>backend/docker-compose.yml</code>). Host port <strong>5434</strong> maps to container 5432. <code>DATABASE_URL</code> uses <code>localhost:5434</code>. Hosted demo uses Supabase Postgres (same Prisma schema). PostgreSQL in development, test, and production. Do not use SQLite. Auth paths are <code>/api/v1/auth/*</code>. <code>GET /health</code> is on the Express root.</div>
         <pre>backend/
   src/server.ts app.ts domain/ routes/v1/ services/ middleware/
   prisma/schema.prisma prisma/seed.ts
   docker-compose.yml            # postgres:16, host 5434
-  uploads/receipts/
+  uploads/receipts/             # FILE_STORAGE=local
   uploads/avatars/
 frontend/
   src/app/providers.tsx src/app/router.tsx   # Vite React Router, not Next.js
@@ -849,6 +851,8 @@ frontend/
   src/lib/compress-receipt.ts
   src/lib/datetime.ts</pre>
         <p>Backend layers: Express routes stay thin; domain is pure; Vite app never imports Prisma. Frontend providers: QueryClient → Theme → Auth → Router.</p>
+        <h3>12.4 Hosting (locked 2026-09-12)</h3>
+        <div class="callout"><strong>Local / CI:</strong> Docker Postgres + <code>FILE_STORAGE=local</code>. <strong>Demo (free):</strong> Render static <code>frontend/</code> + Render web <code>backend/</code> + Supabase Postgres and private Storage. <strong>Later ~$7:</strong> upgrade only the Render API to Starter (no sleep); keep Supabase for DB and photos. Blueprint: repo-root <code>render.yaml</code>. SPA <code>VITE_API_BASE_URL</code> is the API origin. Do not attach a Render disk. Do not use Render free Postgres. Public file URLs stay the authenticated GET routes. <code>.do/app.yaml</code> is an alternate host, not the demo default.</div>
       </section>
 
       <section id="milestones">
@@ -867,11 +871,11 @@ frontend/
           <li>Illegal FSM transitions return 409 on the API (stale or crafted requests). The UI does not offer skip buttons.</li>
           <li>Rejection notifies the Buyer in-app.</li>
           <li>Over-budget never auto-closes.</li>
-          <li>Buyer cannot close Step 6 without a receipt photo; compressed JPEG/WebP is stored under <code>uploads/receipts/</code>.</li>
+          <li>Buyer cannot close Step 6 without a receipt photo; compressed JPEG/WebP is stored via <code>FILE_STORAGE</code> (local dir or Supabase <code>receipts</code>).</li>
           <li>Dashboard Cash totals match ledger + opening balance.</li>
           <li>Request detail shows a History timeline as <code>9 Sep 2026, 4:12 PM (Yangon)</code>. CSV export works for list and reports for any authenticated user.</li>
           <li>Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated.</li>
-          <li>Every role can set and remove their own profile picture; others see it (or initials) in the header, Users, and History. Files live under <code>uploads/avatars/</code>.</li>
+          <li>Every role can set and remove their own profile picture; others see it (or initials) in the header, Users, and History. Files live via <code>FILE_STORAGE</code> (local dir or Supabase <code>avatars</code>).</li>
         </ul>
       </section>
 
@@ -882,6 +886,8 @@ frontend/
           <li>Employee submitter role (optional later). Do <strong>not</strong> add a <code>FINANCE</code> role — Manager already is the Finance Manager.</li>
           <li>Email notifications.</li>
           <li>Browser-local timezone toggle (v1 is Yangon-only with a <code>(Yangon)</code> label).</li>
+          <li>Render persistent disk for uploads (not planned; use Supabase Storage).</li>
+          <li>Moving Postgres off Supabase onto paid Render Postgres (optional later; $7 Starter is API-only).</li>
         </ul>
         <p>Amend this specification when these are needed. Do not silently change the FSM.</p>
       </section>

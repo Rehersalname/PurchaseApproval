@@ -152,10 +152,17 @@ After models exist: `npx prisma migrate dev --name init`. Commit the SQL under `
 NODE_ENV=development
 PORT=3000
 DATABASE_URL=postgresql://app:app@localhost:5432/purchase_approval
+DIRECT_URL=
 JWT_SECRET=change-me-to-a-long-random-string-min-32
 JWT_EXPIRES_IN=1d
 CORS_ORIGIN=http://localhost:5173
+FILE_STORAGE=local
 UPLOADS_DIR=uploads/receipts
+AVATARS_DIR=uploads/avatars
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_RECEIPTS_BUCKET=receipts
+SUPABASE_AVATARS_BUCKET=avatars
 ```
 
 `.env.test` (dummy secrets OK to commit):
@@ -167,9 +174,13 @@ DATABASE_URL=postgresql://app:app@localhost:5432/purchase_approval_test
 JWT_SECRET=test-secret-at-least-32-chars-long
 JWT_EXPIRES_IN=1h
 CORS_ORIGIN=http://localhost:5173
+FILE_STORAGE=local
 UPLOADS_DIR=uploads/receipts-test
+AVATARS_DIR=uploads/avatars-test
 ```
 
 `.gitignore`: `node_modules`, `dist`, `.env`, `coverage`, `uploads/` (keep `uploads/receipts/.gitkeep` if you want the folder in git).
+
+Hosted demo (Render + Supabase) sets `FILE_STORAGE=supabase`, `DATABASE_URL` to the pooler, and `DIRECT_URL` to the direct Postgres URL. See [hosting.md](hosting.md). Tests stay on Docker Postgres + `FILE_STORAGE=local`.
 
 Frontend sibling expects `http://localhost:3000`. If the Next.js app also wants port 3000, keep the API on 3000 and run the UI on another port.

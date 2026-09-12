@@ -28,6 +28,8 @@ Ignore stale skill status names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTE
 2. Diff those claims against Prisma, `purchase-fsm`, routes, services, and UI.
 3. Inventory existing Jest (`backend/tests/`) and Vitest (`frontend/**/*.test.ts(x)`) cases.
 4. Classify gaps: **critical missing** vs already covered vs low-value. Add tests **only** for critical missing behavior or a regression that would have caught a real bug.
+Backend tests must use `FILE_STORAGE=local` and Docker Postgres on host **5434**. Do not require live Supabase for the suite. Assert authenticated file GET paths, not public bucket URLs.
+
 5. Run the **full** suites (Postgres test DB on host **5434** must be up):
 
 ```bash

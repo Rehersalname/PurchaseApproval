@@ -8,14 +8,20 @@ const globalForPrisma = globalThis as unknown as {
   pool?: Pool
 }
 
+function needsSsl(databaseUrl: string): boolean {
+  return (
+    env.NODE_ENV === "production" ||
+    /supabase\.(co|com)/i.test(databaseUrl) ||
+    /sslmode=require/i.test(databaseUrl)
+  )
+}
+
 function createPrisma(): PrismaClient {
   const pool =
     globalForPrisma.pool ??
     new Pool({
       connectionString: env.DATABASE_URL,
-      ...(env.NODE_ENV === "production"
-        ? { ssl: { rejectUnauthorized: false } }
-        : {}),
+      ...(needsSsl(env.DATABASE_URL) ? { ssl: { rejectUnauthorized: true } } : {}),
     })
   if (env.NODE_ENV !== "production") {
     globalForPrisma.pool = pool

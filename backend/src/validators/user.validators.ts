@@ -1,6 +1,7 @@
 import type { Request } from "express"
 import { body, param } from "express-validator"
 import { ROLES } from "../types/role"
+import { imageMatchesDeclaredMime } from "../utils/image-bytes"
 import { HttpError } from "../utils/http-error"
 
 const AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"]
@@ -53,7 +54,7 @@ export const avatarValidators = [
       )
       return
     }
-    if (!AVATAR_MIME_TYPES.includes(file.mimetype)) {
+    if (!AVATAR_MIME_TYPES.includes(file.mimetype) || !imageMatchesDeclaredMime(file)) {
       next(
         new HttpError(422, "VALIDATION_ERROR", [
           { path: "avatar", msg: req.t("validation.avatarTypeInvalid") },

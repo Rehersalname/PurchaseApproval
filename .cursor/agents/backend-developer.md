@@ -25,6 +25,7 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
    - [finance-variance.md](../skills/purchase-approval-backend/finance-variance.md) — pure `checkFinanceVariance`, cents rounding, unit cases
    - [tests.md](../skills/purchase-approval-backend/tests.md) — Jest/Supertest (or the host’s equivalent) required files
    - [stack-setup.md](../skills/purchase-approval-backend/stack-setup.md) — Prisma 7, PostgreSQL, env
+   - [hosting.md](../skills/purchase-approval-backend/hosting.md) — Render + Supabase, `FILE_STORAGE`, later ~$7 Starter
    - [hosts.md](../skills/purchase-approval-backend/hosts.md) — NestJS / FastAPI **only** if the user names those hosts
 3. Existing `src/` — match folders, `HttpError` codes, and test helpers already in the repo.
 
@@ -42,8 +43,10 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
 | Users | `ADMIN` **or** `BOSS`. Cannot change own role, deactivate self, or deactivate last active Admin (`409 LAST_ADMIN`). Deactivated login → `401 ACCOUNT_DISABLED`. |
 | Auth `/me` | Any authenticated role including `ADMIN`. JWT `{ sub, role }`. Register always `BUYER` (ignore client `role`). |
 | Copy | English `error.message` only. No `Accept-Language` switching. |
+| Files | `FILE_STORAGE=local` (default, tests) writes `uploads/`. Hosted demo: `FILE_STORAGE=supabase` private buckets. Public JSON keeps authenticated `GET .../receipt-file` and `GET .../users/:id/avatar-file`. No Render disk. No public bucket URLs. |
+| Hosting | Render static + Render web (`render.yaml`) + Supabase Postgres (`DATABASE_URL` pooler, `DIRECT_URL` migrate). Later ~$7: upgrade **only** the Render API to Starter; keep Supabase for DB and photos. |
 
-Receipts: `multer` on Express (`receipt` file + `amount` field). Same MIME/size rules (`image/jpeg|png|webp`, max 5 MB). Files under `backend/uploads/receipts/` (gitignored, unguessable names). `GET .../receipt-file` streams with auth.
+Receipts: `multer` on Express (`receipt` file + `amount` field). Same MIME/size rules (`image/jpeg|png|webp`, max 5 MB). Persist via `file-store` (`local` or `supabase`), unguessable names. `GET .../receipt-file` streams with auth.
 
 ## When invoked
 
@@ -61,7 +64,7 @@ Receipts: `multer` on Express (`receipt` file + `amount` field). Same MIME/size 
 - **RBAC:** deny by default. Every non-public `/api/v1` route has `authenticate` then `authorize(...)`. Wrong role → **403**. Missing/bad token → **401**. Keep the route-audit test from the skill.
 - **Validation:** reject bad bodies with `422 VALIDATION_ERROR` and `details`. Do not validate a typed `receiptUrl`.
 - **Errors:** `{ error: { code, message, details? } }`. Map codes to English messages. Log unknowns; never send stacks.
-- **Security:** bcrypt passwords, `JWT_SECRET` ≥ 32 chars, helmet-equivalent headers, CORS locked to the app origin, no secrets in git, files not under `public/`.
+- **Security:** bcrypt passwords, `JWT_SECRET` ≥ 32 chars, helmet-equivalent headers, CORS locked to the app origin, no secrets in git, files not under `public/`. Supabase service role stays on the API only.
 - **Money:** Prisma `Decimal(12,2)`, currency default `MMK`. Convert to `Number` only at the variance boundary.
 - **Time:** persist UTC. CSV may use Yangon date+time strings per spec.
 - **Events:** one `PurchaseRequestEvent` per successful transition. `GET :id` includes `events` oldest-first.

@@ -1,0 +1,52 @@
+# Hosting and file storage
+
+Product lock (`PROJECT_SPEC.md` §12.4 / NFR-15). Do not invent Firebase, public buckets, or a Render persistent disk.
+
+## Environments
+
+| Environment | Compute | Database | Photo bytes |
+| --- | --- | --- | --- |
+| Local / CI | Vite 5173 + Express 3000 | Docker `postgres:16` host **5434** | `FILE_STORAGE=local` under `uploads/` |
+| Demo (free) | Render static `frontend/` + Render web `backend/` (`plan: free`) | Supabase Postgres | `FILE_STORAGE=supabase` private buckets |
+| Demo + ~$7 | Same; upgrade **only** the Render API to **Starter** (always-on) | Same Supabase Postgres | Same Supabase Storage |
+
+The $7 step does **not** move files onto Render disk. It does **not** replace Supabase Postgres.
+
+## `FILE_STORAGE`
+
+`src/config/env.ts` + `src/services/file-store.ts`. Thin wrappers: `receipt-storage.ts`, `avatar-storage.ts`.
+
+| Value | When | Bytes |
+| --- | --- | --- |
+| `local` (default) | Local, Jest, any machine without Supabase | `UPLOADS_DIR` / `AVATARS_DIR` (gitignored). Tests use temp dirs. |
+| `supabase` | Hosted demo / production | Private buckets. Need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` on the **API only**. Defaults: `receipts`, `avatars`. |
+
+Public JSON still exposes authenticated GET paths only:
+
+- `/api/v1/purchase-requests/:id/receipt-file`
+- `/api/v1/users/:id/avatar-file`
+
+Never persist a public bucket URL. Never put files under `public/`. Stream through the API with the same RBAC as today. Open-stream helpers are **async**.
+
+## Postgres URLs
+
+| Env | Use |
+| --- | --- |
+| `DATABASE_URL` | App + Prisma Client. Local Docker, or Supabase **pooler** `:6543`. |
+| `DIRECT_URL` | `prisma migrate deploy` against Supabase **direct** `:5432`. Required when `NODE_ENV=production`. Fallback to `DATABASE_URL` locally. |
+
+Enable TLS when `NODE_ENV=production`, the host is Supabase, or the URL has `sslmode=require`.
+
+## Render (`render.yaml` at repo root)
+
+- Static site: `frontend/` build, `VITE_API_BASE_URL` = API origin (build-time).
+- Web service: `backend/`, `plan: free` now; later change **that service only** to Starter.
+- Secrets (`sync: false`): `JWT_SECRET`, `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGIN`.
+- `FILE_STORAGE=supabase` on the web service.
+- Do **not** add a Render disk. Do **not** use Render free Postgres.
+
+`.do/app.yaml` is an alternate DigitalOcean spec. Prefer Render + Supabase for the $0 / $7 path. DigitalOcean ephemeral disk is not a file store — use `FILE_STORAGE=supabase` there too.
+
+## Escape-hatch hosts
+
+NestJS / FastAPI still use the same public contract and the same `FILE_STORAGE` switch. Default disk paths stay `uploads/receipts/` and `uploads/avatars/` when `local`.

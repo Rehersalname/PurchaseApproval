@@ -121,7 +121,39 @@ Run API and SPA in two terminals (`backend`: `npm run dev`, `frontend`: `npm run
 | `npm run db:migrate` | backend | Prisma migrate (dev) |
 | `npm run db:seed` | backend | Upsert seed users and default accounts |
 
-Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). Opening cash balances are edited in Settings via `GET`/`PATCH /api/v1/finance/accounts`.
+Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). On the free **Render + Supabase** demo, set `FILE_STORAGE=supabase` so photos survive API sleeps and deploys. Opening cash balances are edited in Settings via `GET`/`PATCH /api/v1/finance/accounts`.
+
+## Demo (free): Render + Supabase
+
+Use this to try the app at $0. The API **sleeps after ~15 minutes idle** (next click can take 30–60 seconds). The Supabase project **pauses after ~1 week unused**.
+
+### 1. Supabase
+
+1. Create a free project.
+2. **SQL Editor** is not required; Prisma will create tables on first API start (`migrate deploy`).
+3. **Storage → New bucket** (private, not public): `receipts` and `avatars`.
+4. Copy:
+   - **Settings → API:** Project URL → `SUPABASE_URL`
+   - **Settings → API:** `service_role` secret → `SUPABASE_SERVICE_ROLE_KEY` (server only, never the frontend)
+   - **Settings → Database:** URI (pooler, port **6543**, add `?sslmode=require` if missing) → `DATABASE_URL`
+   - Same page, **direct** URI (port **5432**, `sslmode=require`) → `DIRECT_URL`
+
+### 2. Render
+
+1. [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint** → GitHub `Rehersalname/PurchaseApproval` (branch with `render.yaml`).
+2. Fill the prompted env vars on **purchase-approval-api**:
+   - `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+   - `CORS_ORIGIN` — leave a placeholder like `https://example.com` for the first deploy
+   - `JWT_SECRET` can be auto-generated
+3. On **purchase-approval-web**, set `VITE_API_BASE_URL` after the API has a URL, e.g. `https://purchase-approval-api.onrender.com` (no trailing slash).
+4. After both services are live, set API `CORS_ORIGIN` to the static site URL (`https://purchase-approval-web.onrender.com`) and **Manual Deploy** the API.
+5. Redeploy the static site if you set `VITE_API_BASE_URL` after the first build.
+
+Open the **web** URL. Register a Buyer, then in Supabase **Table Editor → User** set one row’s `role` to `ADMIN` (or `BOSS` / `MANAGER`) so you can exercise staff screens. Do not run the local seed against Supabase (`Password123!` / `*.local.test`).
+
+`GET https://<api-host>/health` should return `{ "status": "ok" }`.
+
+Optional **~$7/mo:** on the API service, change the instance to **Starter** so it does not sleep.
 
 ## Deploy on DigitalOcean App Platform
 
@@ -141,7 +173,7 @@ doctl apps create --spec .do/app.yaml
 
 Or in the control panel: **Create App** → GitHub → `Rehersalname/PurchaseApproval` → branch `main`. If DigitalOcean detects `.do/app.yaml`, keep those settings.
 
-3. In **Settings → api → Environment Variables**, replace `JWT_SECRET` with a random string of at least 32 characters. Mark it as encrypted/secret.
+3. In **Settings → api → Environment Variables**, replace `JWT_SECRET` with a random string of at least 32 characters. Mark it as encrypted/secret. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (service role, API only). Create private Storage buckets `receipts` and `avatars`.
 4. Wait for the first deploy. Open the app URL; `GET /health` should return `{ "status": "ok" }`.
 5. Create an Admin: register a user in the UI, then connect to the managed database and set that user’s `role` to `ADMIN`. Do **not** run the local seed in production (`admin@local.test` / `Password123!`).
 
@@ -151,7 +183,7 @@ Later deploys: merge to `main` and push. DigitalOcean rebuilds both components a
 
 - Region is **Singapore (`sgp`)**. Change `region` in `.do/app.yaml` if you want another [App Platform region](https://docs.digitalocean.com/products/app-platform/details/availability/).
 - The database in the spec is `production: false` (dev-sized). Upgrade in the control panel when you need HA.
-- Receipt and avatar files are stored on the API container (`/tmp/uploads/...`) and are **lost on redeploy or restart**. Keep a single API instance. Object storage (Spaces) is a later change.
+- Receipt and avatar files use `FILE_STORAGE=supabase` (private buckets). Do not rely on the API container disk. `DIRECT_URL` is the managed Postgres URL for `prisma migrate deploy`.
 - Custom domain: add it on the app in DigitalOcean; CORS uses `${APP_URL}` so it follows the primary URL.
 
 ## Directory structure
@@ -161,7 +193,8 @@ PurchaseApproval/
 ├── PROJECT_SPEC.md              Source of truth for product behavior
 ├── PROJECT_SPEC.html            Visual twin of the spec
 ├── README.md
-├── .do/app.yaml                 DigitalOcean App Platform spec (GitHub auto-deploy)
+├── .do/app.yaml                 DigitalOcean App Platform spec
+├── render.yaml                  Render + Supabase free demo blueprint
 ├── frontend/                    Vite React SPA (port 5173)
 │   ├── src/
 │   │   ├── app/                 Providers + router
