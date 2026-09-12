@@ -10,6 +10,7 @@ describe("Header", () => {
     expect(within(header).getByRole("link", { name: "Settings" })).toBeInTheDocument()
     expect(within(header).getByRole("link", { name: "Requests" })).toBeInTheDocument()
     expect(within(header).getByRole("link", { name: "Reports" })).toBeInTheDocument()
+    expect(within(header).getByRole("link", { name: "Nara" })).toBeInTheDocument()
   })
 
   it("shows Login and Register when logged out", async () => {

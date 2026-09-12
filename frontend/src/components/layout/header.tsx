@@ -13,6 +13,7 @@ import { NavLink } from "react-router"
 import { ModeToggle } from "@/components/mode-toggle"
 import { NotificationBell } from "@/components/layout/notification-bell"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { NaraMark } from "@/components/nara-mark"
 import { UserAvatar } from "@/components/user-avatar"
 import { Separator } from "@/components/ui/separator"
 import { useAuth } from "@/features/auth/use-auth"
@@ -35,9 +36,15 @@ export function Header() {
     <header className="border-b bg-background">
       <div className="container mx-auto flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6">
-          <p className="font-heading text-base font-semibold tracking-tight">
-            {t("app.name")}
-          </p>
+          <NavLink
+            to="/"
+            className="inline-flex min-h-10 items-center gap-2 rounded-md text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <NaraMark className="size-8" />
+            <span className="font-heading text-base font-semibold tracking-wide">
+              {t("app.name")}
+            </span>
+          </NavLink>
           <nav aria-label={t("app.name")} className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center">
             <NavLink to="/" className={navLinkClass} end>
               <HouseIcon className="size-4" />

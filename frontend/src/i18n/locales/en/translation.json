@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Purchase Approval"
+    "name": "Nara"
   },
   "common": {
     "loading": "Loading…",
@@ -46,7 +46,7 @@
   },
   "home": {
     "title": "Home",
-    "description": "Purchase Approval runs a fixed purchase-to-close workflow. Anyone can open a request; only the person whose action is due can approve, reject, log a receipt, or close an over-budget item.",
+    "description": "Nara runs a fixed purchase-to-close workflow. Anyone can open a request; only the person whose action is due can approve, reject, log a receipt, or close an over-budget item.",
     "guestHint": "Sign in to see requests that need your action.",
     "actionableTitle": "Needs your action",
     "actionableEmpty": "Nothing needs your action right now.",
@@ -78,6 +78,7 @@
   },
   "auth": {
     "loginTitle": "Login",
+    "loginHint": "Sign in to continue.",
     "registerTitle": "Register",
     "name": "Name",
     "email": "Email",
