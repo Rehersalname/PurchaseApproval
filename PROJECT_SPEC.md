@@ -1,4 +1,4 @@
-# Purchase Approval & Finance — Project Specification
+# Purchase Approval — Project Specification
 
 | Field | Value |
 | --- | --- |
@@ -18,7 +18,7 @@ Clarifications locked with the product owner (2026-09-09):
 - The persisted FSM uses the **full flowchart** status set (including `SUBMITTED`, `FINANCE_REVIEW`, `MANUAL_REVIEW`).
 - `budgetAmount` is the approved budget; `amount` is actual spend, set when the Buyer logs the receipt.
 - Architecture: **two independent apps** — `frontend/` (Vite + React SPA) and `backend/` (Express 5 + Prisma + PostgreSQL). Separate `package.json` and dependencies. No npm/pnpm/yarn workspaces, Turborepo, or Nx. The SPA calls `/api/v1` on the API origin (`VITE_API_BASE_URL`).
-- Phase 5 is **in-app** cash / cash-equivalents dashboards and centralized reports fed by `CLOSED` rows.
+- Phase 5 is a **closed-request report** (budget vs actual). There is **no** cash / cash-equivalents dashboard, opening balance, or ledger.
 - Notifications are **in-app only**.
 - **Manager (Finance Manager)** owns Step 2 (`PENDING_MANAGER`) **and** Step 9 (`MANUAL_REVIEW`). Same person, same role.
 - Everyone may **list and open** requests. **Only the concerned actor** for the current status sees action buttons (Approve / Reject, or the Buyer’s receipt form). Everyone else is **read-only** on that request.
@@ -31,6 +31,7 @@ Clarifications locked with the product owner (2026-09-09):
 - **UI language is English only.** Notifications, buttons, validation, API `message` text, and CSV headers are English. No language toggle and no extra locales.
 - **Profile pictures (2026-09-11):** every role may upload, replace, and remove **their own** profile photo. Nobody sets another user’s picture (not even Admin/Boss). Optional; initials fallback when missing. Same MIME/size rules as receipts.
 - **Hosting and file storage (2026-09-12):** demo host is **Render** (static SPA + Express web service) + **Supabase** (Postgres + private Storage). `FILE_STORAGE=local` writes `uploads/receipts/` and `uploads/avatars/` (gitignored) for local/test. Hosted demo sets `FILE_STORAGE=supabase` (private buckets `receipts` / `avatars`). Public JSON still exposes authenticated GET paths only — never a public bucket URL, never `public/`. Do not attach a Render persistent disk. Planned paid step: Render API **Starter (~$7/mo)** so the API does not sleep; keep Supabase for Postgres and photos. Optional `.do/app.yaml` is an alternate host, not the demo default.
+- **Approval only (2026-09-12):** v1 does **not** calculate cash, cash equivalents, opening balances, liquidity, or a general ledger. Settings is theme only. Reports list closed requests (budget vs actual). Variance remains an **approval routing** check (within budget → close; over budget → Manager manual review).
 
 ---
 
@@ -44,7 +45,7 @@ Purchase Approval is a web application that runs a rigid purchase-to-close workf
 4. The **Buyer** logs the real purchase and receipt.
 5. The system runs a **Finance Variance Check** (receipt total vs approved budget).
 6. **Within budget** → auto-close. **Over budget** → the same Finance Manager does manual review, then close.
-7. Every **CLOSED** request posts into an internal ledger and appears on cash / cash-equivalents dashboards and financial reports.
+7. Every **CLOSED** request appears on the closed-request report (budget vs actual). No cash ledger post.
 
 The workflow is a finite state machine. Each status has **one concerned actor**. That person sees only **Approve / Reject** (or the Buyer receipt form). Anyone who is not concerned is **read-only** — there is no “skip to Ready to Buy” button. The API still returns `409 ILLEGAL_TRANSITION` if a stale or crafted request tries an illegal jump.
 
@@ -56,7 +57,7 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 - Enforce RBAC so only the correct role can perform the action for a given state.
 - Keep rejection loops explicit: Manager or Boss reject returns the request to `SUBMITTED` and notifies the Buyer to resubmit.
 - Isolate variance math in a pure function; route over-budget work to `MANUAL_REVIEW`.
-- Post `CLOSED` actuals into cash reporting so dashboards and reports stay consistent with operational data.
+- Show closed requests on a simple report (budget vs actual). Do not keep cash accounts or a ledger.
 - Ship independent frontend and backend projects that share `/api/v1` contracts and the same FSM table, so extra roles can land later without rewriting transitions.
 
 ---
@@ -71,7 +72,7 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 - In-app notifications (rejection to resubmit, plus “your action is required”).
 - Receipt logging: actual `amount` plus **photo upload** (auto-compress in the browser when the library is available).
 - Automatic variance check and Manager-owned manual over-budget review.
-- Cash and cash-equivalents dashboard plus a centralized report view driven by `CLOSED` ledger posts.
+- Closed-request report (period picker, budget vs actual, CSV). No cash / liquidity dashboard.
 - Request **history timeline** (date and time, Asia/Yangon) and **CSV export** for everyone who can list.
 - Empty chrome: header, Home, Profile, Settings, plus the approval and reporting screens below.
 - **Profile pictures** for every role: own upload/replace/remove on `/profile`; shown in the header, `/users`, and request History.
@@ -83,7 +84,8 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 - Excel (`.xlsx`), PDF export, or a company-wide activity log. CSV + per-request timeline only.
 - Non-English UI copy, a language toggle, extra locales, or `Accept-Language` switching. English only.
 - Multi-currency FX, tax engines, three-way matching, PO/invoice OCR.
-- External ERP/accounting push (QuickBooks, Xero, SAP). The in-app ledger **is** the accounting interface for v1.
+- External ERP/accounting push (QuickBooks, Xero, SAP).
+- Cash / cash-equivalents accounts, opening balances, liquidity dashboards, and a general ledger.
 - Refresh tokens, SSO, MFA.
 - Next.js (including static export and fullstack Route Handlers), NestJS, FastAPI, and monorepo tooling (npm/pnpm workspaces, Turborepo, Nx).
 
@@ -192,11 +194,10 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - At minimum: on reject → submitter, type `RESUBMIT_REQUIRED`.
 - Also: when a request enters a state that needs a role’s action (`PENDING_MANAGER` → Finance Managers, `PENDING_BOSS` → Bosses, `APPROVED_READY` → that Buyer, `MANUAL_REVIEW` → Finance Managers — same `MANAGER` users).
 
-### FR-10 Accounting on close (Phase 5)
+### FR-10 Closed-request report (Phase 5)
 
-- First transition **into** `CLOSED` creates exactly one ledger posting (idempotent on `purchaseRequestId`).
-- Posting: credit the default **Cash** account by `amount`; debit an **Purchases / operating** expense account by `amount`. Over-budget closes still post **actual** `amount`.
-- Dashboards and reports read the ledger, not ad-hoc sums of request tables, so operational and financial views cannot diverge.
+- v1 is **approval only**. Do not post to a ledger and do not store Cash / Cash Equivalents / opening balances.
+- `/reports` lists `CLOSED` purchase requests for a period (`closedAt`), with budget vs actual and an over-budget flag. Any authenticated role may read and export CSV.
 
 ### FR-11 FSM engine
 
@@ -337,21 +338,7 @@ Phase 1 originally listed a subset (`PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED
 
 - `id`, `userId`, `type`, `purchaseRequestId?`, `title`, `body`, `readAt?`, `createdAt`
 
-**FinancialAccount**
-
-- `id`, `name`, `kind` enum `CASH | CASH_EQUIVALENT | EXPENSE`
-- `isDefaultCash` Boolean (exactly one default cash account)
-- `openingBalance` Decimal(12,2) default 0
-
-**LedgerEntry**
-
-- `id`, `purchaseRequestId` unique (idempotent close)
-- `debitAccountId`, `creditAccountId`
-- `amount` Decimal(12,2) (the request’s actual `amount`)
-- `occurredAt` DateTime (close time)
-- `description` String
-
-Seed (`backend/prisma/seed.ts`): the four local users above; one default **Cash** account, one **Cash Equivalents** account (opening balances configurable on Settings), one **Purchases** expense account.
+Seed (`backend/prisma/seed.ts`): the four local users above. No cash / cash-equivalent / expense accounts.
 
 ---
 
@@ -391,12 +378,8 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | GET | `/queues/finance` | JWT | `MANAGER`. Convenience list of `MANUAL_REVIEW` (same `MANAGER` role — not a `FINANCE` user). |
 | GET | `/notifications` | JWT | Current user |
 | POST | `/notifications/:id/read` | JWT | Owner |
-| GET | `/finance/summary` | JWT | Any (v1; tighten later if needed) |
-| GET | `/finance/ledger` | JWT | Any |
-| GET | `/finance/reports` | JWT | Any (`from`, `to` ISO datetimes, Asia/Yangon bounds) |
+| GET | `/finance/reports` | JWT | Any (`from`, `to` ISO datetimes, Asia/Yangon bounds). Closed requests only |
 | GET | `/finance/reports/export` | JWT | Any. Same `from` / `to`. CSV |
-| GET | `/finance/accounts` | JWT | Any. Opening balances for Settings |
-| PATCH | `/finance/accounts/:id` | JWT | Any `{ openingBalance }` |
 | GET | `/health` | Public | `{ status: "ok" }` on the **Express root** (`http://localhost:3000/health`), not under `/api/v1` |
 
 Review bodies and list shapes: `purchaseRequest` object; lists `{ items }`. `user` never includes `passwordHash`. Queue endpoints are optional convenience filters over the same list; the SPA does not mount `/queues/:name` pages (Home / Requests use list + status filters).
@@ -420,12 +403,12 @@ Stack: Vite + React 19 SPA (`frontend/`), Tailwind CSS v4, shadcn/ui, React Hook
 | `/` | Home: short explanation + counts of items **actionable by current role** (informational; not a permission wall) |
 | `/login`, `/register` | JWT forms |
 | `/profile` | Name, email, role (read-only role), **own** profile picture upload/replace/remove |
-| `/settings` | Opening balances for Cash and Cash Equivalents via `GET` / `PATCH /finance/accounts` (any authenticated user in v1) |
+| `/settings` | Theme for any authenticated user. No opening balances. |
 | `/users` | User list (avatar + name) + create/edit role / deactivate. **`ADMIN` or `BOSS` only.** |
 | `/requests` | Table/list of all requests; filters (status + created/updated/closed datetime); **Export CSV**; row actions **only for the concerned actor**. Columns include created, updated, closed (date and time). |
 | `/requests/new` | RHF: title, description, `budgetAmount`; currency defaults to `MMK` (Myanmar Kyat); save draft or submit |
 | `/requests/[id]` | Detail + **History timeline** (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise **read-only**. Buyer in `APPROVED_READY`: RHF amount + photo upload with compress + preview. |
-| `/reports` | Cash & cash-equivalents dashboard + centralized report (period picker, date and time) + **Export CSV** |
+| `/reports` | Closed-request table (period picker, date and time) + **Export CSV**. No cash / liquidity cards. |
 
 ### 9.3 Action panel rules (UI)
 
@@ -437,10 +420,10 @@ Receipt form (Buyer, `APPROVED_READY`): React Hook Form — `amount` number + fi
 
 ### 9.4 Reports UI
 
-- **Liquidity:** Cash balance, Cash equivalents balance, combined total (opening + ledger credits/debits).
 - **Closed purchases:** table of `CLOSED` requests with `budgetAmount`, `amount`, variance (actual − budget), within/over flag, **closed at** (date and time).
-- **Period report:** `from` / `to` in Asia/Yangon (include time); sum of actual outflows, count of over-budget closes, budget vs actual.
+- **Period report:** `from` / `to` in Asia/Yangon (include time); count of closes, budget vs actual, over-budget count.
 - **Export CSV** for the current period.
+- No Cash / Cash Equivalents / combined liquidity cards.
 
 ### 9.5 History UI
 
@@ -478,7 +461,7 @@ Illegal API calls (must 409). These are **not** UI buttons — the concerned act
 
 ### 10.2 Happy path (within budget)
 
-Buyer create/submit → Manager approve → Boss approve → Buyer receipt (`amount` ≤ `budgetAmount`) → `CLOSED` + ledger post.
+Buyer create/submit → Manager approve → Boss approve → Buyer receipt (`amount` ≤ `budgetAmount`) → `CLOSED`.
 
 ### 10.3 Rejection loop
 
@@ -486,7 +469,7 @@ Manager or Boss reject → `SUBMITTED` → in-app `RESUBMIT_REQUIRED` → Buyer 
 
 ### 10.4 Over budget
 
-After receipt, `amount` > `budgetAmount` → `MANUAL_REVIEW` → Manager note + close → `CLOSED` + ledger post of **actual** `amount`.
+After receipt, `amount` > `budgetAmount` → `MANUAL_REVIEW` → Manager note + close → `CLOSED` with **actual** `amount`.
 
 ```mermaid
 stateDiagram-v2
@@ -518,7 +501,7 @@ Authentication required except register, login, health.
 | Boss approve/reject | No | No | Yes | No |
 | Log receipt | Yes (owner) | No | No | No |
 | Manual review close | No | Yes | No | No |
-| View reports / ledger | Yes | Yes | Yes | Yes |
+| View closed-request reports | Yes | Yes | Yes | Yes |
 | Export CSV (list or reports) | Yes | Yes | Yes | Yes |
 | Create / list / patch users | No | No | Yes | Yes |
 | Own profile picture upload / remove | Yes | Yes | Yes | Yes |
@@ -566,7 +549,7 @@ src/
     finance-variance.ts        # pure cents compare
   routes/v1/                   # thin: validators + middleware + controllers
   controllers/
-  services/                    # Prisma, domain, file-store, receipt/avatar-storage, ledger
+  services/                    # Prisma, domain, file-store, receipt/avatar-storage
   middleware/                  # authenticate, authorize, validate, errors, i18n
   validators/
   utils/
@@ -626,13 +609,12 @@ The same domain names (`checkFinanceVariance`, status enums, `/api/v1` shapes) m
 - Manager `manual-review` → `CLOSED`.
 - Tests: missing/non-image file → 422; Within Budget and Over Budget unit tests.
 
-### Phase 5 — Financial reporting integration
+### Phase 5 — Closed-request report
 
-- Accounts + `LedgerEntry` on close (idempotent).
-- `/finance/summary`, `/finance/ledger`, `/finance/reports`.
-- `/reports` UI: cash, cash equivalents, combined liquidity, closed-request actuals vs budget (date and time).
+- `/finance/reports` and `/finance/reports/export` from `CLOSED` purchase requests.
+- `/reports` UI: closed-request actuals vs budget (date and time). No cash / liquidity.
 - **Export CSV** on `/requests` and `/reports` (any authenticated user). UTF-8 BOM; timestamps include time.
-- Prove a within-budget close and an over-budget close both appear once on the dashboard.
+- A within-budget close and an over-budget close each appear once on the report.
 
 ### Definition of done (v1)
 
@@ -641,7 +623,7 @@ The same domain names (`checkFinanceVariance`, status enums, `/api/v1` shapes) m
 - Rejection notifies the Buyer in-app.
 - Over-budget never auto-closes; Manager manual close required.
 - Buyer cannot close Step 6 without a receipt photo; compressed JPEG/WebP is stored via `FILE_STORAGE` (local dir or Supabase `receipts`).
-- Dashboard totals equal the sum of `CLOSED` ledger amounts for Cash (given opening balance).
+- Closed-request report lists each `CLOSED` row with budget vs actual. No cash dashboard.
 - Request detail shows a History timeline with date and time (`9 Sep 2026, 4:12 PM (Yangon)`). CSV export works for list and reports for any authenticated user.
 - Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated.
 - Every role can set and remove their own profile picture; others see it (or initials) in the header, `/users`, and History. Files live via `FILE_STORAGE` (local dir or Supabase `avatars`).

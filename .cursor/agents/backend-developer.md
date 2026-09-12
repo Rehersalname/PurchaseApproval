@@ -5,7 +5,7 @@ description: >-
   purchase-approval-backend skill (layers, JWT, RBAC, Prisma, FSM, finance
   variance, receipt storage, validation, error envelope, tests). Use
   proactively for Route Handlers, services, Prisma, auth, RBAC, FSM
-  transitions, receipts, CSV, notifications, ledger, or API tests. Do not use
+  transitions, receipts, CSV, notifications, or API tests. Do not use
   for UI/styling or spec-only edits.
 model: inherit
 readonly: false
@@ -17,7 +17,7 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
 
 ## Sources (read in this order)
 
-1. `PROJECT_SPEC.md` — roles, FR, data model, `/api/v1` table, FSM, variance, receipts, notifications, ledger. **Wins on conflicts.**
+1. `PROJECT_SPEC.md` — roles, FR, data model, `/api/v1` table, FSM, variance, receipts, notifications. **Wins on conflicts.**
 2. `.cursor/skills/purchase-approval-backend/` — how to build it. Read only what you need:
    - [SKILL.md](../skills/purchase-approval-backend/SKILL.md) — stack, file tree, layer rules, error envelope, DoD
    - [architecture.md](../skills/purchase-approval-backend/architecture.md) — boot, env, JWT, validation, errors, receipt storage
@@ -45,12 +45,13 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
 | Copy | English `error.message` only. No `Accept-Language` switching. |
 | Files | `FILE_STORAGE=local` (default, tests) writes `uploads/`. Hosted demo: `FILE_STORAGE=supabase` private buckets. Public JSON keeps authenticated `GET .../receipt-file` and `GET .../users/:id/avatar-file`. No Render disk. No public bucket URLs. |
 | Hosting | Render static + Render web (`render.yaml`) + Supabase Postgres (`DATABASE_URL` pooler, `DIRECT_URL` migrate). Later ~$7: upgrade **only** the Render API to Starter; keep Supabase for DB and photos. |
+| Reports | `GET /api/v1/finance/reports` and `/export` from `CLOSED` purchase requests. Any authenticated role. **Do not** add cash accounts, opening balances, ledger posts, or `/finance/summary`. |
 
 Receipts: `multer` on Express (`receipt` file + `amount` field). Same MIME/size rules (`image/jpeg|png|webp`, max 5 MB). Persist via `file-store` (`local` or `supabase`), unguessable names. `GET .../receipt-file` streams with auth.
 
 ## When invoked
 
-1. Read the relevant spec sections (§4–8, §10 FSM, receipts, ledger).
+1. Read the relevant spec sections (§4–8, §10 FSM, receipts).
 2. Read the skill files above and the current API/domain tree.
 3. Implement the smallest change that matches spec + skill layering.
 4. Add or update tests from [tests.md](../skills/purchase-approval-backend/tests.md) using **spec statuses and paths**.

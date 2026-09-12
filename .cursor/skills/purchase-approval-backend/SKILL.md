@@ -172,6 +172,7 @@ GET  /api/v1/auth/me        Authorization: Bearer <jwt> → 200 { user }
 POST /api/v1/purchase-requests
 GET  /api/v1/purchase-requests/:id
 GET  /api/v1/purchase-requests/export              CSV; any authenticated; same filters as list
+GET  /api/v1/finance/reports                       closed requests; any authenticated; from/to
 GET  /api/v1/finance/reports/export                CSV; any authenticated; from/to
 GET  /api/v1/queues/manager
 GET  /api/v1/queues/boss

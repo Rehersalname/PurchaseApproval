@@ -78,6 +78,13 @@ Mock Prisma user delegate.
 - Buyer cannot call manager-review or finance-review → 403
 - Audit: every `/api/v1` route is public-allow-listed or has `authenticate` + `authorize` (inspect the Express layer stack)
 
+### `finance.test.ts`
+
+- Unauthenticated `GET /finance/reports/export` → 401
+- After a close, `GET /finance/reports` returns that `CLOSED` row (budget vs actual)
+- `GET /finance/summary` and `GET /finance/accounts` → 404
+- Reports stay readable by any authenticated role
+
 ### `purchase-flow.test.ts`
 
 Seed users: `BUYER`, `MANAGER` (Finance Manager), `BOSS`. Happy path:

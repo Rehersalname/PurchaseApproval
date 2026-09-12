@@ -41,6 +41,7 @@ Optional `publicRoute` marker is unnecessary if public routes simply omit both m
 | POST | `/api/v1/purchase-requests` | `BUYER` |
 | GET | `/api/v1/purchase-requests/:id` | any authenticated (service still 403 if not owner/staff) |
 | GET | `/api/v1/purchase-requests/export` | any authenticated |
+| GET | `/api/v1/finance/reports` | any authenticated |
 | GET | `/api/v1/finance/reports/export` | any authenticated |
 | GET | `/api/v1/queues/manager` | `MANAGER` |
 | GET | `/api/v1/queues/boss` | `BOSS` |

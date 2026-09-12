@@ -24,48 +24,6 @@ async function main() {
       create: { ...user, passwordHash, isActive: true },
     })
   }
-
-  const cash = await prisma.financialAccount.findFirst({
-    where: { isDefaultCash: true },
-  })
-  if (!cash) {
-    await prisma.financialAccount.create({
-      data: {
-        name: "Cash",
-        kind: "CASH",
-        isDefaultCash: true,
-        openingBalance: 0,
-      },
-    })
-  }
-
-  const cashEq = await prisma.financialAccount.findFirst({
-    where: { kind: "CASH_EQUIVALENT" },
-  })
-  if (!cashEq) {
-    await prisma.financialAccount.create({
-      data: {
-        name: "Cash Equivalents",
-        kind: "CASH_EQUIVALENT",
-        isDefaultCash: false,
-        openingBalance: 0,
-      },
-    })
-  }
-
-  const purchases = await prisma.financialAccount.findFirst({
-    where: { kind: "EXPENSE" },
-  })
-  if (!purchases) {
-    await prisma.financialAccount.create({
-      data: {
-        name: "Purchases",
-        kind: "EXPENSE",
-        isDefaultCash: false,
-        openingBalance: 0,
-      },
-    })
-  }
 }
 
 main()

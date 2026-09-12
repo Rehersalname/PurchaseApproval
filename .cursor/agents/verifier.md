@@ -34,6 +34,7 @@ Official Cursor subagent docs: https://cursor.com/docs/subagents
 | Standards | Layering, error envelope, TypeScript, English-only copy, MMK / Asia/Yangon, `FILE_STORAGE` + authenticated file GET paths, Render + Supabase hosting where the spec locks them |
 | Maintainability | Unclear module boundaries, duplicated domain rules, hard-coded values that should be shared |
 | Consistency | Patterns that diverge from existing `backend/src` and `frontend/src` without a spec reason |
+| Approval only | No cash / cash-equivalent / opening-balance / ledger APIs or Settings fields. Reports list closed requests. Theme on Settings stays for every signed-in role. |
 
 Do not turn this into a security/performance audit (that is the **auditor**) or a test-writing pass (that is the **test-reviewer**). Flag a production risk only if it means the spec is unmet or behavior is wrong.
 

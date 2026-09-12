@@ -12,7 +12,7 @@ import { api, buildQuery } from "@/lib/api-client"
 import { formatYangon, isoToYangonLocalInput, yangonLocalToIso } from "@/lib/datetime"
 import { downloadCsv } from "@/lib/download"
 import { formatMmk } from "@/lib/money"
-import type { FinanceReportsResponse, FinanceSummaryResponse } from "@/types/api"
+import type { FinanceReportsResponse } from "@/types/api"
 
 function defaultPeriod() {
   const now = new Date()
@@ -33,11 +33,6 @@ export function ReportsPage() {
 
   const fromIso = yangonLocalToIso(applied.from)
   const toIso = yangonLocalToIso(applied.to)
-
-  const summaryQuery = useQuery({
-    queryKey: queryKeys.finance.summary,
-    queryFn: () => api.get<FinanceSummaryResponse>("/api/v1/finance/summary"),
-  })
 
   const reportsQuery = useQuery({
     queryKey: queryKeys.finance.reports(fromIso, toIso),
@@ -85,33 +80,6 @@ export function ReportsPage() {
           {exportError}
         </p>
       ) : null}
-
-      <QueryStatus
-        isPending={summaryQuery.isPending}
-        isError={summaryQuery.isError}
-        isFetching={summaryQuery.isFetching}
-        errorMessage={summaryQuery.error?.message}
-        isEmpty={false}
-        pendingLabel={t("common.loading")}
-        onRetry={() => {
-          void summaryQuery.refetch()
-        }}
-      >
-        <section className="grid gap-4 sm:grid-cols-3">
-          <MetricCard
-            title={t("reports.cash")}
-            value={formatMmk(summaryQuery.data?.cashBalance ?? 0)}
-          />
-          <MetricCard
-            title={t("reports.cashEquivalents")}
-            value={formatMmk(summaryQuery.data?.cashEquivalentsBalance ?? 0)}
-          />
-          <MetricCard
-            title={t("reports.combined")}
-            value={formatMmk(summaryQuery.data?.combinedLiquidity ?? 0)}
-          />
-        </section>
-      </QueryStatus>
 
       <form
         className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3"

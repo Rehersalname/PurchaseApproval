@@ -69,12 +69,7 @@
   },
   "settings": {
     "title": "Settings",
-    "description": "Opening balances for Cash and Cash Equivalents, plus appearance.",
-    "openingBalances": "Opening balances",
-    "cash": "Cash",
-    "cashEquivalents": "Cash Equivalents",
-    "saved": "Opening balances saved.",
-    "saveFailed": "Could not save opening balances."
+    "description": "Appearance."
   },
   "auth": {
     "loginTitle": "Login",
@@ -198,11 +193,7 @@
   },
   "reports": {
     "title": "Reports",
-    "description": "Liquidity from the ledger plus closed purchases for a period in Asia/Yangon.",
-    "liquidity": "Liquidity",
-    "cash": "Cash",
-    "cashEquivalents": "Cash equivalents",
-    "combined": "Combined total",
+    "description": "Closed purchase requests for a period in Asia/Yangon.",
     "closedPurchases": "Closed purchases",
     "period": "Period",
     "from": "From",

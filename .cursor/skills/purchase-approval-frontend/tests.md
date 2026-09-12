@@ -117,6 +117,11 @@ function jsonResponse(data: unknown, status = 200) {
 - Authenticated `MANAGER` sees heading and items from `GET /api/v1/queues/manager`
 - Authenticated `BUYER` does not see manager items (redirect)
 
+### `src/pages/settings-page.test.tsx`
+
+- Authenticated users see Settings / theme
+- No Cash / Cash Equivalents fields; do not call `/finance/accounts`
+
 ## Scripts
 
 `npx vitest run` must pass with **no skipped** required tests. Add `test` / `test:run` to `package.json`.

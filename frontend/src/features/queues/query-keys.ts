@@ -23,8 +23,6 @@ export const queryKeys = {
   },
   finance: {
     all: ["finance"] as const,
-    summary: ["finance", "summary"] as const,
-    accounts: ["finance", "accounts"] as const,
     reports: (from: string, to: string) =>
       ["finance", "reports", from, to] as const,
   },

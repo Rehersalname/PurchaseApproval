@@ -88,7 +88,7 @@ Statuses: `SUBMITTED` → `PENDING_MANAGER` → `PENDING_BOSS` → `APPROVED_REA
 | GET | `/api/v1/purchase-requests/:id/receipt-file` | Any | Image stream. `404` if none |
 | POST | `/api/v1/purchase-requests/:id/manual-review` | `MANAGER` | `{ note }` required. `MANUAL_REVIEW` → `CLOSED` |
 
-Mutations (except GET) return `{ purchaseRequest }`. First transition into `CLOSED` posts one ledger row (idempotent on `purchaseRequestId`) using actual `amount`.
+Mutations (except GET) return `{ purchaseRequest }`. Closing a request does not post a ledger row.
 
 `purchaseRequest` fields: `id`, `submitterId`, `submitterName`, `title`, `description`, `budgetAmount`, `amount` (null until receipt), `currency`, `receiptUrl`, `receiptMimeType`, `receiptOriginalName`, `status`, `reviewerNote`, `createdAt`, `updatedAt`, `closedAt`.
 
@@ -122,17 +122,13 @@ Item: `{ id, type, purchaseRequestId, title, body, readAt, createdAt }`.
 
 ---
 
-## Finance
+## Reports
 
-Any authenticated role. Reports read **ledger postings**, not `CLOSED` request rows. Optional `from` / `to` (ISO) filter ledger `occurredAt`.
+Any authenticated role. Reports read **`CLOSED` purchase requests**. Optional `from` / `to` (ISO) filter `closedAt`. No cash / cash-equivalent / opening-balance / ledger APIs.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/v1/finance/summary` | `{ cashBalance, cashEquivalentsBalance, combinedLiquidity }` (opening + ledger) |
-| GET | `/api/v1/finance/ledger` | `{ items }`: `id`, `purchaseRequestId`, `title`, `debitAccount`, `creditAccount`, `amount`, `occurredAt`, `description` |
 | GET | `/api/v1/finance/reports` | `{ items, totals }`. Item: `id`, `title`, `submitterName`, `budgetAmount`, `amount`, `varianceAmount`, `withinBudget`, `currency`, `closedAt`. Totals: `count`, `totalActual`, `totalBudget`, `overBudgetCount` |
 | GET | `/api/v1/finance/reports/export` | CSV `finance-report.csv`, UTF-8 BOM. Same `from` / `to` |
-| GET | `/api/v1/finance/accounts` | `{ items }`: `id`, `name`, `kind` (`CASH` \| `CASH_EQUIVALENT`), `isDefaultCash`, `openingBalance` |
-| PATCH | `/api/v1/finance/accounts/:id` | `{ openingBalance }` ≥ 0 → `{ financialAccount }` |
 
 CSV export columns: `id`, `title`, `submitterName`, `budgetAmountMMK`, `amountMMK`, `varianceAmountMMK`, `withinBudget` (`yes`/`no`), `currency`, `closedAt`.

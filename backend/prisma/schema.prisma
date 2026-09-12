@@ -24,12 +24,6 @@ enum PurchaseRequestStatus {
   CLOSED
 }
 
-enum AccountKind {
-  CASH
-  CASH_EQUIVALENT
-  EXPENSE
-}
-
 model User {
   id                 String   @id @default(cuid())
   name               String
@@ -68,7 +62,6 @@ model PurchaseRequest {
   submitter     User                   @relation(fields: [submitterId], references: [id])
   events        PurchaseRequestEvent[]
   notifications Notification[]
-  ledgerEntry   LedgerEntry?
 
   @@index([status])
   @@index([submitterId])
@@ -105,31 +98,4 @@ model Notification {
   purchaseRequest PurchaseRequest? @relation(fields: [purchaseRequestId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
-}
-
-model FinancialAccount {
-  id             String      @id @default(cuid())
-  name           String
-  kind           AccountKind
-  isDefaultCash  Boolean     @default(false)
-  openingBalance Decimal     @default(0) @db.Decimal(12, 2)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-
-  debitEntries  LedgerEntry[] @relation("DebitAccount")
-  creditEntries LedgerEntry[] @relation("CreditAccount")
-}
-
-model LedgerEntry {
-  id                String   @id @default(cuid())
-  purchaseRequestId String   @unique
-  debitAccountId    String
-  creditAccountId   String
-  amount            Decimal  @db.Decimal(12, 2)
-  occurredAt        DateTime
-  description       String
-
-  purchaseRequest PurchaseRequest  @relation(fields: [purchaseRequestId], references: [id])
-  debitAccount    FinancialAccount @relation("DebitAccount", fields: [debitAccountId], references: [id])
-  creditAccount   FinancialAccount @relation("CreditAccount", fields: [creditAccountId], references: [id])
 }

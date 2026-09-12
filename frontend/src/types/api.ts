@@ -170,28 +170,6 @@ export interface NotificationListResponse {
   items: AppNotification[]
 }
 
-export interface FinanceSummaryResponse {
-  cashBalance: number
-  cashEquivalentsBalance: number
-  combinedLiquidity: number
-}
-
-export interface FinancialAccount {
-  id: string
-  name: string
-  kind: "CASH" | "CASH_EQUIVALENT" | "EXPENSE"
-  isDefaultCash: boolean
-  openingBalance: number
-}
-
-export interface FinancialAccountListResponse {
-  items: FinancialAccount[]
-}
-
-export interface PatchAccountBody {
-  openingBalance: number
-}
-
 export interface ClosedPurchase {
   id: string
   title: string

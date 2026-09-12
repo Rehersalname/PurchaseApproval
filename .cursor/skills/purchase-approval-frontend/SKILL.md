@@ -174,7 +174,7 @@ Empty shell: `AppLayout` = `Header` + `<main>{children}</main>`. No sidebar, no 
 | --- | --- | --- |
 | `/` | Home | public |
 | `/profile` | Profile | authenticated |
-| `/settings` | Settings | authenticated |
+| `/settings` | Settings | authenticated. Theme for every role. No opening balances. |
 | `/login` | Login | guest |
 | `/register` | Register | guest |
 | `/queues/manager` | Manager (first-line) queue | role `MANAGER` |

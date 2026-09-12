@@ -1,6 +1,6 @@
 # Purchase Approval
 
-Web app for a rigid purchase-to-close workflow: a Buyer submits a budgeted request, a Finance Manager and then a Boss review it, the Buyer logs a receipt photo, and a variance check either auto-closes the request or sends it back to the Finance Manager for manual close. Closed actuals post to an in-app cash ledger used by dashboards and reports.
+Web app for a rigid purchase-approval workflow: a Buyer submits a budgeted request, a Finance Manager and then a Boss review it, the Buyer logs a receipt photo, and a variance check either auto-closes the request or sends it back to the Finance Manager for manual close. There is no cash ledger or opening-balance dashboard.
 
 Product rules (roles, FSM, fields, English-only UI) live in [`PROJECT_SPEC.md`](./PROJECT_SPEC.md). A visual twin is [`PROJECT_SPEC.html`](./PROJECT_SPEC.html).
 
@@ -119,9 +119,9 @@ Run API and SPA in two terminals (`backend`: `npm run dev`, `frontend`: `npm run
 | `npm run lint` | both | ESLint (API) / Oxlint (SPA) |
 | `npm run typecheck` | backend | `tsc --noEmit` |
 | `npm run db:migrate` | backend | Prisma migrate (dev) |
-| `npm run db:seed` | backend | Upsert seed users and default accounts |
+| `npm run db:seed` | backend | Upsert seed users |
 
-Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). On the free **Render + Supabase** demo, set `FILE_STORAGE=supabase` so photos survive API sleeps and deploys. Opening cash balances are edited in Settings via `GET`/`PATCH /api/v1/finance/accounts`.
+Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). On the free **Render + Supabase** demo, set `FILE_STORAGE=supabase` so photos survive API sleeps and deploys. Settings is theme only. There are no cash / cash-equivalent opening balances.
 
 ## Demo (free): Render + Supabase
 
@@ -213,7 +213,7 @@ PurchaseApproval/
 │   │   ├── domain/              Pure FSM + finance variance
 │   │   ├── routes/v1/           Thin HTTP wiring
 │   │   ├── controllers/
-│   │   ├── services/            Prisma, ledger, receipt storage
+│   │   ├── services/            Prisma, receipt storage
 │   │   ├── middleware/          JWT, RBAC, validation, i18n, errors
 │   │   └── locales/en/
 │   ├── prisma/                  Schema, migrations, seed

@@ -43,6 +43,7 @@ If you cannot tell intentional vs accidental, **do not edit**. Ask the parent/us
 - Prefer amending the relevant paragraph or table cell over adding a new top-level section.
 - Keep v1 locks unless the implementation **and** product clearly moved (roles, FSM, `MMK`, `Asia/Yangon`, English UI, Next.js fullstack, in-app notifications).
 - Keep the **2026-09-12 hosting lock**: Render + Supabase, `FILE_STORAGE` local vs supabase, authenticated GET file paths, no Render disk, later ~$7 = Render API Starter only. Do not rewrite that back to disk-only or invent Firebase / Spaces as the v1 path.
+- v1 is **approval only**. Do not reintroduce Cash / Cash Equivalents, opening balances, liquidity dashboards, or a general ledger. Settings stays theme-only. Reports list closed requests.
 - Do not renumber existing FR/NFR ids. NFR-15 is hosting; amend it in place if the shipped host changes.
 - Do not bump Version in the header unless the user asked for a version change.
 - Do not rewrite `.cursor/skills/` unless the user explicitly asks. Spec follows shipped product; skills are scaffolding, not the living spec.

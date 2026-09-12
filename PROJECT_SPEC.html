@@ -420,11 +420,12 @@
           <article class="card"><h3>Money</h3><p><code>budgetAmount</code> = approved budget. <code>amount</code> = actual spend at receipt. Default currency <strong>Myanmar Kyat</strong> (<code>MMK</code>), not USD.</p></article>
           <article class="card"><h3>Variance</h3><p>Within budget → <code>CLOSED</code>. Over budget → Finance Manager (<code>MANAGER</code>) <code>MANUAL_REVIEW</code>.</p></article>
           <article class="card"><h3>Notifications</h3><p>In-app only. Reject sends Buyer back to resubmit.</p></article>
-          <article class="card"><h3>Architecture</h3><p>Independent <code>frontend/</code> (Vite, port 5173) and <code>backend/</code> (Express 5, port 3000). No monorepo. Dashboards read the ledger.</p></article>
+          <article class="card"><h3>Architecture</h3><p>Independent <code>frontend/</code> (Vite, port 5173) and <code>backend/</code> (Express 5, port 3000). No monorepo. Approval workflow only — no cash ledger.</p></article>
           <article class="card"><h3>Hosting &amp; files</h3><p>Demo: <strong>Render</strong> (static SPA + Express) + <strong>Supabase</strong> (Postgres + private Storage). Local/test: <code>FILE_STORAGE=local</code> under <code>uploads/</code>. Hosted: <code>FILE_STORAGE=supabase</code> (buckets <code>receipts</code> / <code>avatars</code>). JSON still exposes authenticated GET paths only. No Render disk. Later: Render API <strong>Starter (~$7/mo)</strong>; keep Supabase for DB and photos.</p></article>
           <article class="card"><h3>Receipt photo</h3><p>Step 6 uploads a photo (camera or picker). Browser compresses with <code>browser-image-compression</code> when available. No typed URL.</p></article>
           <article class="card"><h3>Date &amp; time</h3><p>Everyone sees Yangon time: <code>9 Sep 2026, 4:12 PM (Yangon)</code> — including people abroad. Date and time always. No browser-local zone in v1.</p></article>
           <article class="card"><h3>Language</h3><p>English only. No language toggle and no extra locales.</p></article>
+          <article class="card"><h3>Approval only</h3><p>No cash / cash equivalents, opening balances, or ledger. Settings is theme only. Reports list closed requests (budget vs actual). Variance is an approval routing check.</p></article>
         </div>
       </section>
 
@@ -438,7 +439,7 @@
           <li>The <strong>Buyer</strong> logs the real purchase and receipt.</li>
           <li>The system runs a <strong>Finance Variance Check</strong> (receipt total vs approved budget).</li>
           <li><strong>Within budget</strong> → auto-close. <strong>Over budget</strong> → the same Finance Manager does manual review, then close.</li>
-          <li>Every <code>CLOSED</code> request posts into an internal ledger and appears on cash / cash-equivalents dashboards.</li>
+          <li>Every <code>CLOSED</code> request appears on the closed-request report (budget vs actual). No cash ledger post.</li>
         </ol>
       </section>
 
@@ -449,7 +450,7 @@
           <li>Enforce RBAC so only the correct role can act for a given state.</li>
           <li>Keep rejection loops explicit: reject returns to <code>SUBMITTED</code> and notifies the Buyer.</li>
           <li>Isolate variance math in a pure function; route over-budget work to <code>MANUAL_REVIEW</code>.</li>
-          <li>Post <code>CLOSED</code> actuals into cash reporting so dashboards match operational data.</li>
+          <li>Show closed requests on a simple report (budget vs actual). Do not keep cash accounts or a ledger.</li>
           <li>Ship independent frontend and backend projects that share <code>/api/v1</code> and the same FSM table.</li>
         </ul>
       </section>
@@ -464,7 +465,7 @@
           <li>In-app notifications (resubmit + “your action is required”)</li>
           <li>Receipt logging: actual <code>amount</code> plus <strong>photo upload</strong> (auto-compress in the browser when the library is available)</li>
           <li>Automatic variance check and Finance Manager–owned over-budget review</li>
-          <li>Cash / cash-equivalents dashboard and centralized reports from <code>CLOSED</code> ledger posts</li>
+          <li>Closed-request report (period picker, budget vs actual, CSV). No cash / liquidity dashboard</li>
           <li>Request history timeline (date and time, Asia/Yangon) and CSV export for every authenticated user</li>
           <li>Header, Home, Profile, Settings, plus requests and reports screens</li>
           <li><strong>Profile pictures</strong> for every role (own upload/replace/remove); shown in the header, Users, and History</li>
@@ -568,7 +569,7 @@
         <p>In-app bell. English copy. Minimum: reject → <code>RESUBMIT_REQUIRED</code>. Also notify the role whose action is now required.</p>
 
         <h3>FR-10 Accounting on close</h3>
-        <p>First transition into <code>CLOSED</code> creates exactly one ledger posting (idempotent on <code>purchaseRequestId</code>). Credit default Cash by actual <code>amount</code>; debit Purchases expense by <code>amount</code>. Dashboards read the ledger only.</p>
+        <p>v1 is approval only. Do not post to a ledger and do not store Cash / Cash Equivalents / opening balances. <code>/reports</code> lists <code>CLOSED</code> purchase requests for a period with budget vs actual.</p>
 
         <h3>FR-11 FSM engine</h3>
         <p><code>src/domain/purchase-fsm.ts</code>: <code>canTransition</code> / <code>applyTransition</code>. Services never assign <code>status</code> except through this module. The UI never offers a skip/jump control. <code>409 ILLEGAL_TRANSITION</code> is the API safety net (stale page or crafted request).</p>
@@ -664,10 +665,9 @@
           <li><strong>User</strong> — <code>id</code>, <code>name</code>, <code>email</code> unique, <code>passwordHash</code>, <code>role</code> <code>BUYER | MANAGER | BOSS | ADMIN</code>, <code>isActive</code>, <code>avatarUrl</code> / <code>avatarMimeType</code> / <code>avatarOriginalName</code> (<code>MANAGER</code> = Finance Manager; never a <code>FINANCE</code> value)</li>
           <li><strong>PurchaseRequestEvent</strong> — transition audit (<code>fromStatus</code>, <code>toStatus</code>, <code>actorId</code>, <code>event</code>, <code>note?</code>, <code>createdAt</code>). API adds <code>actorName</code>, <code>actorRole</code>, <code>actorAvatarUrl</code></li>
           <li><strong>Notification</strong> — in-app inbox</li>
-          <li><strong>FinancialAccount</strong> — <code>CASH | CASH_EQUIVALENT | EXPENSE</code>, opening balance, one default cash</li>
-          <li><strong>LedgerEntry</strong> — unique <code>purchaseRequestId</code>, debit/credit accounts, actual <code>amount</code></li>
+          <li>No financial accounts or ledger tables. Seed creates the four local users only.</li>
         </ul>
-        <p>Seed (<code>backend/prisma/seed.ts</code>): the four local users above; default Cash, Cash Equivalents, Purchases expense.</p>
+        <p>Seed (<code>backend/prisma/seed.ts</code>): the four local users above only.</p>
       </section>
 
       <section id="api">
@@ -704,12 +704,8 @@
               <tr><td>GET</td><td><code>/queues/finance</code></td><td>JWT</td><td>MANAGER. Convenience list of <code>MANUAL_REVIEW</code> (same MANAGER role)</td></tr>
               <tr><td>GET</td><td><code>/notifications</code></td><td>JWT</td><td>Current user</td></tr>
               <tr><td>POST</td><td><code>/notifications/:id/read</code></td><td>JWT</td><td>Owner</td></tr>
-              <tr><td>GET</td><td><code>/finance/summary</code></td><td>JWT</td><td>Any</td></tr>
-              <tr><td>GET</td><td><code>/finance/ledger</code></td><td>JWT</td><td>Any</td></tr>
-              <tr><td>GET</td><td><code>/finance/reports</code></td><td>JWT</td><td>Any (<code>from</code>, <code>to</code> datetimes)</td></tr>
+              <tr><td>GET</td><td><code>/finance/reports</code></td><td>JWT</td><td>Any (<code>from</code>, <code>to</code> datetimes). Closed requests only</td></tr>
               <tr><td>GET</td><td><code>/finance/reports/export</code></td><td>JWT</td><td>Any. Same period. CSV</td></tr>
-              <tr><td>GET</td><td><code>/finance/accounts</code></td><td>JWT</td><td>Any. Opening balances for Settings</td></tr>
-              <tr><td>PATCH</td><td><code>/finance/accounts/:id</code></td><td>JWT</td><td>Any <code>{ openingBalance }</code></td></tr>
               <tr><td>GET</td><td><code>/health</code></td><td>Public</td><td>Express root, not under <code>/api/v1</code></td></tr>
             </tbody>
           </table>
@@ -729,18 +725,18 @@
               <tr><td><code>/</code></td><td>Home + counts of items actionable by current role (informational)</td></tr>
               <tr><td><code>/login</code> <code>/register</code></td><td>JWT forms</td></tr>
               <tr><td><code>/profile</code></td><td>Name, email, role (read-only), own profile picture upload/replace/remove</td></tr>
-              <tr><td><code>/settings</code></td><td>Opening balances for Cash and Cash Equivalents via <code>GET</code> / <code>PATCH /finance/accounts</code> (any authenticated user in v1)</td></tr>
+              <tr><td><code>/settings</code></td><td>Theme for any authenticated user. No opening balances.</td></tr>
               <tr><td><code>/users</code></td><td>User list (avatar + name) + create/edit role / deactivate. Admin or Boss only</td></tr>
               <tr><td><code>/requests</code></td><td>All requests; status + created/updated/closed datetime filters; Export CSV; actions only for the concerned actor. Columns include created, updated, closed (date and time)</td></tr>
               <tr><td><code>/requests/new</code></td><td>New request form. Currency defaults to <code>MMK</code> (Myanmar Kyat)</td></tr>
               <tr><td><code>/requests/[id]</code></td><td>Detail + History timeline (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise read-only. Buyer in <code>APPROVED_READY</code>: RHF amount + photo upload with compress + preview</td></tr>
-              <tr><td><code>/reports</code></td><td>Liquidity dashboard + period report (date and time) + Export CSV</td></tr>
+              <tr><td><code>/reports</code></td><td>Closed-request table (period picker, date and time) + Export CSV. No cash / liquidity cards</td></tr>
             </tbody>
           </table>
         </div>
         <p>Show Approve / Reject (or the receipt form) only when this user is the <strong>concerned actor</strong>. If they are not concerned, omit the panel — the page is read-only. There is no Manager “Ready to Buy” button. If the UI is stale, the API may still return 409; refresh and drop the buttons.</p>
         <p>Receipt form (Buyer, <code>APPROVED_READY</code>): React Hook Form — <code>amount</code> plus file input. Run compress in <code>src/lib/compress-receipt.ts</code> before <code>FormData</code> submit. Show thumbnail preview and “Compressing photo…”. Detail view fetches the stored image with <code>Authorization</code> and uses <code>URL.createObjectURL</code> for <code>&lt;img src&gt;</code>.</p>
-        <p><strong>Reports:</strong> Cash, Cash equivalents, combined liquidity; closed purchases with budget vs actual and closed-at (date and time); period outflows and over-budget count. <strong>Export CSV</strong> for the current period.</p>
+        <p><strong>Reports:</strong> closed purchases with budget vs actual and closed-at (date and time); period count and over-budget count. No cash / liquidity cards. <strong>Export CSV</strong> for the current period.</p>
         <p><strong>History:</strong> vertical timeline on detail, oldest first. Each row: <code>9 Sep 2026, 4:12 PM (Yangon)</code>, actor avatar (initials fallback) + name, action, note. Read-only.</p>
       </section>
 
@@ -778,7 +774,7 @@
             <div class="col">
               <div class="label ok">Within budget</div>
               <div class="v"></div>
-              <div class="node end">8. CLOSED<small>Reconciled · ledger post</small></div>
+              <div class="node end">8. CLOSED<small>Reconciled</small></div>
             </div>
             <div class="col">
               <div class="label warn">Over budget</div>
@@ -825,7 +821,7 @@ MANUAL_REVIEW     --MANUAL_CLOSE-->     CLOSED</pre>
               <tr><td>Boss approve / reject</td><td class="no">No</td><td class="no">No</td><td class="yes">Yes</td><td class="no">No</td></tr>
               <tr><td>Log receipt</td><td class="yes">Yes (owner)</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
               <tr><td>Manual review close</td><td class="no">No</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td></tr>
-              <tr><td>View reports / ledger</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+              <tr><td>View closed-request reports</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
               <tr><td>Export CSV (list or reports)</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
               <tr><td>Create / list / patch users</td><td class="no">No</td><td class="no">No</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
               <tr><td>Own profile picture upload / remove</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
@@ -863,7 +859,7 @@ frontend/
           <div class="phase"><strong>Phase 2</strong><div>RBAC. Concerned-actor actions. Yangon date and time. History timeline. <code>/users</code> for Admin and Boss.</div></div>
           <div class="phase"><strong>Phase 3</strong><div>FSM + reject loops + in-app resubmit notification. Tests: Manager approve lands on Boss, not Ready to Buy. API 409 on illegal jumps.</div></div>
           <div class="phase"><strong>Phase 4</strong><div>Receipt <strong>photo</strong> upload (multipart + client compress) then variance → CLOSED or MANUAL_REVIEW. Missing/non-image → 422. Within/Over Budget unit tests.</div></div>
-          <div class="phase"><strong>Phase 5</strong><div>Ledger on close. Cash / cash-equivalents dashboard. CSV export on requests and reports (any authenticated user). One posting per CLOSED request.</div></div>
+          <div class="phase"><strong>Phase 5</strong><div>Closed-request report from CLOSED rows. CSV export on requests and reports. No cash ledger.</div></div>
         </div>
         <h3>Definition of done</h3>
         <ul>
@@ -872,7 +868,7 @@ frontend/
           <li>Rejection notifies the Buyer in-app.</li>
           <li>Over-budget never auto-closes.</li>
           <li>Buyer cannot close Step 6 without a receipt photo; compressed JPEG/WebP is stored via <code>FILE_STORAGE</code> (local dir or Supabase <code>receipts</code>).</li>
-          <li>Dashboard Cash totals match ledger + opening balance.</li>
+          <li>Closed-request report lists each CLOSED row with budget vs actual. No cash dashboard.</li>
           <li>Request detail shows a History timeline as <code>9 Sep 2026, 4:12 PM (Yangon)</code>. CSV export works for list and reports for any authenticated user.</li>
           <li>Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated.</li>
           <li>Every role can set and remove their own profile picture; others see it (or initials) in the header, Users, and History. Files live via <code>FILE_STORAGE</code> (local dir or Supabase <code>avatars</code>).</li>

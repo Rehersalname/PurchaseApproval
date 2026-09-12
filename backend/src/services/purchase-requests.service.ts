@@ -12,7 +12,6 @@ import { toCsv } from "../utils/csv"
 import { formatYangon, formatYangonOrEmpty } from "../utils/datetime"
 import { publicAvatarUrl } from "../utils/public-user"
 import { notifyRole, notifyUsers } from "./notifications.service"
-import { postCloseToLedger } from "./ledger.service"
 import { deleteReceiptFile, openReceiptStream, saveReceiptFile } from "./receipt-storage"
 
 const STATUSES: PurchaseRequestStatus[] = [
@@ -201,9 +200,6 @@ async function recordTransition(
       note: input.note ?? null,
     },
   })
-  if (to === "CLOSED") {
-    await postCloseToLedger(tx, updated)
-  }
   return updated
 }
 

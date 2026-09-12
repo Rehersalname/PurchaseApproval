@@ -42,9 +42,9 @@ If `audit/reports/` is missing, create that directory only so the report can be 
 | Input validation | Unvalidated bodies/query/files, type/range/size, extra fields that change control flow |
 | Performance | N+1 queries, missing filters/indexes, unbounded lists, hot-path extra round-trips, expensive algorithms |
 | Reliability | Missing error handling, partial writes, non-idempotent side effects, poison-message / retry hazards |
-| Concurrency | Lost updates, double-submit, TOCTOU, duplicate ledger posts, race on status transitions |
+| Concurrency | Lost updates, double-submit, TOCTOU, race on status transitions |
 | Resources | Unbounded memory/disk (uploads, blobs), connection exhaustion, missing timeouts |
-| Scalability | Work that will not hold under concurrent users or growing request/ledger volume |
+| Scalability | Work that will not hold under concurrent users or growing request volume |
 
 Cite file paths (and line ranges when useful). Do not include secrets, tokens, passwords, or PII in the report.
 
@@ -55,6 +55,7 @@ Treat as **accepted / spec-intended** (do not file as findings unless the code v
 - No Render persistent disk. Do not recommend buying disk or putting files on ephemeral web-service disk.
 - Public JSON keeps authenticated GET file paths. Do not recommend public buckets or CDN object URLs.
 - Supabase Free Postgres may pause after idle; that is a demo residual, not a missing PITR feature request unless asked.
+- v1 is approval only: no cash / cash-equivalent accounts, opening balances, or ledger. Reports of closed requests remaining readable by any authenticated role is intended.
 
 ## Report format
 

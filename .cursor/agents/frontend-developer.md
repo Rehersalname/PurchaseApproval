@@ -40,6 +40,7 @@ You implement **UI only**. Do not change Prisma, Route Handlers, or `PROJECT_SPE
 | Actions | Only the **concerned actor** for the current status sees Approve/Reject or the Buyer receipt form. Everyone else is read-only. No skip-to-Ready-to-Buy control. |
 | Money / time / copy | `MMK` via `Intl.NumberFormat("en", { style: "currency", currency: "MMK" })`. `formatYangon` date **and** time, `Asia/Yangon`. English only, `lang="en"`. |
 | API origin | Local: `VITE_API_BASE_URL=http://localhost:3000`. Render static: set the API origin at **build** time. Fetch receipt/avatar bytes with `Authorization` + object URL. Do not invent public bucket URLs or put Supabase keys in the SPA. |
+| Settings | Theme for any authenticated user. No opening cash / equivalents fields and no `/finance/accounts` fetch. |
 
 ## When invoked
 
