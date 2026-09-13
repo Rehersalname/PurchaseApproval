@@ -34,12 +34,6 @@ export interface User {
   isActive: boolean
 }
 
-export interface RegisterRequest {
-  name: string
-  email: string
-  password: string
-}
-
 export interface LoginRequest {
   email: string
   password: string
@@ -57,27 +51,29 @@ export interface MeResponse {
 
 ## Purchase requests
 
-Statuses follow the Purchase Approval & Finance workflow:
+Statuses follow `PROJECT_SPEC.md` (approval only, no cash ledger):
 
 | Status | Meaning |
 | --- | --- |
-| `PENDING_MANAGER` | Buyer submitted / resubmitted; Finance Manager first-line queue |
+| `SUBMITTED` | Draft or after reject; Buyer may edit/submit |
+| `PENDING_MANAGER` | Submitted; Finance Manager first-line queue |
 | `PENDING_BOSS` | Manager approved; boss queue |
-| `APPROVED` | Boss approved; ready to buy; buyer queue |
-| `PURCHASED` | Buyer logged purchase + receipt; finance variance |
-| `PENDING_FINANCE_REVIEW` | Over budget; Finance Manager (`MANAGER`) manual queue |
-| `RECONCILED` | Closed |
-| `REJECTED` | Manager or boss rejected (buyer may resubmit) |
+| `APPROVED_READY` | Boss approved; ready to buy; buyer receipt |
+| `RECEIPT_LOGGED` | Receipt stored; variance about to run |
+| `FINANCE_REVIEW` | System variance step |
+| `MANUAL_REVIEW` | Over budget; Finance Manager (`MANAGER`) manual close |
+| `CLOSED` | Done |
 
 ```ts
 export type PurchaseRequestStatus =
+  | "SUBMITTED"
   | "PENDING_MANAGER"
   | "PENDING_BOSS"
-  | "APPROVED"
-  | "PURCHASED"
-  | "PENDING_FINANCE_REVIEW"
-  | "RECONCILED"
-  | "REJECTED"
+  | "APPROVED_READY"
+  | "RECEIPT_LOGGED"
+  | "FINANCE_REVIEW"
+  | "MANUAL_REVIEW"
+  | "CLOSED"
 
 export type QueueName = "manager" | "boss" | "buyer" | "finance"
 
@@ -85,16 +81,14 @@ export interface PurchaseRequest {
   id: string
   title: string
   description: string
-  estimatedBudget: number
-  actualCost: number | null
+  budgetAmount: number
+  amount: number | null
   /** ISO 4217. v1 default and only operating currency: `MMK` (Myanmar Kyat). */
   currency: string
   status: PurchaseRequestStatus
-  receiptUrl: string | null
-  receiptMimeType: string | null
-  receiptOriginalName: string | null
-  requesterId: string
-  requesterName: string
+  receipts: ReceiptPublic[]
+  submitterId: string
+  submitterName: string
   reviewerNote: string | null
   createdAt: string
   updatedAt: string
@@ -135,10 +129,18 @@ export interface ReviewDecisionBody {
   note?: string
 }
 
+export interface ReceiptPublic {
+  id: string
+  url: string
+  mimeType: string
+  downloadName: string
+  sortOrder: number
+}
+
 /** Receipt log is multipart, not JSON. Do not POST a typed receipt URL. */
 export interface LogReceiptFormFields {
   amount: number
-  receipt: File
+  receipt: File[]
 }
 
 export interface FinanceCloseBody {
@@ -166,9 +168,9 @@ Do not invent extra payload fields. If the backend adds one, update this file fi
 Prefix: **`/api/v1`**.
 
 ```
-POST /api/v1/auth/register
 POST /api/v1/auth/login
 GET  /api/v1/auth/me
+POST /api/v1/users
 
 POST /api/v1/purchase-requests
 GET  /api/v1/purchase-requests/:id
@@ -182,12 +184,12 @@ GET  /api/v1/queues/finance
 
 POST /api/v1/purchase-requests/:id/manager-review
 POST /api/v1/purchase-requests/:id/boss-review
-POST /api/v1/purchase-requests/:id/receipt   multipart: amount + file field receipt
-GET  /api/v1/purchase-requests/:id/receipt-file   streams stored image (Bearer)
-POST /api/v1/purchase-requests/:id/finance-review
+POST /api/v1/purchase-requests/:id/receipt   multipart: amount + file field receipt 1–5 times
+GET  /api/v1/purchase-requests/:id/receipts/:receiptId/file   streams that image (Bearer)
+POST /api/v1/purchase-requests/:id/manual-review
 ```
 
-`POST .../receipt` is **multipart/form-data** (`amount` text field + `receipt` file). Do not send JSON `{ receiptUrl }`. After success, `receiptUrl` on the request is the authenticated GET path above.
+`POST .../receipt` is **multipart/form-data** (`amount` text field + file field `receipt` 1–5 times). Do not send JSON `{ receiptUrl }`. After success, `receipts[]` holds authenticated GET paths. Never expose `storedName` or the device filename.
 
 Typed helpers (signatures, not implementations):
 
@@ -203,7 +205,7 @@ api.postForm<PurchaseRequestResponse>(
   `/api/v1/purchase-requests/${id}/receipt`,
   formData,
 )
-api.getBlob(`/api/v1/purchase-requests/${id}/receipt-file`)
+api.getBlob(`/api/v1/purchase-requests/${id}/receipts/${receiptId}/file`)
 api.getBlob("/api/v1/purchase-requests/export")
 ```
 
@@ -211,7 +213,7 @@ api.getBlob("/api/v1/purchase-requests/export")
 
 List endpoints return `{ items }`. Mutations return `{ purchaseRequest }`. Auth returns `{ user, accessToken }` except `/me` (`{ user }`).
 
-Finance queue `GET /api/v1/queues/finance` is gated to **`MANAGER`** (Finance Manager). It includes both `PURCHASED` (variance pending) and `PENDING_FINANCE_REVIEW` (manual). Do not add a `FINANCE` role. The UI may group them; do not split the type.
+Finance queue `GET /api/v1/queues/finance` is gated to **`MANAGER`** (Finance Manager) and lists `MANUAL_REVIEW`. Do not add a `FINANCE` role. This repo’s SPA uses `/requests` filters, not `/queues/:name` pages.
 
 ## Query keys
 

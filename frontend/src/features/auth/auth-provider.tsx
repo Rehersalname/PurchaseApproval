@@ -11,14 +11,13 @@ import { useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "@/features/queues/query-keys"
 import { api, ApiError } from "@/lib/api-client"
 import { clearAccessToken, getAccessToken, setAccessToken } from "@/lib/auth-storage"
-import type { AuthResponse, LoginRequest, MeResponse, RegisterRequest, User } from "@/types/api"
+import type { AuthResponse, LoginRequest, MeResponse, User } from "@/types/api"
 
 type AuthContextValue = {
   user: User | null
   isAuthenticated: boolean
   isReady: boolean
   login: (body: LoginRequest) => Promise<void>
-  register: (body: RegisterRequest) => Promise<void>
   logout: () => void
   setUser: (user: User) => void
   refreshUser: () => Promise<void>
@@ -83,19 +82,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   )
 
-  const register = useCallback(
-    async (body: RegisterRequest) => {
-      const data = await api.post<AuthResponse, RegisterRequest>(
-        "/api/v1/auth/register",
-        body,
-      )
-      setAccessToken(data.accessToken)
-      setUserState(data.user)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me })
-    },
-    [queryClient],
-  )
-
   const logout = useCallback(() => {
     clearAccessToken()
     queryClient.removeQueries({ queryKey: queryKeys.auth.all })
@@ -124,12 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: user !== null,
       isReady,
       login,
-      register,
       logout,
       setUser,
       refreshUser,
     }),
-    [isReady, login, logout, refreshUser, register, setUser, user],
+    [isReady, login, logout, refreshUser, setUser, user],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

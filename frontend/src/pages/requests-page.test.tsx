@@ -18,6 +18,14 @@ describe("RequestsPage", () => {
     expect(await screen.findByRole("heading", { name: "Requests" })).toBeInTheDocument()
     expect(await screen.findAllByText("Office chairs")).not.toHaveLength(0)
     expect(screen.getAllByRole("link", { name: "Take action" }).length).toBeGreaterThan(0)
+    const from = screen.getByLabelText("From")
+    const to = screen.getByLabelText("To")
+    const status = screen.getByLabelText("Status")
+    expect(from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(to.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByLabelText("Created from")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Updated from")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Closed from")).not.toBeInTheDocument()
   })
 
   it("does not show manager actions to a Buyer", async () => {

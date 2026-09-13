@@ -43,7 +43,7 @@ Reject from Manager or Boss returns the request to `SUBMITTED` and notifies the 
 | `BOSS` | Boss | `PENDING_BOSS` (approve/reject), plus the same user-admin as Admin |
 | `ADMIN` | Identity admin | Users only. Read-only on purchase requests. Never Approve/Reject/receipt/close. |
 
-Public register always creates `BUYER`. Staff accounts come from seed or from Admin/Boss on `/users`.
+There is no public register and no email invite. Admin or Boss create every user on `/users`. Local seed has the first Admin. Hosted first-Admin is deferred until deploy.
 
 ## Technology stack
 
@@ -121,7 +121,7 @@ Run API and SPA in two terminals (`backend`: `npm run dev`, `frontend`: `npm run
 | `npm run db:migrate` | backend | Prisma migrate (dev) |
 | `npm run db:seed` | backend | Upsert seed users |
 
-Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). On the free **Render + Supabase** demo, set `FILE_STORAGE=supabase` so photos survive API sleeps and deploys. Settings is theme only. There are no cash / cash-equivalent opening balances.
+Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). On the free **Render + Supabase** demo, set `FILE_STORAGE=supabase` so photos survive API sleeps and deploys. Settings has theme, change password, and display facts (Myanmar time, MMK, English). There are no cash / cash-equivalent opening balances. There is no public register.
 
 ## Demo (free): Render + Supabase
 
@@ -175,7 +175,7 @@ Or in the control panel: **Create App** → GitHub → `Rehersalname/PurchaseApp
 
 3. In **Settings → api → Environment Variables**, replace `JWT_SECRET` with a random string of at least 32 characters. Mark it as encrypted/secret. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (service role, API only). Create private Storage buckets `receipts` and `avatars`.
 4. Wait for the first deploy. Open the app URL; `GET /health` should return `{ "status": "ok" }`.
-5. Create an Admin: register a user in the UI, then connect to the managed database and set that user’s `role` to `ADMIN`. Do **not** run the local seed in production (`admin@local.test` / `Password123!`).
+5. Hosted first-Admin bootstrap is not decided yet (see `PROJECT_SPEC.md` §14). Do **not** add a public register page to create the first Admin. Do **not** run the local seed in production (`admin@local.test` / `Password123!`).
 
 Later deploys: merge to `main` and push. DigitalOcean rebuilds both components and runs `prisma migrate deploy` before the API starts.
 
@@ -225,4 +225,4 @@ PurchaseApproval/
 └── .cursor/                     Project agent skills (optional for humans)
 ```
 
-Routes (SPA): `/`, `/login`, `/register`, `/profile`, `/settings`, `/requests`, `/requests/new`, `/requests/:id`, `/reports`, `/users` (Admin and Boss).
+Routes (SPA): `/`, `/login`, `/profile`, `/settings`, `/requests`, `/requests/new`, `/requests/:id`, `/reports`, `/users` (Admin and Boss). No `/register`.

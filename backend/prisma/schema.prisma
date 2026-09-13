@@ -50,9 +50,6 @@ model PurchaseRequest {
   budgetAmount        Decimal                @db.Decimal(12, 2)
   amount              Decimal?               @db.Decimal(12, 2)
   currency            String                 @default("MMK")
-  receiptUrl          String?
-  receiptMimeType     String?
-  receiptOriginalName String?
   status              PurchaseRequestStatus  @default(SUBMITTED)
   reviewerNote        String?
   createdAt           DateTime               @default(now())
@@ -62,10 +59,26 @@ model PurchaseRequest {
   submitter     User                   @relation(fields: [submitterId], references: [id])
   events        PurchaseRequestEvent[]
   notifications Notification[]
+  receipts      Receipt[]
 
   @@index([status])
   @@index([submitterId])
   @@index([closedAt])
+}
+
+model Receipt {
+  id                String   @id @default(cuid())
+  purchaseRequestId String
+  storedName        String
+  mimeType          String
+  sortOrder         Int
+  downloadName      String
+  createdAt         DateTime @default(now())
+
+  purchaseRequest PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+
+  @@unique([purchaseRequestId, sortOrder])
+  @@index([purchaseRequestId])
 }
 
 model PurchaseRequestEvent {

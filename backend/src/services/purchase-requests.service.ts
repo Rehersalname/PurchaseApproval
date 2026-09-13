@@ -11,6 +11,7 @@ import { HttpError } from "../utils/http-error"
 import { toCsv } from "../utils/csv"
 import { formatYangon, formatYangonOrEmpty } from "../utils/datetime"
 import { publicAvatarUrl } from "../utils/public-user"
+import { receiptDownloadName } from "../utils/receipt-download-name"
 import { notifyRole, notifyUsers } from "./notifications.service"
 import { deleteReceiptFile, openReceiptStream, saveReceiptFile } from "./receipt-storage"
 
@@ -27,8 +28,22 @@ const STATUSES: PurchaseRequestStatus[] = [
 
 const submitterSelect = { id: true, name: true, role: true } as const
 
+type ReceiptRow = {
+  id: string
+  storedName: string
+  mimeType: string
+  sortOrder: number
+  downloadName: string
+}
+
+const requestInclude = {
+  submitter: { select: submitterSelect },
+  receipts: { orderBy: { sortOrder: "asc" as const } },
+}
+
 type RequestWithSubmitter = PurchaseRequest & {
   submitter: { id: string; name: string; role: string }
+  receipts: ReceiptRow[]
 }
 
 type EventWithActor = {
@@ -64,11 +79,14 @@ function isStatus(value: string): value is PurchaseRequestStatus {
   return STATUSES.includes(value as PurchaseRequestStatus)
 }
 
-function publicReceiptUrl(id: string, stored: string | null): string | null {
-  if (!stored) {
-    return null
+function publicReceipt(requestId: string, receipt: ReceiptRow) {
+  return {
+    id: receipt.id,
+    url: `/api/v1/purchase-requests/${requestId}/receipts/${receipt.id}/file`,
+    mimeType: receipt.mimeType,
+    downloadName: receipt.downloadName,
+    sortOrder: receipt.sortOrder,
   }
-  return `/api/v1/purchase-requests/${id}/receipt-file`
 }
 
 function toPublicPurchaseRequest(
@@ -84,9 +102,7 @@ function toPublicPurchaseRequest(
     budgetAmount: Number(row.budgetAmount),
     amount: row.amount === null ? null : Number(row.amount),
     currency: row.currency,
-    receiptUrl: publicReceiptUrl(row.id, row.receiptUrl),
-    receiptMimeType: row.receiptMimeType,
-    receiptOriginalName: row.receiptOriginalName,
+    receipts: row.receipts.map((item) => publicReceipt(row.id, item)),
     status: row.status,
     reviewerNote: row.reviewerNote,
     createdAt: row.createdAt.toISOString(),
@@ -148,7 +164,7 @@ function buildWhere(filters: PurchaseRequestFilters): Prisma.PurchaseRequestWher
 async function loadRequest(id: string): Promise<RequestWithSubmitter> {
   const row = await prisma.purchaseRequest.findUnique({
     where: { id },
-    include: { submitter: { select: submitterSelect } },
+    include: requestInclude,
   })
   if (!row) {
     throw new HttpError(404, "NOT_FOUND")
@@ -256,7 +272,7 @@ async function afterStatusNotifications(
 export async function listPurchaseRequests(filters: PurchaseRequestFilters) {
   const items = await prisma.purchaseRequest.findMany({
     where: buildWhere(filters),
-    include: { submitter: { select: submitterSelect } },
+    include: requestInclude,
     orderBy: { createdAt: "desc" },
   })
   return { items: items.map((row) => toPublicPurchaseRequest(row)) }
@@ -296,7 +312,7 @@ export async function getPurchaseRequest(id: string) {
   const row = await prisma.purchaseRequest.findUnique({
     where: { id },
     include: {
-      submitter: { select: submitterSelect },
+      ...requestInclude,
       events: {
         orderBy: { createdAt: "asc" },
         include: { actor: { select: { name: true, role: true, avatarUrl: true } } },
@@ -457,7 +473,7 @@ export async function bossReview(
 export async function logReceipt(
   actor: { userId: string; role: string },
   id: string,
-  input: { amount: number; file: Express.Multer.File },
+  input: { amount: number; files: Express.Multer.File[] },
 ) {
   const row = await loadRequest(id)
   if (actor.role !== "BUYER" || row.submitterId !== actor.userId) {
@@ -478,8 +494,27 @@ export async function logReceipt(
     throw new HttpError(422, "VALIDATION_ERROR")
   }
 
-  const storedName = await saveReceiptFile(input.file)
+  const stored: {
+    storedName: string
+    mimeType: string
+    sortOrder: number
+    downloadName: string
+  }[] = []
   try {
+    for (const [index, file] of input.files.entries()) {
+      const sortOrder = index + 1
+      stored.push({
+        storedName: await saveReceiptFile(file),
+        mimeType: file.mimetype,
+        sortOrder,
+        downloadName: receiptDownloadName({
+          title: row.title,
+          purchaseRequestId: row.id,
+          sortOrder,
+          mimeType: file.mimetype,
+        }),
+      })
+    }
     const updated = await prisma.$transaction(async (tx) => {
       let current = await recordTransition(tx, {
         request: row,
@@ -487,10 +522,16 @@ export async function logReceipt(
         actorId: actor.userId,
         extraData: {
           amount: input.amount,
-          receiptUrl: storedName,
-          receiptMimeType: input.file.mimetype,
-          receiptOriginalName: input.file.originalname,
         },
+      })
+      await tx.receipt.createMany({
+        data: stored.map((item) => ({
+          purchaseRequestId: row.id,
+          storedName: item.storedName,
+          mimeType: item.mimeType,
+          sortOrder: item.sortOrder,
+          downloadName: item.downloadName,
+        })),
       })
       current = await recordTransition(tx, {
         request: current,
@@ -508,26 +549,36 @@ export async function logReceipt(
     const loaded = await loadRequest(updated.id)
     return { purchaseRequest: toPublicPurchaseRequest(loaded) }
   } catch (error) {
-    try {
-      await deleteReceiptFile(storedName)
-    } catch (cleanupError) {
-      console.error("Failed to roll back receipt upload", cleanupError)
-    }
+    await Promise.all(
+      stored.map(async (item) => {
+        try {
+          await deleteReceiptFile(item.storedName)
+        } catch (cleanupError) {
+          console.error("Failed to roll back receipt upload", cleanupError)
+        }
+      }),
+    )
     throw error
   }
 }
 
 export async function streamReceiptFile(
   id: string,
-): Promise<{ stream: Awaited<ReturnType<typeof openReceiptStream>>; mimeType: string; originalName: string }> {
+  receiptId: string,
+): Promise<{
+  stream: Awaited<ReturnType<typeof openReceiptStream>>
+  mimeType: string
+  downloadName: string
+}> {
   const row = await loadRequest(id)
-  if (!row.receiptUrl || !row.receiptMimeType) {
+  const receipt = row.receipts.find((item) => item.id === receiptId)
+  if (!receipt) {
     throw new HttpError(404, "NOT_FOUND")
   }
   return {
-    stream: await openReceiptStream(row.receiptUrl),
-    mimeType: row.receiptMimeType,
-    originalName: row.receiptOriginalName ?? "receipt",
+    stream: await openReceiptStream(receipt.storedName),
+    mimeType: receipt.mimeType,
+    downloadName: receipt.downloadName,
   }
 }
 

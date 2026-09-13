@@ -44,6 +44,11 @@ export const patchPurchaseRequestValidators = [
 
 export const idParamValidators = [param("id").notEmpty()]
 
+export const receiptFileValidators = [
+  param("id").notEmpty(),
+  param("receiptId").notEmpty(),
+]
+
 export const reviewValidators = [
   param("id").notEmpty(),
   body("decision")
@@ -78,30 +83,38 @@ export const receiptValidators = [
     .withMessage((_value, { req }) => req.t("validation.amountInvalid"))
     .toFloat(),
   (req: Request, _res: unknown, next: (err?: unknown) => void) => {
-    const file = req.file
-    if (!file) {
+    const files = Array.isArray(req.files) ? req.files : []
+    if (files.length < 1 || files.length > 5) {
       next(
         new HttpError(422, "VALIDATION_ERROR", [
-          { path: "receipt", msg: req.t("validation.receiptRequired") },
+          {
+            path: "receipt",
+            msg:
+              files.length === 0
+                ? req.t("validation.receiptRequired")
+                : req.t("validation.receiptCountInvalid"),
+          },
         ]),
       )
       return
     }
-    if (!RECEIPT_MIME_TYPES.includes(file.mimetype) || !imageMatchesDeclaredMime(file)) {
-      next(
-        new HttpError(422, "VALIDATION_ERROR", [
-          { path: "receipt", msg: req.t("validation.receiptTypeInvalid") },
-        ]),
-      )
-      return
-    }
-    if (file.size > MAX_RECEIPT_BYTES) {
-      next(
-        new HttpError(422, "VALIDATION_ERROR", [
-          { path: "receipt", msg: req.t("validation.receiptTooLarge") },
-        ]),
-      )
-      return
+    for (const file of files) {
+      if (!RECEIPT_MIME_TYPES.includes(file.mimetype) || !imageMatchesDeclaredMime(file)) {
+        next(
+          new HttpError(422, "VALIDATION_ERROR", [
+            { path: "receipt", msg: req.t("validation.receiptTypeInvalid") },
+          ]),
+        )
+        return
+      }
+      if (file.size > MAX_RECEIPT_BYTES) {
+        next(
+          new HttpError(422, "VALIDATION_ERROR", [
+            { path: "receipt", msg: req.t("validation.receiptTooLarge") },
+          ]),
+        )
+        return
+      }
     }
     next()
   },

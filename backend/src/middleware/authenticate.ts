@@ -1,8 +1,9 @@
 import type { RequestHandler } from "express"
+import { assertActiveUser } from "../services/auth.service"
 import { HttpError } from "../utils/http-error"
 import { verifyAccessToken } from "../utils/jwt"
 
-const authenticateHandler: RequestHandler = (req, _res, next) => {
+const authenticateHandler: RequestHandler = async (req, _res, next) => {
   const header = req.headers.authorization
   if (!header || !header.startsWith("Bearer ")) {
     next(new HttpError(401, "UNAUTHORIZED"))
@@ -15,6 +16,7 @@ const authenticateHandler: RequestHandler = (req, _res, next) => {
   }
   try {
     const payload = verifyAccessToken(token)
+    await assertActiveUser(payload.sub)
     req.userId = payload.sub
     req.role = payload.role
     next()

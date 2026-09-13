@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 import { UserAvatar } from "@/components/user-avatar"
+import { VarianceLabel } from "@/components/variance-label"
 import { formatYangon } from "@/lib/datetime"
 import type { PurchaseRequestEvent } from "@/types/api"
 
@@ -17,6 +18,8 @@ export function HistoryTimeline({ events }: { events: PurchaseRequestEvent[] }) 
             event.actorRole === "SYSTEM"
               ? t("role.SYSTEM")
               : t(`role.${event.actorRole}`)
+          const isVariance =
+            event.event === "VARIANCE_WITHIN" || event.event === "VARIANCE_OVER"
           return (
             <li key={event.id} className="flex gap-3">
               <UserAvatar
@@ -26,7 +29,13 @@ export function HistoryTimeline({ events }: { events: PurchaseRequestEvent[] }) 
               />
               <div className="space-y-1">
                 <p className="text-sm font-medium">
-                  {actionLabel === actionKey ? event.event : actionLabel}
+                  {isVariance ? (
+                    <VarianceLabel withinBudget={event.event === "VARIANCE_WITHIN"} />
+                  ) : actionLabel === actionKey ? (
+                    event.event
+                  ) : (
+                    actionLabel
+                  )}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {formatYangon(event.createdAt)}

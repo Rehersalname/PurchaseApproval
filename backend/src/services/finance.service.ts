@@ -40,6 +40,10 @@ export async function getFinanceReports(from?: string, to?: string) {
   const totalActual = rows.reduce((sum, row) => sum + row.amount, 0)
   const totalBudget = rows.reduce((sum, row) => sum + row.budgetAmount, 0)
   const overBudgetCount = rows.filter((row) => !row.withinBudget).length
+  const withinBudgetCount = rows.filter((row) => row.withinBudget).length
+  const ongoingCount = await prisma.purchaseRequest.count({
+    where: { status: { not: "CLOSED" } },
+  })
   return {
     items: rows,
     totals: {
@@ -47,6 +51,8 @@ export async function getFinanceReports(from?: string, to?: string) {
       totalActual,
       totalBudget,
       overBudgetCount,
+      withinBudgetCount,
+      ongoingCount,
     },
   }
 }

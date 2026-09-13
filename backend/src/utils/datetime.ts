@@ -15,7 +15,7 @@ export function formatYangon(value: Date | string): string {
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((part) => part.type === type)?.value ?? ""
 
-  return `${get("day")} ${get("month")} ${get("year")}, ${get("hour")}:${get("minute")} ${get("dayPeriod")} (Yangon)`
+  return `${get("day")} ${get("month")} ${get("year")}, ${get("hour")}:${get("minute")} ${get("dayPeriod")}`
 }
 
 export function formatYangonOrEmpty(value: Date | string | null | undefined): string {

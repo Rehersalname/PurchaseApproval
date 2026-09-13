@@ -5,10 +5,10 @@ Implement React Query to handle loading states for the approval queues.
 Workflow (for UI copy and status filters only — the server owns transitions):
 
 1. Buyer submits / resubmits → `PENDING_MANAGER`
-2. Finance Manager (`MANAGER`) review → reject back to buyer, or `PENDING_BOSS`
-3. Boss review → reject back to buyer, or `APPROVED` (ready to buy)
-4. Buyer logs purchase + **receipt photo** (multipart, auto-compress) → `PURCHASED`
-5. System variance: within budget → `RECONCILED`; over budget → `PENDING_FINANCE_REVIEW` then the **same** Finance Manager closes → `RECONCILED`
+2. Finance Manager (`MANAGER`) review → reject back to `SUBMITTED`, or `PENDING_BOSS`
+3. Boss review → reject back to `SUBMITTED`, or `APPROVED_READY`
+4. Buyer logs purchase + **receipt photo** (multipart, auto-compress)
+5. System variance: within budget → `CLOSED`; over budget → `MANUAL_REVIEW` then the **same** Finance Manager closes → `CLOSED`
 
 ## Hooks
 
@@ -49,11 +49,11 @@ Every queue page uses the same `QueryStatus` wrapper. Check **`isPending` first*
 
 Queue-specific actions stay on the **page**, and only when this user is the **concerned actor** for that item’s status. Otherwise the card/detail is **read-only** (no Approve / Reject). Manager never gets a “skip to Ready to Buy” control — they only see Approve / Reject while the item is in their queue (`PENDING_MANAGER` / over-budget close). If a stale mutation still hits the API, show the 409 message and refetch.
 
-- Manager / Boss: Approve / Reject (React Hook Form or a tiny confirm + optional note → `ReviewDecisionBody`) **only** on items in that role’s current step
-- Buyer: actual `amount` + receipt **photo** (not a URL). Compress with `src/lib/compress-receipt.ts` (`browser-image-compression`: `maxSizeMB: 1`, `maxWidthOrHeight: 1920`, `useWebWorker: true`, prefer JPEG). Preview the compressed file. If compress fails, upload the original only if ≤ 5 MB. File input: `accept="image/*"` `capture="environment"`. Submit `FormData` via `api.postForm` to `POST /api/v1/purchase-requests/:id/receipt`. Do not collect `receiptUrl` from the Buyer. Show this form only in `APPROVED` / ready-to-buy for the owning Buyer.
+- Manager / Boss: Approve / Reject (optional note → `ReviewDecisionBody`) **only** on items in that role’s current step. Do **not** add a Yes/No confirm on Approve, Reject, receipt, or close.
+- Buyer: actual `amount` + **1–5** receipt photos (not a URL). Compress each file with `src/lib/compress-receipt.ts` (`browser-image-compression`: `maxSizeMB: 1`, `maxWidthOrHeight: 1920`, `useWebWorker: true`, prefer JPEG). Preview each compressed file. If compress fails, upload that original only if ≤ 5 MB. File input: `accept="image/*"` `multiple` `capture="environment"`. Submit `FormData` via `api.postForm` to `POST /api/v1/purchase-requests/:id/receipt` (`receipt` appended 1–5 times). Do not collect `receiptUrl` from the Buyer. Show this form only in `APPROVED_READY` for the owning Buyer.
 - Finance Manager (`MANAGER`) on the finance queue: close over-budget items with optional note → `FinanceCloseBody`
 
-Disable action buttons while the mutation `isPending`. On mutation error, show the API message on the card/page, not a `window.alert`.
+Disable action buttons while the mutation `isPending`. On mutation error, show the API message on the card/page, not a `window.alert` or `window.confirm`.
 
 **Export CSV:** any authenticated user. Trigger download of `GET /api/v1/purchase-requests/export` (current filters) with `Authorization`. Do not parse the body as JSON (`api.getBlob` / text). UTF-8 BOM. Same for reports: `GET /api/v1/finance/reports/export`.
 

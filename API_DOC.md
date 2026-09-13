@@ -8,14 +8,14 @@ CORS is locked to `CORS_ORIGIN` (local SPA: `http://localhost:5173`).
 
 | | |
 | --- | --- |
-| Auth | `Authorization: Bearer <JWT>` except public routes and `GET /health` |
+| Auth | `Authorization: Bearer <JWT>` except `POST /auth/login` and `GET /health` |
 | JWT | Payload `{ sub, role }`. Default expiry `1d`. Role is not refreshed until a new login. |
 | JSON | `Content-Type: application/json` |
-| Multipart | `multipart/form-data` for receipt (`receipt` + `amount`) and avatar (`avatar`) |
-| Files | JPEG, PNG, or WebP, max **5 MB**. Fetch file URLs with the same Bearer token. |
+| Multipart | `multipart/form-data` for receipt (`amount` + file field `receipt` 1–5 times) and avatar (`avatar`) |
+| Files | JPEG, PNG, or WebP, max **5 MB** each. Max **5** receipt photos per request. Fetch file URLs with the same Bearer token. |
 | Lists | Unpaginated `{ items: [...] }` |
 
-Roles: `BUYER` \| `MANAGER` \| `BOSS` \| `ADMIN`. Public register always creates `BUYER`.
+Roles: `BUYER` \| `MANAGER` \| `BOSS` \| `ADMIN`. No public register. Admin or Boss create users via `POST /users`. No email invites.
 
 ### Errors
 
@@ -33,6 +33,7 @@ Roles: `BUYER` \| `MANAGER` \| `BOSS` \| `ADMIN`. Public register always creates
 | 404 | `NOT_FOUND` |
 | 409 | `EMAIL_TAKEN`, `ILLEGAL_TRANSITION`, `LAST_ADMIN` |
 | 422 | `VALIDATION_ERROR` |
+| 429 | `TOO_MANY_REQUESTS` (login burst) |
 | 500 | `INTERNAL_ERROR` |
 
 Wrong or missing token → **401**. Authenticated but wrong role → **403**. Illegal FSM / lost compare-and-swap race → **409** `ILLEGAL_TRANSITION`.
@@ -47,8 +48,7 @@ Wrong or missing token → **401**. Authenticated but wrong role → **403**. Il
 
 | Method | Path | Access | Body / notes |
 | --- | --- | --- | --- |
-| POST | `/api/v1/auth/register` | Public | `{ name, email, password }` (password ≥ 8). Role ignored; always `BUYER`. `201` `{ user, accessToken }` |
-| POST | `/api/v1/auth/login` | Public | `{ email, password }`. `200` `{ user, accessToken }` |
+| POST | `/api/v1/auth/login` | Public | `{ email, password }`. `200` `{ user, accessToken }`. Rate-limited → `429 TOO_MANY_REQUESTS`. No public register. |
 | GET | `/api/v1/auth/me` | Any | `200` `{ user }` |
 
 `user`: `{ id, name, email, role, isActive, avatarUrl }`. `avatarUrl` is `/api/v1/users/:id/avatar-file` or `null`. Password hash is never returned.
@@ -62,6 +62,8 @@ Wrong or missing token → **401**. Authenticated but wrong role → **403**. Il
 | GET | `/api/v1/users` | `ADMIN`, `BOSS` | `{ items }` plus `createdAt` on each row |
 | POST | `/api/v1/users` | `ADMIN`, `BOSS` | `{ name, email, password, role }` → `201` `{ user }` |
 | PATCH | `/api/v1/users/:id` | `ADMIN`, `BOSS` | Optional `{ name, role, isActive }`. Cannot change own role or deactivate self. Last active Admin → `409 LAST_ADMIN` |
+| POST | `/api/v1/users/me/password` | Any | `{ currentPassword, newPassword }` → `204`. Wrong current → `401 INVALID_CREDENTIALS` |
+| POST | `/api/v1/users/:id/password` | `ADMIN`, `BOSS` | `{ password }` → `204`. Self → `403` |
 | POST | `/api/v1/users/me/avatar` | Any | Multipart field `avatar`. `200` `{ user }` |
 | DELETE | `/api/v1/users/me/avatar` | Any | `204` empty body |
 | GET | `/api/v1/users/:id/avatar-file` | Any | Image stream. `404` if none |
@@ -84,13 +86,15 @@ Statuses: `SUBMITTED` → `PENDING_MANAGER` → `PENDING_BOSS` → `APPROVED_REA
 | POST | `/api/v1/purchase-requests/:id/submit` | `BUYER` (owner) | `SUBMITTED` → `PENDING_MANAGER` |
 | POST | `/api/v1/purchase-requests/:id/manager-review` | `MANAGER` | `{ decision: "APPROVE" \| "REJECT", note? }` |
 | POST | `/api/v1/purchase-requests/:id/boss-review` | `BOSS` | Same body as manager-review |
-| POST | `/api/v1/purchase-requests/:id/receipt` | `BUYER` (owner) | Multipart `amount` + file `receipt`. `APPROVED_READY` only. Runs variance in one call: within budget → `CLOSED`; over → `MANUAL_REVIEW` |
-| GET | `/api/v1/purchase-requests/:id/receipt-file` | Any | Image stream. `404` if none |
+| POST | `/api/v1/purchase-requests/:id/receipt` | `BUYER` (owner) | Multipart `amount` + file field `receipt` **1–5** times. `APPROVED_READY` only. Runs variance in one call: within budget → `CLOSED`; over → `MANUAL_REVIEW` |
+| GET | `/api/v1/purchase-requests/:id/receipts/:receiptId/file` | Any | Image stream for that receipt. `404` if none |
 | POST | `/api/v1/purchase-requests/:id/manual-review` | `MANAGER` | `{ note }` required. `MANUAL_REVIEW` → `CLOSED` |
 
 Mutations (except GET) return `{ purchaseRequest }`. Closing a request does not post a ledger row.
 
-`purchaseRequest` fields: `id`, `submitterId`, `submitterName`, `title`, `description`, `budgetAmount`, `amount` (null until receipt), `currency`, `receiptUrl`, `receiptMimeType`, `receiptOriginalName`, `status`, `reviewerNote`, `createdAt`, `updatedAt`, `closedAt`.
+`purchaseRequest` fields: `id`, `submitterId`, `submitterName`, `title`, `description`, `budgetAmount`, `amount` (null until receipt), `currency`, `receipts`, `status`, `reviewerNote`, `createdAt`, `updatedAt`, `closedAt`.
+
+`receipts[]`: `{ id, url, mimeType, downloadName, sortOrder }` (`url` is `/api/v1/purchase-requests/:id/receipts/:receiptId/file`). Empty until the Buyer logs. `downloadName` is a safe ASCII title slug + `_001`…`_005` (or `receipt_<requestId>_001.jpg` when the title has no Latin letters). Device filenames are not returned.
 
 `events` (detail only): `id`, `event`, `fromStatus`, `toStatus`, `note`, `createdAt`, `actorId`, `actorName`, `actorRole` (`SYSTEM` if no user), `actorAvatarUrl`.
 
@@ -115,10 +119,10 @@ In-app only. Types: `RESUBMIT_REQUIRED`, `ACTION_REQUIRED`.
 
 | Method | Path | Access | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/v1/notifications` | Any | Current user’s `{ items }` |
+| GET | `/api/v1/notifications` | Any | Current user’s `{ items }`. Each item includes `needsAction` |
 | POST | `/api/v1/notifications/:id/read` | Owner | `200` `{ notification }`. `404` if not yours |
 
-Item: `{ id, type, purchaseRequestId, title, body, readAt, createdAt }`.
+Item: `{ id, type, purchaseRequestId, title, body, readAt, createdAt, needsAction }`. Badge uses `needsAction` (still needs this user’s action).
 
 ---
 
@@ -128,7 +132,7 @@ Any authenticated role. Reports read **`CLOSED` purchase requests**. Optional `f
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/v1/finance/reports` | `{ items, totals }`. Item: `id`, `title`, `submitterName`, `budgetAmount`, `amount`, `varianceAmount`, `withinBudget`, `currency`, `closedAt`. Totals: `count`, `totalActual`, `totalBudget`, `overBudgetCount` |
+| GET | `/api/v1/finance/reports` | `{ items, totals }`. Item: `id`, `title`, `submitterName`, `budgetAmount`, `amount`, `varianceAmount`, `withinBudget`, `currency`, `closedAt`. Totals: `count`, `withinBudgetCount`, `overBudgetCount`, `ongoingCount` (open now), plus `totalActual` / `totalBudget` |
 | GET | `/api/v1/finance/reports/export` | CSV `finance-report.csv`, UTF-8 BOM. Same `from` / `to` |
 
 CSV export columns: `id`, `title`, `submitterName`, `budgetAmountMMK`, `amountMMK`, `varianceAmountMMK`, `withinBudget` (`yes`/`no`), `currency`, `closedAt`.

@@ -236,13 +236,13 @@ export function RequestDetailPage() {
               </CardContent>
             </Card>
 
-            {request.receiptUrl ? (
+            {request.receipts.length > 0 ? (
               <Card>
                 <CardHeader>
                   <CardTitle>{t("requests.receipt")}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <ReceiptImage requestId={request.id} />
+                  <ReceiptImage receipts={request.receipts} />
                 </CardContent>
               </Card>
             ) : null}

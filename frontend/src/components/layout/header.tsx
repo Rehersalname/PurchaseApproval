@@ -5,11 +5,12 @@ import {
   LogOutIcon,
   SettingsIcon,
   UserIcon,
-  UserPlusIcon,
   UsersIcon,
 } from "lucide-react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { NavLink } from "react-router"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ModeToggle } from "@/components/mode-toggle"
 import { NotificationBell } from "@/components/layout/notification-bell"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -30,6 +31,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 export function Header() {
   const { t } = useTranslation()
   const { user, isAuthenticated, logout } = useAuth()
+  const [logoutOpen, setLogoutOpen] = useState(false)
   const canManageUsers = user?.role === "ADMIN" || user?.role === "BOSS"
 
   return (
@@ -94,29 +96,26 @@ export function Header() {
                 type="button"
                 variant="outline"
                 className="min-h-10"
-                onClick={logout}
+                onClick={() => setLogoutOpen(true)}
               >
                 <LogOutIcon />
                 {t("nav.logout")}
               </Button>
+              <ConfirmDialog
+                open={logoutOpen}
+                onOpenChange={setLogoutOpen}
+                title={t("confirm.logout")}
+                onConfirm={logout}
+              />
             </>
           ) : (
-            <>
-              <NavLink
-                to="/login"
-                className={cn(buttonVariants({ variant: "outline" }), "min-h-10")}
-              >
-                <LogInIcon />
-                {t("nav.login")}
-              </NavLink>
-              <NavLink
-                to="/register"
-                className={cn(buttonVariants(), "min-h-10")}
-              >
-                <UserPlusIcon />
-                {t("nav.register")}
-              </NavLink>
-            </>
+            <NavLink
+              to="/login"
+              className={cn(buttonVariants({ variant: "outline" }), "min-h-10")}
+            >
+              <LogInIcon />
+              {t("nav.login")}
+            </NavLink>
           )}
         </div>
       </div>

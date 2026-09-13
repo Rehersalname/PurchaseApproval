@@ -19,6 +19,18 @@ describe("RequestDetailPage", () => {
           actorRole: "BUYER",
           actorAvatarUrl: null,
         },
+        {
+          id: "evt-v",
+          event: "VARIANCE_OVER",
+          fromStatus: "FINANCE_REVIEW",
+          toStatus: "MANUAL_REVIEW",
+          note: null,
+          createdAt: "2026-09-09T09:42:00.000Z",
+          actorId: null,
+          actorName: "System",
+          actorRole: "SYSTEM",
+          actorAvatarUrl: null,
+        },
       ],
     })
 
@@ -35,8 +47,9 @@ describe("RequestDetailPage", () => {
     expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument()
     expect(
-      screen.getAllByText("9 Sep 2026, 4:12 PM (Yangon)").length,
+      screen.getAllByText("9 Sep 2026, 4:12 PM").length,
     ).toBeGreaterThan(0)
+    expect(screen.getByText("Over budget")).toBeInTheDocument()
   })
 
   it("hides review buttons from a Buyer", async () => {

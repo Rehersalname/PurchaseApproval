@@ -1,6 +1,6 @@
 # Tests
 
-Jest + ts-jest + Supertest on Express. FastAPI uses pytest + httpx with the same cases. Do not skip required files. `npm test` is `jest --runInBand`.
+Jest + ts-jest + Supertest on Express. Do not skip required files. `npm test` is `jest --runInBand`.
 
 ## Setup
 
@@ -44,9 +44,10 @@ See [finance-variance.md](finance-variance.md). Must include both **Within Budge
 
 Mock Prisma user delegate.
 
-- Register returns user + token, no `passwordHash`, role `BUYER`
-- Duplicate email → 409
+- Login returns user + token, no `passwordHash`
 - Bad password and unknown email → 401 `INVALID_CREDENTIALS`
+- Deactivated user → 401 `ACCOUNT_DISABLED`
+- There is no `register` method
 
 ### `authorize.test.ts`
 
@@ -62,12 +63,14 @@ Mock Prisma user delegate.
 
 ### `auth.test.ts`
 
-- Register → 201 `user` + `accessToken`
-- Duplicate email → 409
-- Short password → 422
+- `POST /auth/register` → 404 (no public register)
 - Login → token works on `GET /me`
 - `GET /me` missing/bad token → 401
+- Deactivated JWT → 401 `ACCOUNT_DISABLED`
+- Login burst → 429 `TOO_MANY_REQUESTS`
 - Unknown `/api/v1/nope` → 404
+
+Create test users with the helper (`ADMIN`/`BOSS` `POST /users` or Prisma insert). Do not call a register route.
 
 ### `rbac.test.ts`
 
@@ -75,8 +78,8 @@ Mock Prisma user delegate.
 - Buyer token on `/queues/manager` → 403
 - Manager token → 200 `{ items }`
 - Manager token on `/queues/finance` → 200
-- Buyer cannot call manager-review or finance-review → 403
-- Audit: every `/api/v1` route is public-allow-listed or has `authenticate` + `authorize` (inspect the Express layer stack)
+- Buyer cannot call manager-review or manual-review → 403
+- Audit: every `/api/v1` route is public-allow-listed (`/auth/login` only) or has `authenticate` + `authorize` (inspect the Express layer stack)
 
 ### `finance.test.ts`
 
@@ -91,12 +94,12 @@ Seed users: `BUYER`, `MANAGER` (Finance Manager), `BOSS`. Happy path:
 
 1. Buyer creates request → `PENDING_MANAGER`
 2. Manager approve → `PENDING_BOSS`
-3. Boss approve → `APPROVED`
-4. Same Buyer **receipt** (multipart JPEG + `amount`) **within budget** → `RECONCILED`
-5. Repeat 1–3; buyer receipt **over budget** → `PENDING_FINANCE_REVIEW`
-6. **Same Manager** finance-review → `RECONCILED`
+3. Boss approve → `APPROVED_READY`
+4. Same Buyer **receipt** (multipart, **1–5** JPEGs + one `amount`) **within budget** → `CLOSED`
+5. Repeat 1–3; buyer receipt **over budget** → `MANUAL_REVIEW`
+6. **Same Manager** `manual-review` → `CLOSED`
 
-Also: reject at manager → `REJECTED`; wrong-status approve → 409; receipt without file or with a non-image → 422.
+Also: reject at manager → `SUBMITTED`; wrong-status approve → 409; receipt without file or with a non-image → 422. No ledger row on close.
 
 ## Rules
 

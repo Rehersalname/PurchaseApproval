@@ -9,12 +9,11 @@ Enforce strict Role-Based Access Control (RBAC) on every endpoint.
 Public (no JWT):
 
 - `GET /health`
-- `POST /api/v1/auth/register`
-- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/login` (rate-limited)
 
-Everything else: `authenticate` then `authorize(...)`.
+There is **no** `POST /auth/register`. Everything else: `authenticate` then `authorize(...)`.
 
-`GET /api/v1/auth/me` uses `authorize()` with **any** authenticated role (`BUYER`, `MANAGER`, `BOSS`).
+`GET /api/v1/auth/me` uses `authorize()` with **any** authenticated role (`BUYER`, `MANAGER`, `BOSS`, `ADMIN`).
 
 ## Middleware
 
@@ -26,18 +25,19 @@ Everything else: `authenticate` then `authorize(...)`.
 
 Do not load the user from the database here (stateless). Role comes from the verified JWT. Password resets / role changes take effect on next login.
 
-Optional `publicRoute` marker is unnecessary if public routes simply omit both middlewares — but then the "every endpoint" audit must treat the three public paths as an allow-list.
+Optional `publicRoute` marker is unnecessary if public routes simply omit both middlewares — but then the "every endpoint" audit must treat the two public paths as an allow-list.
 
 ## Matrix
 
 | Method | Path | Roles |
 | --- | --- | --- |
-| POST | `/api/v1/auth/register` | public |
 | POST | `/api/v1/auth/login` | public |
 | GET | `/api/v1/auth/me` | any authenticated |
 | GET | `/api/v1/users` | `ADMIN` or `BOSS` |
 | POST | `/api/v1/users` | `ADMIN` or `BOSS` |
 | PATCH | `/api/v1/users/:id` | `ADMIN` or `BOSS` |
+| POST | `/api/v1/users/me/password` | any authenticated |
+| POST | `/api/v1/users/:id/password` | `ADMIN` or `BOSS` |
 | POST | `/api/v1/purchase-requests` | `BUYER` |
 | GET | `/api/v1/purchase-requests/:id` | any authenticated (service still 403 if not owner/staff) |
 | GET | `/api/v1/purchase-requests/export` | any authenticated |
@@ -49,9 +49,9 @@ Optional `publicRoute` marker is unnecessary if public routes simply omit both m
 | GET | `/api/v1/queues/finance` | `MANAGER` (Finance Manager over-budget list) |
 | POST | `/api/v1/purchase-requests/:id/manager-review` | `MANAGER` |
 | POST | `/api/v1/purchase-requests/:id/boss-review` | `BOSS` |
-| POST | `/api/v1/purchase-requests/:id/receipt` | `BUYER` |
-| GET | `/api/v1/purchase-requests/:id/receipt-file` | any authenticated (service still 403 if not owner/staff) |
-| POST | `/api/v1/purchase-requests/:id/finance-review` | `MANAGER` |
+| POST | `/api/v1/purchase-requests/:id/receipt` | `BUYER` (multipart `amount` + `receipt` 1–5 times) |
+| GET | `/api/v1/purchase-requests/:id/receipts/:receiptId/file` | any authenticated (service still 403 if not owner/staff) |
+| POST | `/api/v1/purchase-requests/:id/manual-review` | `MANAGER` |
 
 Wrong role → **403**, not 404 (do not hide existence via 404 unless the user later asks). Missing/invalid token → **401**.
 
@@ -66,12 +66,4 @@ router.get(
 )
 ```
 
-Buyers cannot hit manager/boss queues. **`MANAGER` is the Finance Manager** and may hit both `/queues/manager` and `/queues/finance`. **`ADMIN` or `BOSS`** may hit `/users`. Admin cannot hit manager-review or boss-review (403). Staff cannot self-assign `MANAGER` via the public register body — ignore a client-supplied `role` on register/login.
-
-## NestJS mapping
-
-Global `JwtAuthGuard` + global `RolesGuard`. `@Public()` only on health/register/login. `@Roles(Role.MANAGER)` on queue/review handlers. No `@Roles` on a protected handler is a **fail** (guard must 403), not an allow. That is stricter than the common Nest sample that allows any user when metadata is missing.
-
-## FastAPI mapping
-
-Dependencies: `get_current_user` then `require_roles("MANAGER")`. Default dependency on the v1 router so new endpoints inherit auth. Public routes set `dependencies=[]` explicitly.
+Buyers cannot hit manager/boss queues. **`MANAGER` is the Finance Manager** and may hit both `/queues/manager` and `/queues/finance`. **`ADMIN` or `BOSS`** may hit `/users` (the only way to add accounts). Admin cannot hit manager-review or boss-review (403). Ignore a client-supplied `role` on login. Do not add public register or email invites.

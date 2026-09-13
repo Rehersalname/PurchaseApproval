@@ -43,12 +43,6 @@ export function HomePage() {
             <Link to="/login" className={cn(buttonVariants(), "min-h-10")}>
               {t("nav.login")}
             </Link>
-            <Link
-              to="/register"
-              className={cn(buttonVariants({ variant: "outline" }), "min-h-10")}
-            >
-              {t("nav.register")}
-            </Link>
           </CardContent>
         </Card>
       ) : (

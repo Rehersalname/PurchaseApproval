@@ -1,27 +1,35 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { ImageLightbox } from "@/components/image-lightbox"
 import { api } from "@/lib/api-client"
+import type { ReceiptPublic } from "@/types/api"
 
-export function ReceiptImage({ requestId }: { requestId: string }) {
+export function ReceiptImage({ receipts }: { receipts: ReceiptPublic[] }) {
   const { t } = useTranslation()
-  const [src, setSrc] = useState<string | null>(null)
+  const [images, setImages] = useState<{ src: string; alt: string }[]>([])
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    let objectUrl: string | undefined
+    const objectUrls: string[] = []
     let cancelled = false
 
     async function load() {
       try {
-        const blob = await api.getBlob(
-          `/api/v1/purchase-requests/${requestId}/receipt-file`,
+        const loaded = await Promise.all(
+          receipts.map(async (receipt, index) => {
+            const blob = await api.getBlob(receipt.url)
+            const src = URL.createObjectURL(blob)
+            objectUrls.push(src)
+            return {
+              src,
+              alt: `${t("requests.receipt")} ${index + 1}`,
+            }
+          }),
         )
-        objectUrl = URL.createObjectURL(blob)
-        if (!cancelled) {
-          setSrc(objectUrl)
-        } else {
-          URL.revokeObjectURL(objectUrl)
+        if (cancelled) {
+          return
         }
+        setImages(loaded)
       } catch {
         if (!cancelled) {
           setError(t("requests.noReceipt"))
@@ -33,25 +41,30 @@ export function ReceiptImage({ requestId }: { requestId: string }) {
 
     return () => {
       cancelled = true
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl)
+      for (const url of objectUrls) {
+        URL.revokeObjectURL(url)
       }
     }
-  }, [requestId, t])
+  }, [receipts, t])
 
   if (error) {
     return <p className="text-sm text-muted-foreground">{error}</p>
   }
 
-  if (!src) {
+  if (images.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
   }
 
   return (
-    <img
-      src={src}
-      alt={t("requests.receipt")}
-      className="max-h-80 rounded-lg border object-contain"
-    />
+    <div className="flex flex-wrap gap-2">
+      {images.map((image, index) => (
+        <ImageLightbox
+          key={image.src}
+          images={images}
+          startIndex={index}
+          className="max-h-40 rounded-lg border object-contain"
+        />
+      ))}
+    </div>
   )
 }

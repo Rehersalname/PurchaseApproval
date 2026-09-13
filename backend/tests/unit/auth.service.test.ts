@@ -33,37 +33,6 @@ describe("auth.service", () => {
     jest.clearAllMocks()
   })
 
-  it("register returns user + token without passwordHash and role BUYER", async () => {
-    userDelegate.findUnique.mockResolvedValue(null)
-    userDelegate.create.mockResolvedValue({
-      id: "u1",
-      name: "Ada",
-      email: "ada@example.com",
-      role: "BUYER",
-      isActive: true,
-      passwordHash: "hashed",
-    })
-    const result = await authService.register({
-      name: "Ada",
-      email: "ada@example.com",
-      password: "Password123!",
-    })
-    expect(result.accessToken).toBe("token")
-    expect(result.user.role).toBe("BUYER")
-    expect(result.user).not.toHaveProperty("passwordHash")
-  })
-
-  it("register throws 409 EMAIL_TAKEN for a duplicate email", async () => {
-    userDelegate.findUnique.mockResolvedValue({ id: "u1" })
-    await expect(
-      authService.register({
-        name: "Ada",
-        email: "ada@example.com",
-        password: "Password123!",
-      }),
-    ).rejects.toMatchObject({ statusCode: 409, code: "EMAIL_TAKEN" } satisfies Partial<HttpError>)
-  })
-
   it("login throws 401 INVALID_CREDENTIALS for a bad password", async () => {
     userDelegate.findUnique.mockResolvedValue({
       id: "u1",
@@ -78,6 +47,14 @@ describe("auth.service", () => {
     ).rejects.toMatchObject({
       statusCode: 401,
       code: "INVALID_CREDENTIALS",
+    })
+  })
+
+  it("assertActiveUser throws 401 ACCOUNT_DISABLED when the user is inactive", async () => {
+    userDelegate.findUnique.mockResolvedValue({ isActive: false })
+    await expect(authService.assertActiveUser("u1")).rejects.toMatchObject({
+      statusCode: 401,
+      code: "ACCOUNT_DISABLED",
     })
   })
 

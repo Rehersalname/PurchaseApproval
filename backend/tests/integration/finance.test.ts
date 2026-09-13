@@ -53,6 +53,8 @@ describe("finance", () => {
       totalActual: 40,
       totalBudget: 100,
       overBudgetCount: 0,
+      withinBudgetCount: 1,
+      ongoingCount: 0,
     })
 
     const reportCsv = await request(app)

@@ -23,7 +23,7 @@ The $7 step does **not** move files onto Render disk. It does **not** replace Su
 
 Public JSON still exposes authenticated GET paths only:
 
-- `/api/v1/purchase-requests/:id/receipt-file`
+- `/api/v1/purchase-requests/:id/receipts/:receiptId/file`
 - `/api/v1/users/:id/avatar-file`
 
 Never persist a public bucket URL. Never put files under `public/`. Stream through the API with the same RBAC as today. Open-stream helpers are **async**.
@@ -47,6 +47,4 @@ Enable TLS when `NODE_ENV=production`, the host is Supabase, or the URL has `ssl
 
 `.do/app.yaml` is an alternate DigitalOcean spec. Prefer Render + Supabase for the $0 / $7 path. DigitalOcean ephemeral disk is not a file store — use `FILE_STORAGE=supabase` there too.
 
-## Escape-hatch hosts
-
-NestJS / FastAPI still use the same public contract and the same `FILE_STORAGE` switch. Default disk paths stay `uploads/receipts/` and `uploads/avatars/` when `local`.
+This repo’s API is Express. Do not add NestJS or FastAPI hosts.

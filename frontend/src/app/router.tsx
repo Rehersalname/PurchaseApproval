@@ -7,7 +7,6 @@ import { HomePage } from "@/pages/home-page"
 import { LoginPage } from "@/pages/login-page"
 import { NewRequestPage } from "@/pages/new-request-page"
 import { ProfilePage } from "@/pages/profile-page"
-import { RegisterPage } from "@/pages/register-page"
 import { ReportsPage } from "@/pages/reports-page"
 import { RequestDetailPage } from "@/pages/request-detail-page"
 import { RequestsPage } from "@/pages/requests-page"
@@ -26,7 +25,10 @@ export const routeConfig = [
           { path: "profile", element: <ProfilePage /> },
           { path: "settings", element: <SettingsPage /> },
           { path: "requests", element: <RequestsPage /> },
-          { path: "requests/new", element: <NewRequestPage /> },
+          {
+            element: <RoleRoute allow={["BUYER"]} />,
+            children: [{ path: "requests/new", element: <NewRequestPage /> }],
+          },
           { path: "requests/:id", element: <RequestDetailPage /> },
           { path: "reports", element: <ReportsPage /> },
           {
@@ -39,7 +41,6 @@ export const routeConfig = [
         element: <GuestRoute />,
         children: [
           { path: "login", element: <LoginPage /> },
-          { path: "register", element: <RegisterPage /> },
         ],
       },
     ],

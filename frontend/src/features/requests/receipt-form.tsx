@@ -2,11 +2,14 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
+import { ImageLightbox } from "@/components/image-lightbox"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { receiptSchema, type ReceiptInput, type ReceiptValues } from "@/features/requests/schemas"
 import { compressReceipt } from "@/lib/compress-receipt"
+
+const MAX_RECEIPTS = 5
 
 export function ReceiptForm({
   onSubmit,
@@ -18,8 +21,8 @@ export function ReceiptForm({
   errorMessage?: string | null
 }) {
   const { t } = useTranslation()
-  const [file, setFile] = useState<File | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [files, setFiles] = useState<File[]>([])
+  const [previewUrls, setPreviewUrls] = useState<string[]>([])
   const [compressing, setCompressing] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
   const form = useForm<ReceiptInput, unknown, ReceiptValues>({
@@ -29,30 +32,37 @@ export function ReceiptForm({
 
   useEffect(() => {
     return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl)
+      for (const url of previewUrls) {
+        URL.revokeObjectURL(url)
       }
     }
-  }, [previewUrl])
+  }, [previewUrls])
 
-  async function handleFileChange(next: File | undefined) {
+  async function handleFileChange(selected: FileList | null) {
     setFileError(null)
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl)
-      setPreviewUrl(null)
+    for (const url of previewUrls) {
+      URL.revokeObjectURL(url)
     }
-    if (!next) {
-      setFile(null)
+    setPreviewUrls([])
+    setFiles([])
+    if (!selected || selected.length === 0) {
+      return
+    }
+    if (selected.length > MAX_RECEIPTS) {
+      setFileError(t("requests.receiptCount"))
       return
     }
 
     setCompressing(true)
     try {
-      const compressed = await compressReceipt(next)
-      setFile(compressed)
-      setPreviewUrl(URL.createObjectURL(compressed))
+      const compressed: File[] = []
+      for (const file of Array.from(selected)) {
+        compressed.push(await compressReceipt(file))
+      }
+      setFiles(compressed)
+      setPreviewUrls(compressed.map((file) => URL.createObjectURL(file)))
     } catch (error) {
-      setFile(null)
+      setFiles([])
       setFileError(
         error instanceof Error ? error.message : t("requests.receiptRequired"),
       )
@@ -62,15 +72,22 @@ export function ReceiptForm({
   }
 
   async function submit(values: ReceiptValues) {
-    if (!file) {
-      setFileError(t("requests.receiptRequired"))
+    if (files.length < 1 || files.length > MAX_RECEIPTS) {
+      setFileError(t("requests.receiptCount"))
       return
     }
     const formData = new FormData()
     formData.set("amount", String(values.amount))
-    formData.set("receipt", file)
+    for (const file of files) {
+      formData.append("receipt", file)
+    }
     await onSubmit(formData)
   }
+
+  const previewImages = previewUrls.map((src, index) => ({
+    src,
+    alt: `${t("requests.receiptPreview")} ${index + 1}`,
+  }))
 
   return (
     <form
@@ -110,10 +127,11 @@ export function ReceiptForm({
           id="receipt"
           type="file"
           accept="image/*"
+          multiple
           capture="environment"
           className="min-h-10"
           onChange={(event) => {
-            void handleFileChange(event.target.files?.[0])
+            void handleFileChange(event.target.files)
           }}
         />
         {compressing ? (
@@ -126,12 +144,17 @@ export function ReceiptForm({
             {fileError}
           </p>
         ) : null}
-        {previewUrl ? (
-          <img
-            src={previewUrl}
-            alt={t("requests.receiptPreview")}
-            className="max-h-48 rounded-lg border object-contain"
-          />
+        {previewImages.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {previewImages.map((image, index) => (
+              <ImageLightbox
+                key={image.src}
+                images={previewImages}
+                startIndex={index}
+                className="max-h-24 max-w-24 rounded-lg border object-contain"
+              />
+            ))}
+          </div>
         ) : null}
       </div>
 

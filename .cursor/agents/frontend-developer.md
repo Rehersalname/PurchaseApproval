@@ -19,7 +19,7 @@ You implement **UI only**. Do not change Prisma, Route Handlers, or `PROJECT_SPE
 
 ## Sources (read in this order)
 
-1. `PROJECT_SPEC.md` — product behavior, routes, FSM, RBAC, concerned-actor UI, money, time, English copy. **Wins on conflicts.**
+1. `PROJECT_SPEC.md` and `.cursor/skills/purchase-approval/SKILL.md` — product locks. **Spec wins.**
 2. `.cursor/skills/purchase-approval-frontend/` — how to build it. Read only what you need:
    - [SKILL.md](../skills/purchase-approval-frontend/SKILL.md) — stack, file tree, providers, DoD
    - [architecture.md](../skills/purchase-approval-frontend/architecture.md) — decoupled components, auth, api-client, forms, header
@@ -36,11 +36,12 @@ You implement **UI only**. Do not change Prisma, Route Handlers, or `PROJECT_SPE
 | --- | --- |
 | Host | Independent Vite SPA in `frontend/`. Not Next.js. Not a monorepo workspace. |
 | Statuses | `SUBMITTED`, `PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED_READY`, `RECEIPT_LOGGED`, `FINANCE_REVIEW`, `MANUAL_REVIEW`, `CLOSED`. No persisted `REJECTED`. |
-| Surfaces | `/requests`, `/requests/new`, `/requests/[id]`, `/reports`, `/users` (Admin/Boss), notification bell. Queue URLs from the skill are filters or role shortcuts, not a second product. |
+| Surfaces | Header: Home, Requests, Reports, Profile, Settings, Users (Admin/Boss), bell, avatar, Login or Logout. `/requests`, `/requests/new` (`BUYER` only), `/requests/[id]`, `/reports`, `/users` (Admin/Boss). No `/register`. Queue URLs from the skill are filters or role shortcuts, not a second product. Requests list: Status + From / To (created). |
 | Actions | Only the **concerned actor** for the current status sees Approve/Reject or the Buyer receipt form. Everyone else is read-only. No skip-to-Ready-to-Buy control. |
 | Money / time / copy | `MMK` via `Intl.NumberFormat("en", { style: "currency", currency: "MMK" })`. `formatYangon` date **and** time, `Asia/Yangon`. English only, `lang="en"`. |
 | API origin | Local: `VITE_API_BASE_URL=http://localhost:3000`. Render static: set the API origin at **build** time. Fetch receipt/avatar bytes with `Authorization` + object URL. Do not invent public bucket URLs or put Supabase keys in the SPA. |
-| Settings | Theme for any authenticated user. No opening cash / equivalents fields and no `/finance/accounts` fetch. |
+| Settings | Theme, change password, and display facts (Myanmar time, MMK, English) for any authenticated user. Yes/No before changing password. No opening cash / equivalents fields and no `/finance/accounts` fetch. |
+| UI locks | Click a receipt or profile photo to enlarge (Esc / click outside). Color only variance lines (green Within budget, amber Over budget) plus the text. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, passwords) — not Approve / Reject / receipt / close / theme / draft. Reports title opens the request. After you act (`needsAction` false): muted, no highlight, hide Mark as read. |
 
 ## When invoked
 
@@ -57,12 +58,12 @@ You implement **UI only**. Do not change Prisma, Route Handlers, or `PROJECT_SPE
 - **Decouple:** pages/hooks own `useQuery` / `useMutation` / `useAuth`. Presentational pieces (`QueueList`, `QueueCard`, `StatusBadge`, `QueryStatus`, layout chrome) take typed props. Header may use `useAuth`.
 - **Types:** every `api.get` / `post` / `postForm` / `getBlob` uses interfaces from `src/types/api.ts`. No `any`.
 - **Query UI:** `QueryStatus` — check `isPending`, then `isError`, then data. Pending: accessible skeleton (`role="status"`). Error: message + Retry `refetch`. Empty: a real empty state, not a blank main. Refetch: keep the list, show subtle “Updating…”.
-- **Auth:** JWT in `sessionStorage`, verify `/api/v1/auth/me`, Bearer on every call. `ProtectedRoute` / `GuestRoute` / `RoleRoute` as in the skill. Register → `BUYER`. Users nav for `ADMIN` and `BOSS` only.
-- **Forms:** React Hook Form + Zod. Receipt: compress via `src/lib/compress-receipt.ts`, multipart `amount` + `receipt`, preview, no typed URL. Fetch receipt files with `Authorization` + object URL.
+- **Auth:** JWT in `sessionStorage`, verify `/api/v1/auth/me`, Bearer on every call. `ProtectedRoute` / `GuestRoute` / `RoleRoute` as in the skill. No Register page or header link. Users nav for `ADMIN` and `BOSS` only; they create every account (including Buyers). No email invites.
+- **Forms:** React Hook Form + Zod. Receipt: compress via `src/lib/compress-receipt.ts` on **each** of **1–5** photos, multipart one `amount` + file field `receipt` 1–5 times, previews (click to enlarge), no typed URL. Fetch each file with `Authorization` + object URL (`.../receipts/:receiptId/file`). Account changes use `ConfirmDialog` (Yes/No), not `window.confirm`.
 - **CSV:** `api.getBlob`, never parse as JSON.
 - **409 `ILLEGAL_TRANSITION`:** show the API message, refetch, drop stale buttons.
 - **Theme:** `light` / `dark` (and `system` if a toggle already exists). Tailwind `dark:` on surfaces, text, borders, and controls. Persist preference. Do not add a language control.
-- **a11y:** labeled forms, keyboard-operable header, `aria-current="page"`, `min-h-10` targets, do not hide primary nav behind hover-only desktop patterns. Mobile-first: stacked header, lists become cards on small screens.
+- **a11y:** labeled forms, keyboard-operable header, `aria-current="page"`, `min-h-10` targets, do not hide primary nav behind hover-only desktop patterns. Mobile-first: stacked header, lists become cards on small screens. Variance color is never the only cue. Photo overlay closes on Esc or click outside.
 
 ## Visual bar
 
@@ -70,7 +71,7 @@ Ship a calm operations UI: clear type scale, consistent spacing, one accent for 
 
 ## Tests
 
-Colocate `*.test.ts(x)`. Use `src/test/render.tsx`. Assert roles, labels, headings — not CSS class strings. Do not skip required skill tests. Extend tests when you add pages (requests list, detail action panel, receipt form, reports, users, theme).
+Colocate `*.test.ts(x)`. Use `src/test/render.tsx`. Assert roles, labels, headings — not CSS class strings. Do not skip required skill tests. Extend tests when you add pages (requests list, detail action panel, receipt form, reports title link, users confirm, settings password confirm, theme).
 
 ## Output
 
@@ -88,8 +89,9 @@ Colocate `*.test.ts(x)`. Use `src/test/render.tsx`. Assert roles, labels, headin
 ## Anti-patterns
 
 - Scaffolding Next.js or adding npm workspaces / a monorepo.
+- Adding `/register`, a Register header action, or email invites.
 - Using skill status names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTED`) in new types.
 - Approve/Reject on cards for non-concerned viewers.
 - Hardcoded English outside the agreed copy style while mixing Burmese or extra locales.
-- `window.alert` for API errors. Axios, Redux, SWR.
+- `window.alert` or `window.confirm`. Axios, Redux, SWR.
 - Restyling the whole app when a local pattern already works.

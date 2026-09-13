@@ -63,4 +63,57 @@ describe("users admin", () => {
     expect(response.status).toBe(409)
     expect(response.body.error.code).toBe("LAST_ADMIN")
   })
+
+  it("lets a signed-in user change their own password", async () => {
+    const buyer = await createTestUser("BUYER")
+    const changed = await request(app)
+      .post("/api/v1/users/me/password")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .send({ currentPassword: "Password123!", newPassword: "Newpass123!" })
+    expect(changed.status).toBe(204)
+
+    const oldLogin = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: buyer.user.email, password: "Password123!" })
+    expect(oldLogin.status).toBe(401)
+
+    const newLogin = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: buyer.user.email, password: "Newpass123!" })
+    expect(newLogin.status).toBe(200)
+  })
+
+  it("rejects a wrong current password", async () => {
+    const buyer = await createTestUser("BUYER")
+    const response = await request(app)
+      .post("/api/v1/users/me/password")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .send({ currentPassword: "Wrongpass1!", newPassword: "Newpass123!" })
+    expect(response.status).toBe(401)
+    expect(response.body.error.code).toBe("INVALID_CREDENTIALS")
+  })
+
+  it("lets Admin reset another user's password", async () => {
+    const admin = await createTestUser("ADMIN")
+    const buyer = await createTestUser("BUYER")
+    const reset = await request(app)
+      .post(`/api/v1/users/${buyer.user.id}/password`)
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ password: "Resetpass1!" })
+    expect(reset.status).toBe(204)
+
+    const login = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: buyer.user.email, password: "Resetpass1!" })
+    expect(login.status).toBe(200)
+  })
+
+  it("does not let Admin reset their own password on the admin route", async () => {
+    const admin = await createTestUser("ADMIN")
+    const response = await request(app)
+      .post(`/api/v1/users/${admin.user.id}/password`)
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ password: "Resetpass1!" })
+    expect(response.status).toBe(403)
+  })
 })

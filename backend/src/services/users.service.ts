@@ -2,7 +2,7 @@ import type { Role } from "@prisma/client"
 import { prisma } from "../db/prisma"
 import { withExclusive } from "../utils/async-lock"
 import { HttpError } from "../utils/http-error"
-import { hashPassword } from "../utils/password"
+import { hashPassword, verifyPassword } from "../utils/password"
 import { toPublicUser } from "../utils/public-user"
 import { deleteAvatarFile, openAvatarStream, saveAvatarFile } from "./avatar-storage"
 
@@ -85,6 +85,37 @@ export async function patchUser(
     },
   })
   return { user: toPublicUser(user) }
+}
+
+export async function changeOwnPassword(
+  userId: string,
+  input: { currentPassword: string; newPassword: string },
+) {
+  const user = await prisma.user.findUnique({ where: { id: userId } })
+  if (!user) {
+    throw new HttpError(401, "UNAUTHORIZED")
+  }
+  if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
+    throw new HttpError(401, "INVALID_CREDENTIALS")
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash: await hashPassword(input.newPassword) },
+  })
+}
+
+export async function resetUserPassword(actorId: string, id: string, password: string) {
+  if (actorId === id) {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  const target = await prisma.user.findUnique({ where: { id } })
+  if (!target) {
+    throw new HttpError(404, "NOT_FOUND")
+  }
+  await prisma.user.update({
+    where: { id },
+    data: { passwordHash: await hashPassword(password) },
+  })
 }
 
 export async function uploadOwnAvatar(userId: string, file: Express.Multer.File) {

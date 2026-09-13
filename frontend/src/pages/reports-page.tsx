@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { Link } from "react-router"
 import { PageHeader } from "@/components/page-header"
+import { VarianceLabel } from "@/components/variance-label"
 import { QueryStatus } from "@/components/query-status"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -9,17 +11,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { queryKeys } from "@/features/queues/query-keys"
 import { api, buildQuery } from "@/lib/api-client"
-import { formatYangon, isoToYangonLocalInput, yangonLocalToIso } from "@/lib/datetime"
+import { formatYangon, isoToYangonLocalInput, yangonLocalToIso, yangonMonthStartLocal } from "@/lib/datetime"
 import { downloadCsv } from "@/lib/download"
 import { formatMmk } from "@/lib/money"
 import type { FinanceReportsResponse } from "@/types/api"
 
 function defaultPeriod() {
-  const now = new Date()
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0))
+  const nowIso = new Date().toISOString()
   return {
-    from: isoToYangonLocalInput(start.toISOString()),
-    to: isoToYangonLocalInput(now.toISOString()),
+    from: yangonMonthStartLocal(nowIso),
+    to: isoToYangonLocalInput(nowIso),
   }
 }
 
@@ -115,6 +116,27 @@ export function ReportsPage() {
         </div>
       </form>
 
+      {reportsQuery.data ? (
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard
+            title={t("reports.closedPurchases")}
+            value={String(reportsQuery.data.totals.count)}
+          />
+          <MetricCard
+            title={t("reports.ongoingPurchases")}
+            value={String(reportsQuery.data.totals.ongoingCount)}
+          />
+          <MetricCard
+            title={t("reports.overBudgetCount")}
+            value={String(reportsQuery.data.totals.overBudgetCount)}
+          />
+          <MetricCard
+            title={t("reports.withinBudgetCount")}
+            value={String(reportsQuery.data.totals.withinBudgetCount)}
+          />
+        </section>
+      ) : null}
+
       <QueryStatus
         isPending={reportsQuery.isPending}
         isError={reportsQuery.isError}
@@ -127,21 +149,6 @@ export function ReportsPage() {
           void reportsQuery.refetch()
         }}
       >
-        <section className="grid gap-4 sm:grid-cols-3">
-          <MetricCard
-            title={t("reports.totalOutflow")}
-            value={formatMmk(reportsQuery.data?.totals.totalActual ?? 0)}
-          />
-          <MetricCard
-            title={t("reports.overBudgetCount")}
-            value={String(reportsQuery.data?.totals.overBudgetCount ?? 0)}
-          />
-          <MetricCard
-            title={t("reports.budgetVsActual")}
-            value={`${formatMmk(reportsQuery.data?.totals.totalBudget ?? 0)} / ${formatMmk(reportsQuery.data?.totals.totalActual ?? 0)}`}
-          />
-        </section>
-
         <div className="overflow-x-auto rounded-xl border">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <thead className="bg-muted/60 text-muted-foreground">
@@ -156,14 +163,19 @@ export function ReportsPage() {
             <tbody>
               {items.map((item) => (
                 <tr key={item.id} className="border-t">
-                  <td className="px-3 py-2">{item.title}</td>
+                  <td className="px-3 py-2">
+                    <Link
+                      to={`/requests/${item.id}`}
+                      className="font-medium hover:underline"
+                    >
+                      {item.title}
+                    </Link>
+                  </td>
                   <td className="px-3 py-2">{formatMmk(item.budgetAmount)}</td>
                   <td className="px-3 py-2">{formatMmk(item.amount)}</td>
                   <td className="px-3 py-2">
                     {formatMmk(item.varianceAmount)} ·{" "}
-                    {item.withinBudget
-                      ? t("requests.withinBudget")
-                      : t("requests.overBudget")}
+                    <VarianceLabel withinBudget={item.withinBudget} />
                   </td>
                   <td className="px-3 py-2">
                     {item.closedAt ? formatYangon(item.closedAt) : "—"}

@@ -16,7 +16,7 @@ You are skeptical. Do not accept “done” without evidence. You do **not** imp
 
 ## Sources
 
-1. `PROJECT_SPEC.md` — expected FSM, RBAC, APIs, UI. **Wins on conflicts.**
+1. `PROJECT_SPEC.md` and `.cursor/skills/purchase-approval/SKILL.md` — expected FSM, RBAC, APIs, UI. **Wins on conflicts.**
 2. `.cursor/skills/test/SKILL.md` — what counts as high-value; reuse existing tests; no coverage hunting.
 3. Code and existing tests in `backend/` and `frontend/`.
 
@@ -27,7 +27,7 @@ Ignore stale skill status names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTE
 1. Read the relevant spec sections (roles, FR, FSM, API table, UI, permissions).
 2. Diff those claims against Prisma, `purchase-fsm`, routes, services, and UI.
 3. Inventory existing Jest (`backend/tests/`) and Vitest (`frontend/**/*.test.ts(x)`) cases.
-4. Classify gaps: **critical missing** vs already covered vs low-value. Add tests **only** for critical missing behavior or a regression that would have caught a real bug. Do not add cash / opening-balance cases — those APIs are gone. Closed-request reports and Settings-theme-only are the current finance/settings surface.
+4. Classify gaps: **critical missing** vs already covered vs low-value. Add tests **only** for critical missing behavior or a regression that would have caught a real bug. Do not add cash / opening-balance cases — those APIs are gone. Do **not** require or add public-register tests. User-create coverage is Admin/Boss `POST /users`. Current Settings/reports surface: theme + change password + display facts; reports cards (closed / ongoing / over / within) and title-as-link; Yes/No confirm on account changes only; notifications quiet when `needsAction` is false.
 Backend tests must use `FILE_STORAGE=local` and Docker Postgres on host **5434**. Do not require live Supabase for the suite. Assert authenticated file GET paths, not public bucket URLs.
 
 5. Run the **full** suites (Postgres test DB on host **5434** must be up):

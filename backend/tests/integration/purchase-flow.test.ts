@@ -65,19 +65,27 @@ describe("purchase flow", () => {
     expect(receipt.status).toBe(200)
     expect(receipt.body.purchaseRequest.status).toBe("CLOSED")
     expect(receipt.body.purchaseRequest.amount).toBe(80)
-    expect(receipt.body.purchaseRequest.receiptUrl).toBe(
-      `/api/v1/purchase-requests/${id}/receipt-file`,
+    expect(receipt.body.purchaseRequest.receipts).toHaveLength(1)
+    expect(receipt.body.purchaseRequest.receipts[0]).toMatchObject({
+      mimeType: "image/jpeg",
+      downloadName: "Office_chairs_001.jpg",
+      sortOrder: 1,
+    })
+    expect(receipt.body.purchaseRequest.receipts[0].url).toBe(
+      `/api/v1/purchase-requests/${id}/receipts/${receipt.body.purchaseRequest.receipts[0].id}/file`,
     )
+    expect(receipt.body.purchaseRequest.receiptUrl).toBeUndefined()
 
-    const unauthenticatedFile = await request(app)
-      .get(receipt.body.purchaseRequest.receiptUrl)
+    const fileUrl = receipt.body.purchaseRequest.receipts[0].url as string
+    const unauthenticatedFile = await request(app).get(fileUrl)
     expect(unauthenticatedFile.status).toBe(401)
 
     const receiptFile = await request(app)
-      .get(receipt.body.purchaseRequest.receiptUrl)
+      .get(fileUrl)
       .set("Authorization", `Bearer ${manager.accessToken}`)
     expect(receiptFile.status).toBe(200)
     expect(receiptFile.headers["content-type"]).toMatch(/image\/jpeg/)
+    expect(receiptFile.headers["content-disposition"]).toContain("Office_chairs_001.jpg")
 
     const detail = await request(app)
       .get(`/api/v1/purchase-requests/${id}`)
@@ -135,9 +143,10 @@ describe("purchase flow", () => {
     const notes = await request(app)
       .get("/api/v1/notifications")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
-    expect(notes.body.items.some((item: { type: string }) => item.type === "RESUBMIT_REQUIRED")).toBe(
-      true,
+    const resubmitNote = notes.body.items.find(
+      (item: { type: string }) => item.type === "RESUBMIT_REQUIRED",
     )
+    expect(resubmitNote).toMatchObject({ type: "RESUBMIT_REQUIRED", needsAction: true })
 
     await request(app)
       .patch(`/api/v1/purchase-requests/${created.id}`)
@@ -149,6 +158,15 @@ describe("purchase flow", () => {
       .set("Authorization", `Bearer ${buyer.accessToken}`)
     expect(resubmit.status).toBe(200)
     expect(resubmit.body.purchaseRequest.status).toBe("PENDING_MANAGER")
+
+    const afterSubmit = await request(app)
+      .get("/api/v1/notifications")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+    expect(
+      afterSubmit.body.items.find(
+        (item: { type: string }) => item.type === "RESUBMIT_REQUIRED",
+      )?.needsAction,
+    ).toBe(false)
   })
 
   it("restarts at Manager review after a Boss rejection", async () => {
@@ -268,6 +286,51 @@ describe("purchase flow", () => {
       })
     expect(oversized.status).toBe(422)
     expect(oversized.body.error.code).toBe("VALIDATION_ERROR")
+
+    const tooMany = await request(app)
+      .post(`/api/v1/purchase-requests/${id}/receipt`)
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .field("amount", "80")
+      .attach("receipt", jpeg, { filename: "1.jpg", contentType: "image/jpeg" })
+      .attach("receipt", jpeg, { filename: "2.jpg", contentType: "image/jpeg" })
+      .attach("receipt", jpeg, { filename: "3.jpg", contentType: "image/jpeg" })
+      .attach("receipt", jpeg, { filename: "4.jpg", contentType: "image/jpeg" })
+      .attach("receipt", jpeg, { filename: "5.jpg", contentType: "image/jpeg" })
+      .attach("receipt", jpeg, { filename: "6.jpg", contentType: "image/jpeg" })
+    expect(tooMany.status).toBe(422)
+    expect(tooMany.body.error.code).toBe("VALIDATION_ERROR")
+  })
+
+  it("stores several receipt photos with title-based download names", async () => {
+    const buyer = await createTestUser("BUYER")
+    const manager = await createTestUser("MANAGER")
+    const boss = await createTestUser("BOSS")
+    const id = await readyToBuy(buyer.accessToken, manager.accessToken, boss.accessToken)
+
+    const receipt = await request(app)
+      .post(`/api/v1/purchase-requests/${id}/receipt`)
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .field("amount", "80")
+      .attach("receipt", jpeg, { filename: "device-a.jpg", contentType: "image/jpeg" })
+      .attach("receipt", jpeg, { filename: "device-b.jpg", contentType: "image/jpeg" })
+
+    expect(receipt.status).toBe(200)
+    expect(receipt.body.purchaseRequest.receipts).toHaveLength(2)
+    expect(receipt.body.purchaseRequest.receipts.map((item: { downloadName: string }) => item.downloadName)).toEqual([
+      "Office_chairs_001.jpg",
+      "Office_chairs_002.jpg",
+    ])
+    expect(
+      receipt.body.purchaseRequest.receipts.every(
+        (item: { url: string }) => !item.url.includes("device"),
+      ),
+    ).toBe(true)
+
+    const second = await request(app)
+      .get(receipt.body.purchaseRequest.receipts[1].url)
+      .set("Authorization", `Bearer ${manager.accessToken}`)
+    expect(second.status).toBe(200)
+    expect(second.headers["content-disposition"]).toContain("Office_chairs_002.jpg")
   })
 
   it("lets only one of two concurrent Manager approvals succeed", async () => {

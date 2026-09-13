@@ -23,7 +23,7 @@ export function formatYangon(iso: string): string {
   const month = monthRaw === "Sept" ? "Sep" : monthRaw
   const dayPeriod = part(parts, "dayPeriod").replaceAll(".", "").toUpperCase()
 
-  return `${part(parts, "day")} ${month} ${part(parts, "year")}, ${part(parts, "hour")}:${part(parts, "minute")} ${dayPeriod} (Yangon)`
+  return `${part(parts, "day")} ${month} ${part(parts, "year")}, ${part(parts, "hour")}:${part(parts, "minute")} ${dayPeriod}`
 }
 
 export function yangonLocalToIso(local: string): string {
@@ -32,6 +32,13 @@ export function yangonLocalToIso(local: string): string {
   const [hour, minute] = timePart.split(":").map(Number)
   const utcMs = Date.UTC(year, month - 1, day, hour, minute) - YANGON_OFFSET_MS
   return new Date(utcMs).toISOString()
+}
+
+export function yangonMonthStartLocal(iso: string): string {
+  const local = isoToYangonLocalInput(iso)
+  const [datePart] = local.split("T")
+  const [year, month] = datePart.split("-")
+  return `${year}-${month}-01T00:00`
 }
 
 export function isoToYangonLocalInput(iso: string): string {

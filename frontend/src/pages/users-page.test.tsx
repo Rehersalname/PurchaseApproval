@@ -1,6 +1,6 @@
 import { adminUser, buyerUser, managerUser } from "@/test/fixtures"
 import { jsonResponse, requestPath } from "@/test/fetch"
-import { renderApp, screen } from "@/test/render"
+import { renderApp, screen, userEvent } from "@/test/render"
 
 describe("UsersPage", () => {
   it("shows the users heading for Admin", async () => {
@@ -32,5 +32,30 @@ describe("UsersPage", () => {
   it("redirects a Finance Manager away from users", async () => {
     await renderApp(null, { route: "/users", user: managerUser })
     expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument()
+  })
+
+  it("asks before creating a user", async () => {
+    const user = userEvent.setup()
+    const posts: string[] = []
+    await renderApp(null, {
+      route: "/users",
+      user: adminUser,
+      fetchHandler: (url, init) => {
+        if (requestPath(url).endsWith("/api/v1/users") && init?.method === "POST") {
+          posts.push("create")
+          return jsonResponse({ user: buyerUser }, 201)
+        }
+      },
+    })
+
+    await user.type(screen.getByLabelText("Name"), "New Buyer")
+    await user.type(screen.getByLabelText("Email"), "new-buyer@example.com")
+    await user.type(screen.getByLabelText("Password"), "Password123!")
+    await user.click(screen.getByRole("button", { name: "Create user" }))
+
+    expect(
+      await screen.findByRole("alertdialog", { name: "Create this Buyer account?" }),
+    ).toBeInTheDocument()
+    expect(posts).toEqual([])
   })
 })

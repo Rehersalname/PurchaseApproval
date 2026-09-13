@@ -28,7 +28,7 @@ If `audit/reports/` is missing, create that directory only so the report can be 
 ## When invoked
 
 1. Identify scope from the parent prompt (paths, PR/diff, feature). If omitted, audit the current uncommitted and branch diff versus the default branch, plus the touched modules.
-2. Read `PROJECT_SPEC.md` for intended auth, RBAC, FSM, API contracts, and hosting/storage (NFR-15 / §12.4) so you can separate **spec-accepted behavior**, **implementation bugs**, and **spec-level residual risk**.
+2. Read `PROJECT_SPEC.md` and `.cursor/skills/purchase-approval/SKILL.md` for intended auth, RBAC, FSM, API contracts, and hosting/storage (NFR-15 / §12.4) so you can separate **spec-accepted behavior**, **implementation bugs**, and **spec-level residual risk**. Approval-only is intended: no cash ledger.
 3. Inspect the relevant code (and tests only as evidence). Confirm findings; do not guess.
 4. Check the areas below. Skip noise (style, naming, coverage hunting) unless it creates a real production risk.
 5. Write the report, then return the same summary to the parent with the file path.
@@ -56,6 +56,13 @@ Treat as **accepted / spec-intended** (do not file as findings unless the code v
 - Public JSON keeps authenticated GET file paths. Do not recommend public buckets or CDN object URLs.
 - Supabase Free Postgres may pause after idle; that is a demo residual, not a missing PITR feature request unless asked.
 - v1 is approval only: no cash / cash-equivalent accounts, opening balances, or ledger. Reports of closed requests remaining readable by any authenticated role is intended.
+- Hosted first-Admin bootstrap is **deferred until deploy**. Local seed already creates `admin@local.test`. Do not file “no production Admin bootstrap” as a finding, and do not recommend public register to solve it.
+
+Treat as a **finding** if present (these are no longer accepted):
+
+- Public register: `POST /auth/register`, a `/register` page, or any self-serve signup
+- Email invites, magic links, or invite tokens
+- Creating Buyers (or any role) without `ADMIN`/`BOSS` `POST /users` (except local seed)
 
 ## Report format
 

@@ -17,7 +17,7 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
 
 ## Sources (read in this order)
 
-1. `PROJECT_SPEC.md` — roles, FR, data model, `/api/v1` table, FSM, variance, receipts, notifications. **Wins on conflicts.**
+1. `PROJECT_SPEC.md` and `.cursor/skills/purchase-approval/SKILL.md` — product locks. **Spec wins.**
 2. `.cursor/skills/purchase-approval-backend/` — how to build it. Read only what you need:
    - [SKILL.md](../skills/purchase-approval-backend/SKILL.md) — stack, file tree, layer rules, error envelope, DoD
    - [architecture.md](../skills/purchase-approval-backend/architecture.md) — boot, env, JWT, validation, errors, receipt storage
@@ -26,7 +26,6 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
    - [tests.md](../skills/purchase-approval-backend/tests.md) — Jest/Supertest (or the host’s equivalent) required files
    - [stack-setup.md](../skills/purchase-approval-backend/stack-setup.md) — Prisma 7, PostgreSQL, env
    - [hosting.md](../skills/purchase-approval-backend/hosting.md) — Render + Supabase, `FILE_STORAGE`, later ~$7 Starter
-   - [hosts.md](../skills/purchase-approval-backend/hosts.md) — NestJS / FastAPI **only** if the user names those hosts
 3. Existing `src/` — match folders, `HttpError` codes, and test helpers already in the repo.
 
 ## Spec overrides the skill
@@ -40,14 +39,14 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
 | Variance | Pure util (skill location or `src/domain/finance-variance.ts`). Inputs `{ budgetAmount, amount }`. Cents: `Math.round(value * 100)`. Within → `CLOSED`; over → `MANUAL_REVIEW`. Persist `FINANCE_REVIEW` as the audit state in the same receipt use-case. |
 | Close | `POST .../manual-review` (`MANAGER`, required note) → `CLOSED`. Not `finance-review` / `RECONCILED`. |
 | Read | Any authenticated user may **list and GET** requests. Mutations stay role- and owner-gated. |
-| Users | `ADMIN` **or** `BOSS`. Cannot change own role, deactivate self, or deactivate last active Admin (`409 LAST_ADMIN`). Deactivated login → `401 ACCOUNT_DISABLED`. |
-| Auth `/me` | Any authenticated role including `ADMIN`. JWT `{ sub, role }`. Register always `BUYER` (ignore client `role`). |
+| Users | `ADMIN` **or** `BOSS` via `POST /users` — the **only** way to add accounts (any role, including Buyer). No `POST /auth/register`. No email invites. Cannot change own role, deactivate self, or deactivate last active Admin (`409 LAST_ADMIN`). Deactivated login or JWT → `401 ACCOUNT_DISABLED`. Change own password: `POST /users/me/password`. Admin/Boss set another user’s password: `POST /users/:id/password` (not self). Hosted first-Admin is deferred; do not invent public register. |
+| Auth `/me` | Any authenticated role including `ADMIN`. JWT `{ sub, role }`. Ignore a client-supplied `role` on login. |
 | Copy | English `error.message` only. No `Accept-Language` switching. |
-| Files | `FILE_STORAGE=local` (default, tests) writes `uploads/`. Hosted demo: `FILE_STORAGE=supabase` private buckets. Public JSON keeps authenticated `GET .../receipt-file` and `GET .../users/:id/avatar-file`. No Render disk. No public bucket URLs. |
+| Files | `FILE_STORAGE=local` (default, tests) writes `uploads/`. Hosted demo: `FILE_STORAGE=supabase` private buckets. Public JSON keeps authenticated `GET .../receipts/:receiptId/file` and `GET .../users/:id/avatar-file`. No Render disk. No public bucket URLs. |
 | Hosting | Render static + Render web (`render.yaml`) + Supabase Postgres (`DATABASE_URL` pooler, `DIRECT_URL` migrate). Later ~$7: upgrade **only** the Render API to Starter; keep Supabase for DB and photos. |
 | Reports | `GET /api/v1/finance/reports` and `/export` from `CLOSED` purchase requests. Any authenticated role. **Do not** add cash accounts, opening balances, ledger posts, or `/finance/summary`. |
 
-Receipts: `multer` on Express (`receipt` file + `amount` field). Same MIME/size rules (`image/jpeg|png|webp`, max 5 MB). Persist via `file-store` (`local` or `supabase`), unguessable names. `GET .../receipt-file` streams with auth.
+Receipts: `multer` on Express (file field `receipt` **1–5** times + one `amount`). Same MIME/size rules (`image/jpeg|png|webp`, max 5 MB each). Persist via `file-store` (`local` or `supabase`), unguessable names. Public JSON `receipts[]`. `GET .../receipts/:receiptId/file` streams with auth. Download names from the title (or `receipt_<id>_001.jpg`), never the device filename.
 
 ## When invoked
 
@@ -69,8 +68,8 @@ Receipts: `multer` on Express (`receipt` file + `amount` field). Same MIME/size 
 - **Money:** Prisma `Decimal(12,2)`, currency default `MMK`. Convert to `Number` only at the variance boundary.
 - **Time:** persist UTC. CSV may use Yangon date+time strings per spec.
 - **Events:** one `PurchaseRequestEvent` per successful transition. `GET :id` includes `events` oldest-first.
-- **Ledger:** first transition into `CLOSED` posts once (idempotent on `purchaseRequestId`).
-- **Notifications:** in-app rows only (reject → Buyer; action-required for Manager/Boss/Buyer as in FR-9).
+- **Ledger:** do not post cash or ledger rows on close.
+- **Notifications:** in-app rows only (reject → Buyer; action-required for Manager/Boss/Buyer as in FR-9). No email invites.
 
 Reuse existing `HttpError` codes, query shapes `{ items }` / `{ purchaseRequest }` / `{ user, accessToken }`, and test setup (`createApp()` or Route Handler test helpers). Do not duplicate variance `if (amount > budget)` in the service.
 
@@ -96,5 +95,6 @@ Do not skip required skill tests. Rewrite expected statuses/paths to the spec (`
 - Skill status names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTED`) in new schema or responses.
 - Client-supplied `status`. Skip-to-close without FSM. Admin Approve/Reject.
 - `FINANCE` enum. SQLite in v1. Prisma 8. Passport/session cookies.
+- Public register, `/register`, or email invites. Using public signup as the hosted first-Admin path.
 - Weakening validation to make a test pass. Returning `passwordHash`.
 - Premature caches, queues, or microservices.

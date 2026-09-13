@@ -51,7 +51,7 @@ function auditRouter(router: Router, label: string, publicPaths: string[] = []) 
 
 describe("RBAC", () => {
   it("audits that every v1 route is public or authenticate+authorize", () => {
-    auditRouter(authRouter, "auth", ["/register", "/login"])
+    auditRouter(authRouter, "auth", ["/login"])
     auditRouter(usersRouter, "users")
     auditRouter(purchaseRequestsRouter, "purchase-requests")
     auditRouter(queuesRouter, "queues")

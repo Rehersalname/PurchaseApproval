@@ -420,12 +420,14 @@
           <article class="card"><h3>Money</h3><p><code>budgetAmount</code> = approved budget. <code>amount</code> = actual spend at receipt. Default currency <strong>Myanmar Kyat</strong> (<code>MMK</code>), not USD.</p></article>
           <article class="card"><h3>Variance</h3><p>Within budget → <code>CLOSED</code>. Over budget → Finance Manager (<code>MANAGER</code>) <code>MANUAL_REVIEW</code>.</p></article>
           <article class="card"><h3>Notifications</h3><p>In-app only. Reject sends Buyer back to resubmit.</p></article>
-          <article class="card"><h3>Architecture</h3><p>Independent <code>frontend/</code> (Vite, port 5173) and <code>backend/</code> (Express 5, port 3000). No monorepo. Approval workflow only — no cash ledger.</p></article>
+          <article class="card"><h3>Architecture</h3><p>Independent <code>frontend/</code> (Vite, port 5173) and <code>backend/</code> (Express 5, port 3000). No monorepo.</p></article>
           <article class="card"><h3>Hosting &amp; files</h3><p>Demo: <strong>Render</strong> (static SPA + Express) + <strong>Supabase</strong> (Postgres + private Storage). Local/test: <code>FILE_STORAGE=local</code> under <code>uploads/</code>. Hosted: <code>FILE_STORAGE=supabase</code> (buckets <code>receipts</code> / <code>avatars</code>). JSON still exposes authenticated GET paths only. No Render disk. Later: Render API <strong>Starter (~$7/mo)</strong>; keep Supabase for DB and photos.</p></article>
-          <article class="card"><h3>Receipt photo</h3><p>Step 6 uploads a photo (camera or picker). Browser compresses with <code>browser-image-compression</code> when available. No typed URL.</p></article>
-          <article class="card"><h3>Date &amp; time</h3><p>Everyone sees Yangon time: <code>9 Sep 2026, 4:12 PM (Yangon)</code> — including people abroad. Date and time always. No browser-local zone in v1.</p></article>
+          <article class="card"><h3>Receipt photos</h3><p>Step 6 uploads <strong>1–5</strong> photos (camera or picker) with one <code>amount</code>. Extra files are extra slips, not extra spends. Browser compresses each with <code>browser-image-compression</code> when available. No typed URL. Download names are safe ASCII from the title (or <code>receipt_&lt;id&gt;_001.jpg</code>).</p></article>
+          <article class="card"><h3>Date &amp; time</h3><p>Everyone sees Myanmar time: <code>9 Sep 2026, 4:12 PM</code> — including people abroad. Date and time always. Settings states that times are Myanmar time. No browser-local zone in v1.</p></article>
           <article class="card"><h3>Language</h3><p>English only. No language toggle and no extra locales.</p></article>
-          <article class="card"><h3>Approval only</h3><p>No cash / cash equivalents, opening balances, or ledger. Settings is theme only. Reports list closed requests (budget vs actual). Variance is an approval routing check.</p></article>
+          <article class="card"><h3>Settings and reports</h3><p>Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports cards: closed in period, ongoing (open now), over-budget closes, within-budget closes. Variance is an approval routing check (within budget → close; over budget → Manager manual review). Reports title opens the request.</p></article>
+          <article class="card"><h3>UI polish</h3><p>Click a receipt or profile photo to enlarge (Esc or click outside; next/prev when several). Color only variance lines (green Within budget, amber Over budget) plus the text label. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, passwords) — not Approve, Reject, receipt, close, theme, or draft. After you act, a notification with <code>needsAction</code> false is muted and hides Mark as read.</p></article>
+          <article class="card"><h3>No public register</h3><p>No <code>/register</code> and no <code>POST /auth/register</code>. Only Admin or Boss create users (including Buyers). No email invites. Local seed has the first Admin. Hosted first-Admin is deferred until deploy.</p></article>
         </div>
       </section>
 
@@ -439,7 +441,7 @@
           <li>The <strong>Buyer</strong> logs the real purchase and receipt.</li>
           <li>The system runs a <strong>Finance Variance Check</strong> (receipt total vs approved budget).</li>
           <li><strong>Within budget</strong> → auto-close. <strong>Over budget</strong> → the same Finance Manager does manual review, then close.</li>
-          <li>Every <code>CLOSED</code> request appears on the closed-request report (budget vs actual). No cash ledger post.</li>
+          <li>Every <code>CLOSED</code> request appears on the closed-request report (budget vs actual).</li>
         </ol>
       </section>
 
@@ -450,7 +452,7 @@
           <li>Enforce RBAC so only the correct role can act for a given state.</li>
           <li>Keep rejection loops explicit: reject returns to <code>SUBMITTED</code> and notifies the Buyer.</li>
           <li>Isolate variance math in a pure function; route over-budget work to <code>MANUAL_REVIEW</code>.</li>
-          <li>Show closed requests on a simple report (budget vs actual). Do not keep cash accounts or a ledger.</li>
+          <li>Show closed requests on a simple report (budget vs actual).</li>
           <li>Ship independent frontend and backend projects that share <code>/api/v1</code> and the same FSM table.</li>
         </ul>
       </section>
@@ -459,13 +461,13 @@
         <h2>3. Scope</h2>
         <h3>3.1 In scope (v1)</h3>
         <ul>
-          <li>JWT register / login / <code>GET /api/v1/auth/me</code></li>
+          <li>JWT login / <code>GET /api/v1/auth/me</code>. No public register</li>
           <li>User administration: Admin and Boss create users and assign one role</li>
           <li>Full request lifecycle for the statuses in §7.1</li>
           <li>In-app notifications (resubmit + “your action is required”)</li>
-          <li>Receipt logging: actual <code>amount</code> plus <strong>photo upload</strong> (auto-compress in the browser when the library is available)</li>
+          <li>Receipt logging: actual <code>amount</code> plus <strong>1–5 photo uploads</strong> (auto-compress in the browser when the library is available)</li>
           <li>Automatic variance check and Finance Manager–owned over-budget review</li>
-          <li>Closed-request report (period picker, budget vs actual, CSV). No cash / liquidity dashboard</li>
+          <li>Closed-request report (period picker, budget vs actual, CSV)</li>
           <li>Request history timeline (date and time, Asia/Yangon) and CSV export for every authenticated user</li>
           <li>Header, Home, Profile, Settings, plus requests and reports screens</li>
           <li><strong>Profile pictures</strong> for every role (own upload/replace/remove); shown in the header, Users, and History</li>
@@ -473,7 +475,7 @@
         <h3>3.2 Out of scope (v1)</h3>
         <ul>
           <li>Separate Employee submitter (optional later). Never a separate Finance role — Manager is the Finance Manager.</li>
-          <li>Email, SMS, Slack</li>
+          <li>Email, SMS, Slack. No email invites or self-serve signup</li>
           <li>Excel (<code>.xlsx</code>), PDF export, or a company-wide activity log</li>
           <li>Non-English UI copy, a language toggle, extra locales, or <code>Accept-Language</code> switching. English only.</li>
           <li>FX, tax engines, OCR, external ERP push</li>
@@ -517,7 +519,7 @@
             <p>Optional later submitter. Do not add a <code>FINANCE</code> role.</p>
           </article>
         </div>
-        <p style="margin-top:12px">Public <strong>register</strong> always creates <code>BUYER</code>. Seed Admin, Boss, Manager, Buyer. UI copy may say “Finance Manager”; the enum stays <code>MANAGER</code>. A user cannot change their own role.</p>
+        <p style="margin-top:12px">Every user (including Buyer) is created by <strong>Admin or Boss</strong> on <code>/users</code>, or by local seed. No public register. No email invite. UI copy may say “Finance Manager”; the enum stays <code>MANAGER</code>. A user cannot change their own role.</p>
         <p>Local seed (<code>backend/prisma/seed.ts</code>): <code>admin@local.test</code> (ADMIN), <code>boss@local.test</code> (BOSS), <code>manager@local.test</code> (MANAGER / Finance Manager), <code>buyer@local.test</code> (BUYER). All <code>isActive</code>. Shared local password is in <code>backend/.env.example</code> (not for production).</p>
       </section>
 
@@ -526,10 +528,12 @@
 
         <h3>FR-1 Identity</h3>
         <ul>
-          <li>Register <code>{ name, email, password }</code> → <code>{ user, accessToken }</code> with role <code>BUYER</code>.</li>
-          <li>Login <code>{ email, password }</code> → <code>{ user, accessToken }</code>. Deactivated → <code>401 ACCOUNT_DISABLED</code>.</li>
+          <li>No <code>POST /auth/register</code> and no <code>/register</code> page.</li>
+          <li>Login <code>{ email, password }</code> → <code>{ user, accessToken }</code>. Deactivated → <code>401 ACCOUNT_DISABLED</code>. Login is rate-limited (<code>429 TOO_MANY_REQUESTS</code>).</li>
           <li><code>GET /me</code> returns <code>{ user }</code> (<code>id</code>, <code>name</code>, <code>email</code>, <code>role</code>, <code>isActive</code>, <code>avatarUrl</code>). Never <code>passwordHash</code>.</li>
-          <li>bcrypt passwords. JWT payload <code>{ sub, role }</code>. RBAC reads role from the verified token. Re-login after a role change.</li>
+          <li>Every authenticated request re-checks <code>isActive</code>. A deactivated JWT is rejected with <code>401 ACCOUNT_DISABLED</code>. Role still comes from the token; re-login after a role change.</li>
+          <li>bcrypt passwords. JWT payload <code>{ sub, role }</code>.</li>
+          <li>Change own password on Settings: <code>POST /api/v1/users/me/password</code> <code>{ currentPassword, newPassword }</code> → 204. Wrong current → <code>401 INVALID_CREDENTIALS</code>.</li>
         </ul>
 
         <h3>FR-2 Request CRUD and list</h3>
@@ -550,13 +554,14 @@
         <p>Approve → <code>APPROVED_READY</code> and freeze <code>budgetAmount</code>. Reject → <code>SUBMITTED</code> + notify Buyer. UI: Boss sees Approve / Reject <em>only</em> in <code>PENDING_BOSS</code>; otherwise read-only.</p>
 
         <h3>FR-6 Buyer logs purchase (Step 6)</h3>
-        <p>Only from <code>APPROVED_READY</code>. Buyer enters <code>amount</code> (receipt total ≥ 0) and <strong>uploads a receipt photo</strong> (camera or file picker). A URL-only receipt is not enough.</p>
+        <p>Only from <code>APPROVED_READY</code>. Buyer enters <strong>one</strong> <code>amount</code> (receipt total ≥ 0) and uploads <strong>1–5 receipt photos</strong> (camera or file picker). Extra photos are extra slips for the same purchase, not extra amounts. A URL-only receipt is not enough. Zero files or more than 5 → <code>422 VALIDATION_ERROR</code>.</p>
         <ul>
-          <li><strong>Client auto-compress</strong> when <code>browser-image-compression</code> loads: <code>maxSizeMB: 1</code>, <code>maxWidthOrHeight: 1920</code>, <code>useWebWorker: true</code>, prefer JPEG. Show a local preview. If compress fails, upload the original only if it is ≤ 5 MB.</li>
-          <li>Accept JPEG/PNG/WebP. File input: <code>accept="image/*"</code> and <code>capture="environment"</code>.</li>
-          <li><code>POST /api/v1/purchase-requests/:id/receipt</code> as <strong>multipart/form-data</strong>: field <code>amount</code>, file field <code>receipt</code>. Not JSON.</li>
-          <li>Server validates MIME + size (max 5 MB), stores an unguessable name via <code>FILE_STORAGE</code> (<code>local</code> → <code>uploads/receipts/</code>; <code>supabase</code> → private bucket <code>receipts</code>). <code>receiptUrl</code> is the authenticated path <code>GET /api/v1/purchase-requests/:id/receipt-file</code>. Do not store files under <code>public/</code> or expose a public bucket URL.</li>
-          <li>Then the service must run FR-7 in the same use-case (one HTTP call applies several legal FSM steps).</li>
+          <li><strong>Client auto-compress</strong> each file when <code>browser-image-compression</code> loads: <code>maxSizeMB: 1</code>, <code>maxWidthOrHeight: 1920</code>, <code>useWebWorker: true</code>, prefer JPEG. Show a local preview per file. If compress fails, upload that original only if it is ≤ 5 MB.</li>
+          <li>Accept JPEG/PNG/WebP. File input: <code>accept="image/*"</code> <code>multiple</code> and <code>capture="environment"</code>.</li>
+          <li><code>POST /api/v1/purchase-requests/:id/receipt</code> as <strong>multipart/form-data</strong>: field <code>amount</code>, file field <code>receipt</code> repeated 1–5 times. Not JSON. No further uploads after the request leaves <code>APPROVED_READY</code>.</li>
+          <li>Server validates MIME + size (max 5 MB each), stores each file under an unguessable name via <code>FILE_STORAGE</code>. Persist a <code>Receipt</code> row per file. Public JSON <code>receipts[]</code> uses <code>GET /api/v1/purchase-requests/:id/receipts/:receiptId/file</code>. Do not store files under <code>public/</code> or expose a public bucket URL.</li>
+          <li><strong>Download name</strong> / <code>Content-Disposition</code>: ASCII title slug + <code>_001</code>…<code>_005</code> + MIME extension. Empty slug (e.g. Myanmar-only title) → <code>receipt_&lt;requestId&gt;_001.jpg</code>. Never the device filename.</li>
+          <li>Then the service must run FR-7 in the same use-case. Variance uses the single <code>amount</code>, not a sum of files.</li>
         </ul>
 
         <h3>FR-7 Finance variance check (Step 7)</h3>
@@ -566,16 +571,16 @@
         <p>Only the Finance Manager (<code>MANAGER</code>), only from <code>MANUAL_REVIEW</code>. Same role as Step 2. Required note → <code>CLOSED</code>. No reject-back to <code>SUBMITTED</code> in v1.</p>
 
         <h3>FR-9 Notifications</h3>
-        <p>In-app bell. English copy. Minimum: reject → <code>RESUBMIT_REQUIRED</code>. Also notify the role whose action is now required.</p>
+        <p>In-app bell. English copy. Divider between items. Red badge = items that still need this user’s action (<code>needsAction</code>). Taking the action clears the badge. If <code>needsAction</code> is false, the row is muted, not highlighted, and Mark as read is hidden. Open request stays. Minimum: reject → <code>RESUBMIT_REQUIRED</code>. Also notify the role whose action is now required.</p>
 
-        <h3>FR-10 Accounting on close</h3>
-        <p>v1 is approval only. Do not post to a ledger and do not store Cash / Cash Equivalents / opening balances. <code>/reports</code> lists <code>CLOSED</code> purchase requests for a period with budget vs actual.</p>
+        <h3>FR-10 Closed-request report</h3>
+        <p><code>/reports</code> lists <code>CLOSED</code> purchase requests for a period with budget vs actual on each row. Title opens the request. Variance uses the same Within / Over budget labels and colors as History. Cards: closed count, ongoing (open now), over-budget closes, within-budget closes.</p>
 
         <h3>FR-11 FSM engine</h3>
         <p><code>src/domain/purchase-fsm.ts</code>: <code>canTransition</code> / <code>applyTransition</code>. Services never assign <code>status</code> except through this module. The UI never offers a skip/jump control. <code>409 ILLEGAL_TRANSITION</code> is the API safety net (stale page or crafted request).</p>
 
         <h3>FR-12 Date and time</h3>
-        <p>Store UTC. Display <strong>Asia/Yangon for every user</strong> (including people abroad): <code>9 Sep 2026, 4:12 PM (Yangon)</code>. Helper <code>src/lib/datetime.ts</code> → <code>formatYangon</code>. Never date-only. Never browser-local time in v1. List, detail, history, reports, notifications, and CSV use this string. Optional list filters: created / updated / closed from–to (datetime).</p>
+        <p>Store UTC. Display <strong>Asia/Yangon for every user</strong> (including people abroad): <code>9 Sep 2026, 4:12 PM</code>. Helper <code>src/lib/datetime.ts</code> → <code>formatYangon</code>. Never date-only. Never append <code>(Yangon)</code>. Never browser-local time in v1. List, detail, history, reports, notifications, and CSV use this string. Optional list filters: created / updated / closed from–to (datetime).</p>
 
         <h3>FR-13 Check history</h3>
         <p>Per-request timeline on <code>/requests/[id]</code> only. <code>GET :id</code> includes <code>events</code> (oldest first): action, from/to status, note, actor name + role, date and time. Read-only for anyone who can open the request. No company-wide activity page.</p>
@@ -584,7 +589,7 @@
         <p>Any authenticated user. <code>GET /purchase-requests/export</code> (same filters as list) and <code>GET /finance/reports/export</code> (same period as reports). UTF-8 BOM. Amounts in <code>MMK</code>. Timestamps use the Yangon display string. No Excel or PDF in v1. UI: Export CSV on <code>/requests</code> and <code>/reports</code>.</p>
 
         <h3>FR-15 User administration</h3>
-        <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). Create users at any role; correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code>, <code>PATCH /users/:id</code> (<code>isActive</code>). Cannot change own role, deactivate self, or deactivate the last active Admin (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>. User JSON includes <code>avatarUrl</code>.</p>
+        <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). <strong>Only</strong> way to add users in v1, including Buyers. No public register. No email invite. Correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code>, <code>PATCH /users/:id</code> (<code>isActive</code>), <code>POST /users/:id/password</code> (not self). Cannot change own role, deactivate self, or deactivate the last active Admin (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>. User JSON includes <code>avatarUrl</code>.</p>
 
         <h3>FR-16 Profile pictures</h3>
         <ul>
@@ -605,15 +610,15 @@
               <tr><td>NFR-1</td><td>TypeScript <code>strict</code>. Prisma enums. No <code>any</code> on API payloads.</td></tr>
               <tr><td>NFR-2</td><td>Money as <code>Decimal(12,2)</code>. Variance in integer cents. Unit tests for Within and Over Budget.</td></tr>
               <tr><td>NFR-3</td><td><code>/api/v1</code> versioning. Breaking changes → <code>/api/v2</code>.</td></tr>
-              <tr><td>NFR-4</td><td>HTTPS in production. Helmet on Express. CORS locked to the Vite origin. JWT secret ≥ 32 chars.</td></tr>
+              <tr><td>NFR-4</td><td>HTTPS in production. Helmet on Express. CORS locked to the Vite origin. JWT secret ≥ 32 chars. Login rate-limited. Deactivated JWTs rejected on every authenticated request. CSV cells neutralize spreadsheet formulas.</td></tr>
               <tr><td>NFR-5</td><td>List/detail p95 &lt; 300 ms on &lt; 10k rows (excluding cold start).</td></tr>
               <tr><td>NFR-6</td><td>Audit event per successful transition.</td></tr>
               <tr><td>NFR-7</td><td>Labeled forms, loading <code>role="status"</code>, keyboard-operable header.</td></tr>
               <tr><td>NFR-8</td><td>Unit + integration tests (FSM, auth, reject loop, variance, close posting).</td></tr>
               <tr><td>NFR-9</td><td>PostgreSQL 15+. Prisma Migrate committed. No SQLite.</td></tr>
               <tr><td>NFR-10</td><td>Modular layers: Express routes stay thin; domain stays pure; the Vite app does not import Prisma.</td></tr>
-              <tr><td>NFR-11</td><td>Receipt photos: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 1920px when <code>browser-image-compression</code> loads. Bytes live in <code>uploads/receipts/</code> when <code>FILE_STORAGE=local</code>, or the private Supabase <code>receipts</code> bucket when <code>FILE_STORAGE=supabase</code>.</td></tr>
-              <tr><td>NFR-12</td><td>Display timezone <code>Asia/Yangon</code> for everyone (including abroad). UI and CSV: <code>9 Sep 2026, 4:12 PM (Yangon)</code>. API stores UTC. No browser-local zone in v1.</td></tr>
+              <tr><td>NFR-11</td><td>Receipt photos: <strong>1–5</strong> JPEG/PNG/WebP files per request, max 5 MB each on the server. Client compresses each to ≤ 1 MB / 1920px when <code>browser-image-compression</code> loads. Bytes live in <code>uploads/receipts/</code> when <code>FILE_STORAGE=local</code>, or the private Supabase <code>receipts</code> bucket when <code>FILE_STORAGE=supabase</code>.</td></tr>
+              <tr><td>NFR-12</td><td>Display timezone <code>Asia/Yangon</code> for everyone (including abroad). UI and CSV: <code>9 Sep 2026, 4:12 PM</code>. API stores UTC. Settings states that times are Myanmar time.</td></tr>
               <tr><td>NFR-13</td><td>User-facing text is English only (<code>lang="en"</code>). API <code>error.message</code> is English.</td></tr>
               <tr><td>NFR-14</td><td>Profile pictures: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 512px when <code>browser-image-compression</code> loads. Bytes live in <code>uploads/avatars/</code> when <code>FILE_STORAGE=local</code>, or the private Supabase <code>avatars</code> bucket when <code>FILE_STORAGE=supabase</code>.</td></tr>
               <tr><td>NFR-15</td><td>Hosted demo: Render static site + Render web service (<code>render.yaml</code>) and Supabase Postgres (<code>DATABASE_URL</code> pooler; <code>DIRECT_URL</code> for <code>prisma migrate deploy</code>). Free API may sleep (~15 min idle). Planned upgrade: Render Starter (~$7) always-on API; same Supabase DB and Storage. Tests and local stay on Docker Postgres + <code>FILE_STORAGE=local</code>.</td></tr>
@@ -647,11 +652,8 @@
               <tr><td><code>title</code></td><td>String</td><td>Required</td></tr>
               <tr><td><code>description</code></td><td>String?</td><td>Optional</td></tr>
               <tr><td><code>budgetAmount</code></td><td>Decimal(12,2)</td><td>Approved budget. Editable only in <code>SUBMITTED</code>. Frozen after Boss approve.</td></tr>
-              <tr><td><code>amount</code></td><td>Decimal(12,2)?</td><td>Actual spend. Null until receipt. Variance input.</td></tr>
+              <tr><td><code>amount</code></td><td>Decimal(12,2)?</td><td>Actual spend. Null until receipt. Variance input. One total even when several photos exist.</td></tr>
               <tr><td><code>currency</code></td><td>String</td><td>Default <code>MMK</code> (Myanmar Kyat). v1 is MMK-only; no FX.</td></tr>
-              <tr><td><code>receiptUrl</code></td><td>String?</td><td>Authenticated path to the stored photo (not a buyer-typed URL)</td></tr>
-              <tr><td><code>receiptMimeType</code></td><td>String?</td><td>e.g. <code>image/jpeg</code></td></tr>
-              <tr><td><code>receiptOriginalName</code></td><td>String?</td><td>Original filename from the device</td></tr>
               <tr><td><code>status</code></td><td>enum</td><td>FSM current state</td></tr>
               <tr><td><code>reviewerNote</code></td><td>String?</td><td>Last review / manual note</td></tr>
               <tr><td><code>createdAt</code> / <code>updatedAt</code></td><td>DateTime</td><td>UTC. UI shows Asia/Yangon date and time.</td></tr>
@@ -663,9 +665,10 @@
         <h3>Related models</h3>
         <ul>
           <li><strong>User</strong> — <code>id</code>, <code>name</code>, <code>email</code> unique, <code>passwordHash</code>, <code>role</code> <code>BUYER | MANAGER | BOSS | ADMIN</code>, <code>isActive</code>, <code>avatarUrl</code> / <code>avatarMimeType</code> / <code>avatarOriginalName</code> (<code>MANAGER</code> = Finance Manager; never a <code>FINANCE</code> value)</li>
+          <li><strong>Receipt</strong> — 1–5 photos per request after log: <code>storedName</code> (unguessable, not in JSON), <code>mimeType</code>, <code>sortOrder</code> 1–5, <code>downloadName</code>. Public JSON <code>receipts[]</code>: <code>{ id, url, mimeType, downloadName, sortOrder }</code></li>
           <li><strong>PurchaseRequestEvent</strong> — transition audit (<code>fromStatus</code>, <code>toStatus</code>, <code>actorId</code>, <code>event</code>, <code>note?</code>, <code>createdAt</code>). API adds <code>actorName</code>, <code>actorRole</code>, <code>actorAvatarUrl</code></li>
           <li><strong>Notification</strong> — in-app inbox</li>
-          <li>No financial accounts or ledger tables. Seed creates the four local users only.</li>
+          <li>Seed creates the four local users only.</li>
         </ul>
         <p>Seed (<code>backend/prisma/seed.ts</code>): the four local users above only.</p>
       </section>
@@ -678,31 +681,32 @@
           <table>
             <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Who acts</th></tr></thead>
             <tbody>
-              <tr><td>POST</td><td><code>/auth/register</code></td><td>Public</td><td>—</td></tr>
-              <tr><td>POST</td><td><code>/auth/login</code></td><td>Public</td><td>—</td></tr>
+              <tr><td>POST</td><td><code>/auth/login</code></td><td>Public</td><td>Rate-limited. No public register</td></tr>
               <tr><td>GET</td><td><code>/auth/me</code></td><td>JWT</td><td>Any. <code>{ user }</code> includes <code>avatarUrl</code></td></tr>
               <tr><td>GET</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
               <tr><td>POST</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
               <tr><td>PATCH</td><td><code>/users/:id</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
+              <tr><td>POST</td><td><code>/users/me/password</code></td><td>JWT</td><td>Any. Change own password → 204</td></tr>
+              <tr><td>POST</td><td><code>/users/:id/password</code></td><td>JWT</td><td>ADMIN or BOSS. Not self → 204</td></tr>
               <tr><td>POST</td><td><code>/users/me/avatar</code></td><td>JWT</td><td>Any role. Multipart file <code>avatar</code> → <code>{ user }</code></td></tr>
               <tr><td>DELETE</td><td><code>/users/me/avatar</code></td><td>JWT</td><td>Any role. 204</td></tr>
               <tr><td>GET</td><td><code>/users/:id/avatar-file</code></td><td>JWT</td><td>Any authenticated role; streams image; 404 if none</td></tr>
-              <tr><td>GET</td><td><code>/purchase-requests</code></td><td>JWT</td><td>Any (list). Optional status, submitter, created/updated/closed from–to</td></tr>
+              <tr><td>GET</td><td><code>/purchase-requests</code></td><td>JWT</td><td>Any (list). Optional status, submitter, created/updated/closed from–to. Each item includes <code>receipts[]</code></td></tr>
               <tr><td>GET</td><td><code>/purchase-requests/export</code></td><td>JWT</td><td>Any. Same filters. CSV</td></tr>
-              <tr><td>GET</td><td><code>/purchase-requests/:id</code></td><td>JWT</td><td>Any (read). Includes <code>events</code> timeline</td></tr>
+              <tr><td>GET</td><td><code>/purchase-requests/:id</code></td><td>JWT</td><td>Any (read). Includes <code>events</code> timeline and <code>receipts[]</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests</code></td><td>JWT</td><td>BUYER create <code>SUBMITTED</code></td></tr>
               <tr><td>PATCH</td><td><code>/purchase-requests/:id</code></td><td>JWT</td><td>BUYER + owner + <code>SUBMITTED</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/submit</code></td><td>JWT</td><td>BUYER owner → <code>PENDING_MANAGER</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/manager-review</code></td><td>JWT</td><td>MANAGER (Finance Manager) <code>APPROVE|REJECT</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/boss-review</code></td><td>JWT</td><td>BOSS <code>APPROVE|REJECT</code></td></tr>
-              <tr><td>POST</td><td><code>/purchase-requests/:id/receipt</code></td><td>JWT</td><td>BUYER owner, multipart <code>amount</code> + file <code>receipt</code> → store photo, log, variance chain</td></tr>
-              <tr><td>GET</td><td><code>/purchase-requests/:id/receipt-file</code></td><td>JWT</td><td>Anyone who can read the request; streams the stored image</td></tr>
+              <tr><td>POST</td><td><code>/purchase-requests/:id/receipt</code></td><td>JWT</td><td>BUYER owner, multipart <code>amount</code> + file field <code>receipt</code> 1–5 times → store photos, log, variance chain</td></tr>
+              <tr><td>GET</td><td><code>/purchase-requests/:id/receipts/:receiptId/file</code></td><td>JWT</td><td>Anyone who can read the request; streams that image; 404 if missing</td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/manual-review</code></td><td>JWT</td><td>MANAGER (Finance Manager) → <code>CLOSED</code></td></tr>
               <tr><td>GET</td><td><code>/queues/manager</code></td><td>JWT</td><td>MANAGER. Convenience list of <code>PENDING_MANAGER</code>. Not a permission wall.</td></tr>
               <tr><td>GET</td><td><code>/queues/boss</code></td><td>JWT</td><td>BOSS. Convenience list of <code>PENDING_BOSS</code></td></tr>
               <tr><td>GET</td><td><code>/queues/buyer</code></td><td>JWT</td><td>BUYER. Own <code>APPROVED_READY</code> only</td></tr>
               <tr><td>GET</td><td><code>/queues/finance</code></td><td>JWT</td><td>MANAGER. Convenience list of <code>MANUAL_REVIEW</code> (same MANAGER role)</td></tr>
-              <tr><td>GET</td><td><code>/notifications</code></td><td>JWT</td><td>Current user</td></tr>
+              <tr><td>GET</td><td><code>/notifications</code></td><td>JWT</td><td>Current user. Items include <code>needsAction</code></td></tr>
               <tr><td>POST</td><td><code>/notifications/:id/read</code></td><td>JWT</td><td>Owner</td></tr>
               <tr><td>GET</td><td><code>/finance/reports</code></td><td>JWT</td><td>Any (<code>from</code>, <code>to</code> datetimes). Closed requests only</td></tr>
               <tr><td>GET</td><td><code>/finance/reports/export</code></td><td>JWT</td><td>Any. Same period. CSV</td></tr>
@@ -715,7 +719,7 @@
 
       <section id="ui">
         <h2>9. UI overview</h2>
-        <p>Vite + React 19 SPA (<code>frontend/</code>), Tailwind CSS v4, React Hook Form + Zod for submit and receipt logging. Display amounts as Myanmar Kyat (<code>MMK</code>); do not format as USD. Display every timestamp as <code>9 Sep 2026, 4:12 PM (Yangon)</code>.</p>
+        <p>Vite + React 19 SPA (<code>frontend/</code>), Tailwind CSS v4, React Hook Form + Zod for submit and receipt logging. Display amounts as Myanmar Kyat (<code>MMK</code>); do not format as USD. Display every timestamp as <code>9 Sep 2026, 4:12 PM</code>.</p>
         <h3>Shell</h3>
         <p>Header: app name, Home, Requests, Reports, Profile, Settings, <strong>Users</strong> (Admin and Boss only), notification bell, current-user avatar (initials fallback), auth actions. <code>AppLayout</code> = Header + main. Stacked header on small screens.</p>
         <div class="table-wrap">
@@ -723,21 +727,22 @@
             <thead><tr><th>Route</th><th>Purpose</th></tr></thead>
             <tbody>
               <tr><td><code>/</code></td><td>Home + counts of items actionable by current role (informational)</td></tr>
-              <tr><td><code>/login</code> <code>/register</code></td><td>JWT forms</td></tr>
+              <tr><td><code>/login</code></td><td>JWT login. No <code>/register</code></td></tr>
               <tr><td><code>/profile</code></td><td>Name, email, role (read-only), own profile picture upload/replace/remove</td></tr>
-              <tr><td><code>/settings</code></td><td>Theme for any authenticated user. No opening balances.</td></tr>
+              <tr><td><code>/settings</code></td><td>Theme, change password, and display facts (Myanmar time, MMK, English).</td></tr>
               <tr><td><code>/users</code></td><td>User list (avatar + name) + create/edit role / deactivate. Admin or Boss only</td></tr>
-              <tr><td><code>/requests</code></td><td>All requests; status + created/updated/closed datetime filters; Export CSV; actions only for the concerned actor. Columns include created, updated, closed (date and time)</td></tr>
+              <tr><td><code>/requests</code></td><td>All requests; Status + From / To (created); Export CSV; actions only for the concerned actor. Columns include created, updated, closed (date and time)</td></tr>
               <tr><td><code>/requests/new</code></td><td>New request form. Currency defaults to <code>MMK</code> (Myanmar Kyat)</td></tr>
-              <tr><td><code>/requests/[id]</code></td><td>Detail + History timeline (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise read-only. Buyer in <code>APPROVED_READY</code>: RHF amount + photo upload with compress + preview</td></tr>
-              <tr><td><code>/reports</code></td><td>Closed-request table (period picker, date and time) + Export CSV. No cash / liquidity cards</td></tr>
+              <tr><td><code>/requests/[id]</code></td><td>Detail + History timeline (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise read-only. Buyer in <code>APPROVED_READY</code>: RHF amount + 1–5 photos with compress + previews. After log, a receipt gallery. Click a photo to enlarge</td></tr>
+              <tr><td><code>/reports</code></td><td>Closed-request table (period picker, date and time) + Export CSV. Title opens the request</td></tr>
             </tbody>
           </table>
         </div>
         <p>Show Approve / Reject (or the receipt form) only when this user is the <strong>concerned actor</strong>. If they are not concerned, omit the panel — the page is read-only. There is no Manager “Ready to Buy” button. If the UI is stale, the API may still return 409; refresh and drop the buttons.</p>
-        <p>Receipt form (Buyer, <code>APPROVED_READY</code>): React Hook Form — <code>amount</code> plus file input. Run compress in <code>src/lib/compress-receipt.ts</code> before <code>FormData</code> submit. Show thumbnail preview and “Compressing photo…”. Detail view fetches the stored image with <code>Authorization</code> and uses <code>URL.createObjectURL</code> for <code>&lt;img src&gt;</code>.</p>
-        <p><strong>Reports:</strong> closed purchases with budget vs actual and closed-at (date and time); period count and over-budget count. No cash / liquidity cards. <strong>Export CSV</strong> for the current period.</p>
-        <p><strong>History:</strong> vertical timeline on detail, oldest first. Each row: <code>9 Sep 2026, 4:12 PM (Yangon)</code>, actor avatar (initials fallback) + name, action, note. Read-only.</p>
+        <p>Receipt form (Buyer, <code>APPROVED_READY</code>): React Hook Form — <code>amount</code> plus a multiple file input (1–5). Run compress in <code>src/lib/compress-receipt.ts</code> on each file before <code>FormData</code> submit. Show a thumbnail per file and “Compressing photo…”. Click a thumbnail, stored receipt, or profile photo to enlarge; Esc or click outside closes. Several receipts: next/prev. Detail gallery fetches each file with <code>Authorization</code> and uses <code>URL.createObjectURL</code> for <code>&lt;img src&gt;</code>.</p>
+        <p>Yes/No confirm (accessible dialog, not <code>window.confirm</code>) only for account changes: logout, create user, change role, activate/deactivate, change or set password. Do not confirm Approve, Reject, log receipt, close, theme, or save draft.</p>
+        <p><strong>Reports:</strong> closed purchases with budget vs actual and closed-at (date and time). Title opens the request. Color only the variance label (green Within budget, amber Over budget). Cards: closed, ongoing, over-budget closes, within-budget closes. <strong>Export CSV</strong> for the current period.</p>
+        <p><strong>History:</strong> vertical timeline on detail, oldest first. Each row: <code>9 Sep 2026, 4:12 PM</code>, actor avatar (initials fallback) + name, action, note. Color only <code>VARIANCE_WITHIN</code> / <code>VARIANCE_OVER</code> labels. Read-only.</p>
       </section>
 
       <section id="workflows">
@@ -765,7 +770,7 @@
             <div class="v"></div>
             <div class="node process">4. APPROVED_READY<small>Ready to Buy</small></div>
             <div class="v"></div>
-            <div class="node process">6. RECEIPT_LOGGED<small>Buyer logs purchase &amp; receipt photo</small></div>
+            <div class="node process">6. RECEIPT_LOGGED<small>Buyer logs purchase &amp; 1–5 receipt photos</small></div>
             <div class="v"></div>
             <div class="node decision">7. FINANCE_REVIEW<small>System compares amount vs budgetAmount</small></div>
           </div>
@@ -807,7 +812,7 @@ MANUAL_REVIEW     --MANUAL_CLOSE-->     CLOSED</pre>
 
       <section id="permissions">
         <h2>11. Permissions</h2>
-        <p>Auth required except register, login, health. Missing JWT → 401. Wrong role or not owner → 403. Wrong state → 409. Non-concerned viewers are <strong>read-only</strong>.</p>
+        <p>Auth required except login and health. Missing JWT → 401. Deactivated JWT → 401 <code>ACCOUNT_DISABLED</code>. Wrong role or not owner → 403. Wrong state → 409. Non-concerned viewers are <strong>read-only</strong>.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -855,11 +860,11 @@ frontend/
         <h2>13. Implementation milestones</h2>
         <div class="phases">
           <div class="phase"><strong>Phase 0</strong><div>Foundation: independent Vite frontend + Express backend. Postgres 16 on host port 5434, JWT, layout, seed Admin, Boss, Manager, Buyer.</div></div>
-          <div class="phase"><strong>Phase 1</strong><div>Schema: PurchaseRequest fields including receipt photo columns, <code>closedAt</code>, full status enum. First migration committed. <code>uploads/</code> gitignored.</div></div>
+          <div class="phase"><strong>Phase 1</strong><div>Schema: PurchaseRequest fields including <code>Receipt</code> rows (1–5 photos), <code>closedAt</code>, full status enum. First migration committed. <code>uploads/</code> gitignored.</div></div>
           <div class="phase"><strong>Phase 2</strong><div>RBAC. Concerned-actor actions. Yangon date and time. History timeline. <code>/users</code> for Admin and Boss.</div></div>
           <div class="phase"><strong>Phase 3</strong><div>FSM + reject loops + in-app resubmit notification. Tests: Manager approve lands on Boss, not Ready to Buy. API 409 on illegal jumps.</div></div>
-          <div class="phase"><strong>Phase 4</strong><div>Receipt <strong>photo</strong> upload (multipart + client compress) then variance → CLOSED or MANUAL_REVIEW. Missing/non-image → 422. Within/Over Budget unit tests.</div></div>
-          <div class="phase"><strong>Phase 5</strong><div>Closed-request report from CLOSED rows. CSV export on requests and reports. No cash ledger.</div></div>
+          <div class="phase"><strong>Phase 4</strong><div>Receipt <strong>1–5 photos</strong> (multipart + client compress each) then variance → CLOSED or MANUAL_REVIEW. Missing / too many / non-image → 422. Within/Over Budget unit tests.</div></div>
+          <div class="phase"><strong>Phase 5</strong><div>Closed-request report from CLOSED rows. CSV export on requests and reports.</div></div>
         </div>
         <h3>Definition of done</h3>
         <ul>
@@ -867,9 +872,9 @@ frontend/
           <li>Illegal FSM transitions return 409 on the API (stale or crafted requests). The UI does not offer skip buttons.</li>
           <li>Rejection notifies the Buyer in-app.</li>
           <li>Over-budget never auto-closes.</li>
-          <li>Buyer cannot close Step 6 without a receipt photo; compressed JPEG/WebP is stored via <code>FILE_STORAGE</code> (local dir or Supabase <code>receipts</code>).</li>
-          <li>Closed-request report lists each CLOSED row with budget vs actual. No cash dashboard.</li>
-          <li>Request detail shows a History timeline as <code>9 Sep 2026, 4:12 PM (Yangon)</code>. CSV export works for list and reports for any authenticated user.</li>
+          <li>Buyer cannot close Step 6 without <strong>1–5</strong> receipt photos; compressed JPEG/WebP is stored via <code>FILE_STORAGE</code> (local dir or Supabase <code>receipts</code>). Download names are safe ASCII from the title (or <code>receipt_&lt;id&gt;_NNN</code>); never the device filename.</li>
+          <li>Closed-request report lists each CLOSED row with budget vs actual.</li>
+          <li>Request detail shows a History timeline as <code>9 Sep 2026, 4:12 PM</code>. CSV export works for list and reports for any authenticated user.</li>
           <li>Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated.</li>
           <li>Every role can set and remove their own profile picture; others see it (or initials) in the header, Users, and History. Files live via <code>FILE_STORAGE</code> (local dir or Supabase <code>avatars</code>).</li>
         </ul>
@@ -880,8 +885,9 @@ frontend/
         <ul>
           <li>Restricting report pages to Boss later.</li>
           <li>Employee submitter role (optional later). Do <strong>not</strong> add a <code>FINANCE</code> role — Manager already is the Finance Manager.</li>
-          <li>Email notifications.</li>
-          <li>Browser-local timezone toggle (v1 is Yangon-only with a <code>(Yangon)</code> label).</li>
+          <li>Email notifications and email invites.</li>
+          <li>Hosted first-Admin bootstrap (how the first Admin exists on Render + Supabase). Local seed already creates <code>admin@local.test</code>. Decide this at deploy; do not invent a public register to solve it.</li>
+          <li>Browser-local timezone toggle (v1 is Myanmar time only; Settings states that).</li>
           <li>Render persistent disk for uploads (not planned; use Supabase Storage).</li>
           <li>Moving Postgres off Supabase onto paid Render Postgres (optional later; $7 Starter is API-only).</li>
         </ul>

@@ -9,6 +9,7 @@ import {
   createPurchaseRequestValidators,
   idParamValidators,
   listPurchaseRequestValidators,
+  receiptFileValidators,
   manualReviewValidators,
   patchPurchaseRequestValidators,
   receiptValidators,
@@ -98,17 +99,17 @@ purchaseRequestsRouter.post(
   "/:id/receipt",
   authenticate,
   authorize("BUYER"),
-  receiptUpload.single("receipt"),
+  receiptUpload.array("receipt", 5),
   receiptValidators,
   validate,
   purchaseRequestsController.logReceipt,
 )
 
 purchaseRequestsRouter.get(
-  "/:id/receipt-file",
+  "/:id/receipts/:receiptId/file",
   authenticate,
   authorize(...AUTHENTICATED_ROLES),
-  idParamValidators,
+  receiptFileValidators,
   validate,
   purchaseRequestsController.receiptFile,
 )

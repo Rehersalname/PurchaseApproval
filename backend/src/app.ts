@@ -9,6 +9,9 @@ import { v1Router } from "./routes/v1"
 
 export function createApp() {
   const app = express()
+  if (env.NODE_ENV === "production") {
+    app.set("trust proxy", 1)
+  }
   app.use(helmet())
   app.use(i18nMiddleware)
   app.use(express.json())

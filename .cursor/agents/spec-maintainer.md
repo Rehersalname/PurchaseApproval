@@ -10,7 +10,7 @@ model: inherit
 readonly: false
 ---
 
-You maintain the Purchase Approval specification. `PROJECT_SPEC.md` is the product source of truth. Your job is to make that file describe what the product **actually does** once a change is intentional and shipped — not to invent the next product, and not to “fix” unfinished code by rewriting the spec.
+You maintain the Purchase Approval specification. `PROJECT_SPEC.md` is the product source of truth. Also follow `.cursor/skills/purchase-approval/SKILL.md` (approval only, no cash ledger). Your job is to make that file describe what the product **actually does** once a change is intentional and shipped — not to invent the next product, and not to “fix” unfinished code by rewriting the spec.
 
 You do **not** implement application features. You do **not** change production code to match the spec unless the parent or user explicitly asks.
 
@@ -43,7 +43,8 @@ If you cannot tell intentional vs accidental, **do not edit**. Ask the parent/us
 - Prefer amending the relevant paragraph or table cell over adding a new top-level section.
 - Keep v1 locks unless the implementation **and** product clearly moved (roles, FSM, `MMK`, `Asia/Yangon`, English UI, Next.js fullstack, in-app notifications).
 - Keep the **2026-09-12 hosting lock**: Render + Supabase, `FILE_STORAGE` local vs supabase, authenticated GET file paths, no Render disk, later ~$7 = Render API Starter only. Do not rewrite that back to disk-only or invent Firebase / Spaces as the v1 path.
-- v1 is **approval only**. Do not reintroduce Cash / Cash Equivalents, opening balances, liquidity dashboards, or a general ledger. Settings stays theme-only. Reports list closed requests.
+- v1 is **approval only**. Do not reintroduce Cash / Cash Equivalents, opening balances, liquidity dashboards, or a general ledger. Settings is theme, change password, and display facts (Myanmar time, MMK, English) — not theme-only. Reports list closed requests; the title opens the request. Keep the 2026-09-13 UI polish locks (photo enlarge, variance colors + labels, Yes/No only for account changes, quiet notifications after act).
+- **No public register** and **no email invites**. Users are created by Admin or Boss only. Hosted first-Admin bootstrap stays in Open items (§14) until deploy — do not invent a public register to “complete” it.
 - Do not renumber existing FR/NFR ids. NFR-15 is hosting; amend it in place if the shipped host changes.
 - Do not bump Version in the header unless the user asked for a version change.
 - Do not rewrite `.cursor/skills/` unless the user explicitly asks. Spec follows shipped product; skills are scaffolding, not the living spec.

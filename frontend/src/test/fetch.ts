@@ -29,6 +29,8 @@ export function emptyFinanceReport() {
       totalActual: 0,
       totalBudget: 0,
       overBudgetCount: 0,
+      withinBudgetCount: 0,
+      ongoingCount: 0,
     },
   }
 }

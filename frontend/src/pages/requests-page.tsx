@@ -34,27 +34,19 @@ export function RequestsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [exportError, setExportError] = useState<string | null>(null)
 
-  const filters = useMemo<PurchaseRequestListFilters>(
+  const filters = useMemo(
     () => ({
       status: (searchParams.get("status") as PurchaseRequestStatus | null) ?? "",
-      createdFrom: searchParams.get("createdFrom") ?? "",
-      createdTo: searchParams.get("createdTo") ?? "",
-      updatedFrom: searchParams.get("updatedFrom") ?? "",
-      updatedTo: searchParams.get("updatedTo") ?? "",
-      closedFrom: searchParams.get("closedFrom") ?? "",
-      closedTo: searchParams.get("closedTo") ?? "",
+      from: searchParams.get("from") ?? searchParams.get("createdFrom") ?? "",
+      to: searchParams.get("to") ?? searchParams.get("createdTo") ?? "",
     }),
     [searchParams],
   )
 
   const apiFilters: PurchaseRequestListFilters = {
     status: filters.status || undefined,
-    createdFrom: filters.createdFrom ? yangonLocalToIso(filters.createdFrom) : undefined,
-    createdTo: filters.createdTo ? yangonLocalToIso(filters.createdTo) : undefined,
-    updatedFrom: filters.updatedFrom ? yangonLocalToIso(filters.updatedFrom) : undefined,
-    updatedTo: filters.updatedTo ? yangonLocalToIso(filters.updatedTo) : undefined,
-    closedFrom: filters.closedFrom ? yangonLocalToIso(filters.closedFrom) : undefined,
-    closedTo: filters.closedTo ? yangonLocalToIso(filters.closedTo) : undefined,
+    createdFrom: filters.from ? yangonLocalToIso(filters.from) : undefined,
+    createdTo: filters.to ? yangonLocalToIso(filters.to) : undefined,
   }
 
   const listQuery = usePurchaseRequests(apiFilters)
@@ -63,15 +55,7 @@ export function RequestsPage() {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const next = new URLSearchParams()
-    for (const key of [
-      "status",
-      "createdFrom",
-      "createdTo",
-      "updatedFrom",
-      "updatedTo",
-      "closedFrom",
-      "closedTo",
-    ]) {
+    for (const key of ["status", "from", "to"]) {
       const value = String(data.get(key) ?? "")
       if (value) {
         next.set(key, value)
@@ -88,10 +72,6 @@ export function RequestsPage() {
           status: apiFilters.status,
           createdFrom: apiFilters.createdFrom,
           createdTo: apiFilters.createdTo,
-          updatedFrom: apiFilters.updatedFrom,
-          updatedTo: apiFilters.updatedTo,
-          closedFrom: apiFilters.closedFrom,
-          closedTo: apiFilters.closedTo,
         })}`,
         "purchase-requests.csv",
       )
@@ -135,43 +115,44 @@ export function RequestsPage() {
       ) : null}
 
       <form
-        className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
+        key={searchParams.toString()}
+        className="space-y-3 rounded-xl border bg-card p-4"
         onSubmit={applyFilters}
       >
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="status">{t("requests.status")}</Label>
-          <select
-            id="status"
-            name="status"
-            defaultValue={filters.status ?? ""}
-            className="min-h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-          >
-            <option value="">{t("requests.allStatuses")}</option>
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {t(`status.${status}`)}
-              </option>
-            ))}
-          </select>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FilterDate id="from" label={t("requests.from")} defaultValue={filters.from} />
+          <FilterDate id="to" label={t("requests.to")} defaultValue={filters.to} />
         </div>
-        <FilterDate id="createdFrom" label={t("requests.createdFrom")} defaultValue={filters.createdFrom} />
-        <FilterDate id="createdTo" label={t("requests.createdTo")} defaultValue={filters.createdTo} />
-        <FilterDate id="updatedFrom" label={t("requests.updatedFrom")} defaultValue={filters.updatedFrom} />
-        <FilterDate id="updatedTo" label={t("requests.updatedTo")} defaultValue={filters.updatedTo} />
-        <FilterDate id="closedFrom" label={t("requests.closedFrom")} defaultValue={filters.closedFrom} />
-        <FilterDate id="closedTo" label={t("requests.closedTo")} defaultValue={filters.closedTo} />
-        <div className="flex items-end gap-2">
-          <Button type="submit" className="min-h-10">
-            {t("requests.applyFilters")}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-10"
-            onClick={() => setSearchParams({})}
-          >
-            {t("requests.clearFilters")}
-          </Button>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="status">{t("requests.status")}</Label>
+            <select
+              id="status"
+              name="status"
+              defaultValue={filters.status ?? ""}
+              className="min-h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
+            >
+              <option value="">{t("requests.allStatuses")}</option>
+              {STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {t(`status.${status}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-end gap-2">
+            <Button type="submit" className="min-h-10">
+              {t("requests.applyFilters")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-10"
+              onClick={() => setSearchParams({})}
+            >
+              {t("requests.clearFilters")}
+            </Button>
+          </div>
         </div>
       </form>
 

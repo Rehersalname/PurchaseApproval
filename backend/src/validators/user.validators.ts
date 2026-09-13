@@ -41,6 +41,22 @@ export const patchUserValidators = [
   body("isActive").optional().isBoolean(),
 ]
 
+export const changeOwnPasswordValidators = [
+  body("currentPassword")
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.passwordRequired")),
+  body("newPassword")
+    .isLength({ min: 8 })
+    .withMessage((_value, { req }) => req.t("validation.passwordMin")),
+]
+
+export const resetUserPasswordValidators = [
+  param("id").notEmpty(),
+  body("password")
+    .isLength({ min: 8 })
+    .withMessage((_value, { req }) => req.t("validation.passwordMin")),
+]
+
 export const userIdParamValidators = [param("id").notEmpty()]
 
 export const avatarValidators = [

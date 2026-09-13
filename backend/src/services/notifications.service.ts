@@ -1,4 +1,5 @@
 import type { Prisma, Role } from "@prisma/client"
+import { notificationNeedsAction } from "../domain/notification-needs-action"
 import { prisma } from "../db/prisma"
 import { HttpError } from "../utils/http-error"
 
@@ -48,10 +49,15 @@ export async function notifyRole(
   })
 }
 
-export async function listMyNotifications(userId: string) {
+export async function listMyNotifications(userId: string, role: Role) {
   const items = await prisma.notification.findMany({
     where: { userId },
     orderBy: { createdAt: "desc" },
+    include: {
+      purchaseRequest: {
+        select: { status: true, submitterId: true },
+      },
+    },
   })
   return {
     items: items.map((item) => ({
@@ -62,6 +68,11 @@ export async function listMyNotifications(userId: string) {
       body: item.body,
       readAt: item.readAt ? item.readAt.toISOString() : null,
       createdAt: item.createdAt.toISOString(),
+      needsAction: notificationNeedsAction({
+        type: item.type,
+        request: item.purchaseRequest,
+        user: { id: userId, role },
+      }),
     })),
   }
 }

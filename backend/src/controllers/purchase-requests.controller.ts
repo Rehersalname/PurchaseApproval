@@ -136,12 +136,10 @@ export async function bossReview(req: Request, res: Response, next: NextFunction
 export async function logReceipt(req: Request, res: Response, next: NextFunction) {
   try {
     const data = matchedData(req) as { id: string; amount: number }
-    if (!req.file) {
-      throw new Error("receipt file missing")
-    }
+    const files = Array.isArray(req.files) ? req.files : []
     const result = await purchaseRequestsService.logReceipt(actor(req), data.id, {
       amount: data.amount,
-      file: req.file,
+      files,
     })
     res.status(200).json(result)
   } catch (error) {
@@ -151,11 +149,11 @@ export async function logReceipt(req: Request, res: Response, next: NextFunction
 
 export async function receiptFile(req: Request, res: Response, next: NextFunction) {
   try {
-    const { id } = matchedData(req) as { id: string }
-    const { stream, mimeType, originalName } =
-      await purchaseRequestsService.streamReceiptFile(id)
+    const { id, receiptId } = matchedData(req) as { id: string; receiptId: string }
+    const { stream, mimeType, downloadName } =
+      await purchaseRequestsService.streamReceiptFile(id, receiptId)
     res.setHeader("Content-Type", mimeType)
-    res.setHeader("Content-Disposition", `inline; filename="${originalName}"`)
+    res.setHeader("Content-Disposition", `inline; filename="${downloadName}"`)
     stream.on("error", next)
     stream.pipe(res)
   } catch (error) {

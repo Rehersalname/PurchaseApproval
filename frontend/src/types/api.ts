@@ -23,12 +23,6 @@ export interface User {
   avatarUrl: string | null
 }
 
-export interface RegisterRequest {
-  name: string
-  email: string
-  password: string
-}
-
 export interface LoginRequest {
   email: string
   password: string
@@ -68,6 +62,14 @@ export interface PurchaseRequestEvent {
   actorAvatarUrl: string | null
 }
 
+export interface ReceiptPublic {
+  id: string
+  url: string
+  mimeType: string
+  downloadName: string
+  sortOrder: number
+}
+
 export interface PurchaseRequest {
   id: string
   title: string
@@ -76,9 +78,7 @@ export interface PurchaseRequest {
   amount: number | null
   currency: string
   status: PurchaseRequestStatus
-  receiptUrl: string | null
-  receiptMimeType: string | null
-  receiptOriginalName: string | null
+  receipts: ReceiptPublic[]
   submitterId: string
   submitterName: string
   reviewerNote: string | null
@@ -128,7 +128,7 @@ export interface ReviewDecisionBody {
 
 export interface LogReceiptFormFields {
   amount: number
-  receipt: File
+  receipt: File[]
 }
 
 export interface ManualReviewBody {
@@ -148,6 +148,15 @@ export interface PatchUserBody {
   isActive?: boolean
 }
 
+export interface ChangePasswordBody {
+  currentPassword: string
+  newPassword: string
+}
+
+export interface ResetPasswordBody {
+  password: string
+}
+
 export interface UserListResponse {
   items: User[]
 }
@@ -164,6 +173,7 @@ export interface AppNotification {
   body: string
   readAt: string | null
   createdAt: string
+  needsAction: boolean
 }
 
 export interface NotificationListResponse {
@@ -189,5 +199,7 @@ export interface FinanceReportsResponse {
     totalActual: number
     totalBudget: number
     overBudgetCount: number
+    withinBudgetCount: number
+    ongoingCount: number
   }
 }

@@ -4,7 +4,7 @@ Isolate the Finance Variance Check into a standalone, pure utility function and 
 
 ## Function
 
-File: `src/utils/finance-variance.ts` (FastAPI: `app/utils/finance_variance.py`).
+File: `backend/src/domain/finance-variance.ts`.
 
 No Prisma, no HTTP, no `Date.now()`, no mutation of inputs.
 
@@ -12,13 +12,13 @@ No Prisma, no HTTP, no `Date.now()`, no mutation of inputs.
 export type VarianceResult = "WITHIN_BUDGET" | "OVER_BUDGET"
 
 export interface VarianceInput {
-  estimatedBudget: number
-  actualCost: number
+  budgetAmount: number
+  amount: number
 }
 
 export function checkFinanceVariance(input: VarianceInput): VarianceResult {
-  const estimated = toCents(input.estimatedBudget)
-  const actual = toCents(input.actualCost)
+  const estimated = toCents(input.budgetAmount)
+  const actual = toCents(input.amount)
   return actual <= estimated ? "WITHIN_BUDGET" : "OVER_BUDGET"
 }
 
@@ -35,8 +35,8 @@ function toCents(value: number): number {
 
 Python must implement the **same** rounding (`round(value * 100)` with identical tie behavior — use integer cents via `Decimal` quantize to `0.01` then cents). Document the cents rule in a one-line comment so both hosts stay aligned.
 
-**Within Budget:** `actualCost <= estimatedBudget` (equality is within).  
-**Over Budget:** `actualCost > estimatedBudget`.
+**Within Budget:** `amount <= budgetAmount` (equality is within).  
+**Over Budget:** `amount > budgetAmount`. This only routes approval (close vs Manager manual review). It does not post cash or a ledger.
 
 The receipt **service** is the only caller. Do not duplicate `if (actual > estimated)` in the service.
 

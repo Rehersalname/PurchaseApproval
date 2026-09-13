@@ -1,21 +1,17 @@
 ---
 name: purchase-approval-frontend
 description: >-
-  Scaffolds a Purchase Approval web frontend with Next.js (Static Export) or
-  Vite (React), Tailwind CSS, React Hook Form, TanStack Query (React Query) for
-  API state management and caching, responsive decoupled React components, a
-  default empty layout with header and Home / Profile / Settings pages, JWT
-  register/login with token verification, proper providers, standard tests,
-  React Query loading states for approval queues, receipt photo upload with
-  browser-image-compression, Render static hosting with VITE_API_BASE_URL at
-  build time, and strict TypeScript interfaces for all API payloads. Use when
-  creating this frontend, a Next.js static-export SPA, a Vite React
-  purchase-approval UI, or when the user asks for this stack.
+  Implements and maintains the Purchase Approval Vite React SPA (Tailwind,
+  React Query, RHF, typed API payloads, requests, receipt upload). Use when
+  changing frontend/. This repo is Vite only — not Next.js. Approval only —
+  no cash ledger.
 ---
 
 # Purchase Approval Frontend
 
-This file is a **spec for a future agent**. Follow it to scaffold the app. Do not invent alternate libraries. Do not scaffold in the same turn this skill is only being authored.
+This repo’s SPA is **Vite + React** in `frontend/`. Product locks: [purchase-approval](../purchase-approval/SKILL.md). `PROJECT_SPEC.md` wins. Do not switch this repo to Next.js.
+
+**This repo (shipped):** Header is Home, Requests, Reports, Profile, Settings, Users (Admin/Boss), bell, avatar, Login or Logout — no Register and no `/queues/:name` nav. Settings is theme, change password, and display facts. Click a receipt or profile photo to enlarge. Color only variance lines (green / amber + text). Yes/No confirm only for account changes — not Approve / Reject / receipt / close / theme / draft. Reports title opens the request. After you act, a notification with `needsAction` false is muted and hides Mark as read.
 
 Read supporting files only as needed:
 
@@ -60,14 +56,14 @@ Official sources:
 | Data | `@tanstack/react-query` (`QueryClientProvider`) |
 | HTTP | `fetch` wrapper in `src/lib/api-client.ts` (no axios); `postForm` for receipt photos |
 | Images | `browser-image-compression` for receipt photos (≤ 1 MB / 1920px when the library loads) |
-| Auth | JWT Bearer register/login + `GET /api/v1/auth/me` verification |
+| Auth | JWT Bearer login + `GET /api/v1/auth/me` verification. No public register |
 | Tests | Vitest + jsdom + React Testing Library + jest-dom + user-event |
 
 Build responsive, decoupled React components.
 
 Include a default empty layout with a header and Home, Profile, and Settings pages.
 
-Include standard JWT register/login with token verification.
+Include standard JWT login with token verification. No public register and no email invites. Admin or Boss create users on `/users`.
 
 Implement React Query to handle loading states for the approval queues.
 
@@ -83,7 +79,7 @@ Progress:
 - [ ] Scaffold + Tailwind v4 + TypeScript strict
 - [ ] Providers in the required order
 - [ ] Empty layout + Header + Home / Profile / Settings
-- [ ] JWT register / login / token verification + guards
+- [ ] JWT login / token verification + guards (no `/register`)
 - [ ] Strict API interfaces in src/types/api.ts
 - [ ] Approval queues with React Query pending / error / empty / refetch UI
 - [ ] Buyer receipt photo: compress + multipart `POST .../receipt` (no typed URL)
@@ -115,7 +111,6 @@ src/
     protected-route.tsx
     guest-route.tsx
     login-form.tsx
-    register-form.tsx
     schemas.ts
   features/queues/
     queue-list.tsx            # presentational
@@ -136,7 +131,6 @@ src/
     profile-page.tsx
     settings-page.tsx
     login-page.tsx
-    register-page.tsx
     queues/
       manager-queue-page.tsx
       boss-queue-page.tsx
@@ -147,7 +141,7 @@ src/
     render.tsx
 ```
 
-**Next.js extra** (`src/app/`): `layout.tsx`, `globals.css`, `page.tsx`, `profile/page.tsx`, `settings/page.tsx`, `login/page.tsx`, `register/page.tsx`, `queues/manager/page.tsx`, `queues/boss/page.tsx`, `queues/buyer/page.tsx`, `queues/finance/page.tsx`. Those files are thin wrappers around `src/pages/*`. Root layout wraps `AppProviders` + `AppLayout`.
+**Next.js extra** (`src/app/`): `layout.tsx`, `globals.css`, `page.tsx`, `profile/page.tsx`, `settings/page.tsx`, `login/page.tsx`, `queues/manager/page.tsx`, `queues/boss/page.tsx`, `queues/buyer/page.tsx`, `queues/finance/page.tsx`. Those files are thin wrappers around `src/pages/*`. Root layout wraps `AppProviders` + `AppLayout`. This repo is Vite — do not add `/register`.
 
 **Vite extra**: `src/main.tsx`, `src/index.css`, `src/app/router.tsx`. `AppLayout` uses `<Outlet />`.
 
@@ -174,29 +168,29 @@ Empty shell: `AppLayout` = `Header` + `<main>{children}</main>`. No sidebar, no 
 | --- | --- | --- |
 | `/` | Home | public |
 | `/profile` | Profile | authenticated |
-| `/settings` | Settings | authenticated. Theme for every role. No opening balances. |
+| `/settings` | Settings | authenticated. Theme, change password, display facts. Yes/No before changing password. No opening balances. |
 | `/login` | Login | guest |
-| `/register` | Register | guest |
-| `/queues/manager` | Manager (first-line) queue | role `MANAGER` |
-| `/queues/boss` | Boss queue | role `BOSS` |
-| `/queues/buyer` | Buyer queue | role `BUYER` |
-| `/queues/finance` | Over-budget / manual finance queue | role `MANAGER` (Finance Manager — same person as first-line review) |
+| `/requests` | All requests | authenticated |
+| `/requests/new` | New request | `BUYER` |
+| `/requests/:id` | Request detail. Click a receipt photo to enlarge. Color only variance history lines. | authenticated |
+| `/reports` | Closed-request report. Title opens the request. Variance uses Within / Over labels and colors. | authenticated |
+| `/users` | Users | `ADMIN` or `BOSS` |
 
-Header: app name, nav (Home, Profile, Settings), role-filtered queue links, auth actions (Login + Register, or Logout). **`MANAGER` is the Finance Manager** — show both `/queues/manager` and `/queues/finance`. Do not invent a `FINANCE` role. Responsive: row on `md+`, stacked/wrapped on small screens.
+Header: app name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, current-user avatar, Login or Logout. No Register. Do not invent a `FINANCE` role. Responsive: row on `md+`, stacked/wrapped on small screens. Requests list: Status + From / To (created).
 
-Home / Profile / Settings stay empty on purpose (heading + one-line description). Profile may show `user.name` / `user.email` / `user.role`. Queue pages are the data-heavy surfaces.
+Home / Profile / Settings are real product pages (not empty chrome). Profile: name, email, role, own photo (click to enlarge). Settings: theme, change password (Yes/No first), display facts. Requests, detail, reports, and users are the data-heavy surfaces. Queue URLs from the starter skill are filters, not header links.
 
 ## Auth contract
 
 Align with the backend starter (`/api/v1`):
 
 ```
-POST /api/v1/auth/register  { name, email, password }  → { user, accessToken }
 POST /api/v1/auth/login     { email, password }        → { user, accessToken }
 GET  /api/v1/auth/me        Authorization: Bearer <token>  → { user }
+POST /api/v1/users          { name, email, password, role } → { user }  // ADMIN or BOSS
 ```
 
-`user` is `{ id, name, email, role, isActive }`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. `MANAGER` is the Finance Manager. `ADMIN` is identity-only (users). `BOSS` can also manage users. There is no `FINANCE` or `EMPLOYEE` role in v1. Register creates `BUYER`. Header: Admin and Boss get a Users link (`/users`).
+`user` is `{ id, name, email, role, isActive }`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. `MANAGER` is the Finance Manager. `ADMIN` is identity-only (users). `BOSS` can also manage users. There is no `FINANCE` or `EMPLOYEE` role in v1. There is **no** public register and **no** email invite. Header: Admin and Boss get a Users link (`/users`).
 
 On boot, if a stored token exists, verify it with `/me`. 401 clears the session. Attach `Authorization: Bearer <token>` on every API call after login. Persist the access token in `sessionStorage` (key `accessToken`). Guard `window` (Next prerender + jsdom). Do not add refresh-token machinery unless the user asks. Do not decode JWT for authorization.
 
@@ -205,14 +199,14 @@ On boot, if a stored token exists, verify it with `/me`. 401 clears the session.
 - `npm run build` and `npx vitest run` succeed
 - Next host: `output: "export"` and build emits `out/` (no server features)
 - Unauthenticated `/profile` and `/settings` redirect to `/login`
-- Authenticated `/login` and `/register` redirect to `/`
+- Authenticated `/login` redirects to `/`. There is no `/register` page
 - Wrong-role queue routes redirect to `/`
-- Register and login forms validate with Zod + React Hook Form
+- Login form and Admin/Boss create-user form validate with Zod + React Hook Form
 - Token verification runs on startup via `/me`
 - Each approval queue renders pending, error, empty, and success states via React Query
 - Every API helper is typed with interfaces from `src/types/api.ts`
 - Components that display queue data do not call `fetch` or `useQuery`
-- Buyer logs a receipt as **multipart photo + amount**, not a typed URL; compress runs when `browser-image-compression` is available
+- Buyer logs a receipt as **1–5 multipart photos + one amount**, not a typed URL; compress runs when `browser-image-compression` is available
 - Receipt and avatar previews use authenticated `GET` paths + object URLs. Do not invent public bucket URLs.
 - Hosted SPA (Render static) sets `VITE_API_BASE_URL` to the API origin **at build time**. Local default remains `http://localhost:3000`.
 - Timestamps use `formatYangon` (date and time, `Asia/Yangon`). CSV export downloads are authenticated blobs, not JSON

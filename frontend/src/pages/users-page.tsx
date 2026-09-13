@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PageHeader } from "@/components/page-header"
 import { QueryStatus } from "@/components/query-status"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,7 @@ import { formatYangon } from "@/lib/datetime"
 import type {
   CreateUserBody,
   PatchUserBody,
+  ResetPasswordBody,
   Role,
   User,
   UserListResponse,
@@ -36,6 +38,7 @@ export function UsersPage() {
   const { user: currentUser } = useAuth()
   const queryClient = useQueryClient()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [pendingCreate, setPendingCreate] = useState<CreateUserBody | null>(null)
 
   const usersQuery = useQuery({
     queryKey: queryKeys.users.all,
@@ -63,6 +66,19 @@ export function UsersPage() {
     onError: (error) => {
       setErrorMessage(
         error instanceof ApiError ? error.message : t("users.createFailed"),
+      )
+    },
+  })
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: ({ id, password }: { id: string; password: string }) =>
+      api.post<void, ResetPasswordBody>(`/api/v1/users/${id}/password`, { password }),
+    onSuccess: () => {
+      setErrorMessage(null)
+    },
+    onError: (error) => {
+      setErrorMessage(
+        error instanceof ApiError ? error.message : t("users.passwordResetFailed"),
       )
     },
   })
@@ -102,9 +118,9 @@ export function UsersPage() {
             noValidate
             className="grid gap-3"
             onSubmit={(event) => {
-              void createForm.handleSubmit((values) =>
-                createMutation.mutate(values),
-              )(event)
+              void createForm.handleSubmit((values) => setPendingCreate(values))(
+                event,
+              )
             }}
           >
             <div className="flex flex-col gap-2">
@@ -152,6 +168,23 @@ export function UsersPage() {
               {t("users.create")}
             </Button>
           </form>
+          <ConfirmDialog
+            open={pendingCreate !== null}
+            onOpenChange={(open) => {
+              if (!open) {
+                setPendingCreate(null)
+              }
+            }}
+            title={t("confirm.createUser", {
+              role: pendingCreate ? t(`role.${pendingCreate.role}`) : "",
+            })}
+            pending={createMutation.isPending}
+            onConfirm={() => {
+              if (pendingCreate) {
+                createMutation.mutate(pendingCreate)
+              }
+            }}
+          />
         </CardContent>
       </Card>
 
@@ -174,7 +207,10 @@ export function UsersPage() {
               item={item}
               currentUserId={currentUser?.id}
               onPatch={(body) => patchMutation.mutate({ id: item.id, body })}
-              pending={patchMutation.isPending}
+              onResetPassword={(password) =>
+                resetPasswordMutation.mutateAsync({ id: item.id, password })
+              }
+              pending={patchMutation.isPending || resetPasswordMutation.isPending}
             />
           ))}
         </ul>
@@ -187,15 +223,29 @@ function UserRow({
   item,
   currentUserId,
   onPatch,
+  onResetPassword,
   pending,
 }: {
   item: User
   currentUserId?: string
   onPatch: (body: PatchUserBody) => void
+  onResetPassword: (password: string) => Promise<unknown>
   pending: boolean
 }) {
   const { t } = useTranslation()
+  const [newPassword, setNewPassword] = useState("")
+  const [passwordMessage, setPasswordMessage] = useState<string | null>(null)
+  const [pendingRole, setPendingRole] = useState<Role | null>(null)
+  const [pendingActive, setPendingActive] = useState(false)
+  const [pendingPassword, setPendingPassword] = useState(false)
   const isSelf = item.id === currentUserId
+  const confirmTitle = pendingRole
+    ? t("confirm.changeRole", { role: t(`role.${pendingRole}`) })
+    : pendingActive
+      ? item.isActive
+        ? t("confirm.deactivateUser")
+        : t("confirm.activateUser")
+      : t("confirm.setPassword")
 
   return (
     <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -222,7 +272,7 @@ function UserRow({
             if (isSelf) {
               return
             }
-            onPatch({ role: event.target.value as Role })
+            setPendingRole(event.target.value as Role)
           }}
         >
           {ROLES.map((role) => (
@@ -240,11 +290,79 @@ function UserRow({
             if (isSelf) {
               return
             }
-            onPatch({ isActive: !item.isActive })
+            setPendingActive(true)
           }}
         >
           {item.isActive ? t("users.deactivate") : t("users.activate")}
         </Button>
+        {isSelf ? null : (
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (newPassword.length < 8) {
+                return
+              }
+              setPendingPassword(true)
+            }}
+          >
+            <label className="sr-only" htmlFor={`password-${item.id}`}>
+              {t("users.newPassword")}
+            </label>
+            <Input
+              id={`password-${item.id}`}
+              type="password"
+              className="min-h-10 w-40"
+              placeholder={t("users.newPassword")}
+              value={newPassword}
+              onChange={(event) => {
+                setNewPassword(event.target.value)
+                setPasswordMessage(null)
+              }}
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              className="min-h-10"
+              disabled={pending || newPassword.length < 8}
+            >
+              {t("users.setPassword")}
+            </Button>
+            {passwordMessage ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {passwordMessage}
+              </p>
+            ) : null}
+          </form>
+        )}
+        <ConfirmDialog
+          open={pendingRole !== null || pendingActive || pendingPassword}
+          onOpenChange={(open) => {
+            if (!open) {
+              setPendingRole(null)
+              setPendingActive(false)
+              setPendingPassword(false)
+            }
+          }}
+          title={confirmTitle}
+          pending={pending}
+          onConfirm={() => {
+            if (pendingRole) {
+              onPatch({ role: pendingRole })
+              return
+            }
+            if (pendingActive) {
+              onPatch({ isActive: !item.isActive })
+              return
+            }
+            if (pendingPassword) {
+              void onResetPassword(newPassword).then(() => {
+                setNewPassword("")
+                setPasswordMessage(t("users.passwordReset"))
+              })
+            }
+          }}
+        />
       </div>
     </li>
   )

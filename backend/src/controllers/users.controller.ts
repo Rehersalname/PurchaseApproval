@@ -46,6 +46,26 @@ export async function patch(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export async function changeOwnPassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as { currentPassword: string; newPassword: string }
+    await usersService.changeOwnPassword(req.userId as string, data)
+    res.status(204).send()
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function resetPassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as { id: string; password: string }
+    await usersService.resetUserPassword(req.userId as string, data.id, data.password)
+    res.status(204).send()
+  } catch (error) {
+    next(error)
+  }
+}
+
 export async function uploadAvatar(req: Request, res: Response, next: NextFunction) {
   try {
     if (!req.file) {

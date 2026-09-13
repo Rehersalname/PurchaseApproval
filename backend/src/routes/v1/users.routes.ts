@@ -8,8 +8,10 @@ import { validate } from "../../middleware/validate"
 import { AUTHENTICATED_ROLES } from "../../types/role"
 import {
   avatarValidators,
+  changeOwnPasswordValidators,
   createUserValidators,
   patchUserValidators,
+  resetUserPasswordValidators,
   userIdParamValidators,
 } from "../../validators/user.validators"
 
@@ -34,6 +36,25 @@ usersRouter.post(
   createUserValidators,
   validate,
   usersController.create,
+)
+
+usersRouter.post(
+  "/me/password",
+  authenticate,
+  authorize(...AUTHENTICATED_ROLES),
+  exclusiveUserAction("password"),
+  changeOwnPasswordValidators,
+  validate,
+  usersController.changeOwnPassword,
+)
+
+usersRouter.post(
+  "/:id/password",
+  authenticate,
+  authorize("ADMIN", "BOSS"),
+  resetUserPasswordValidators,
+  validate,
+  usersController.resetPassword,
 )
 
 usersRouter.post(

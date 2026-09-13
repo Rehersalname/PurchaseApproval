@@ -54,13 +54,13 @@ function jsonResponse(data: unknown, status = 200) {
 
 ### `src/lib/datetime.test.ts`
 
-- A known UTC instant formats with date, time, and ` (Yangon)`
+- A known UTC instant formats with date and time (`9 Sep 2026, 4:12 PM`), no `(Yangon)` suffix
 - Uses `Asia/Yangon` (spot-check offset vs UTC); does not follow the machine local zone
 
 ### `src/features/auth/schemas.test.ts`
 
 - Login rejects empty email / invalid email
-- Register rejects password shorter than 8
+- Create-user schema rejects password shorter than 8
 - Valid payloads parse
 
 ### `src/features/auth/login-form.test.tsx`
@@ -68,12 +68,6 @@ function jsonResponse(data: unknown, status = 200) {
 - Renders email + password fields and submit
 - Submit empty → validation messages visible
 - Successful login calls `POST /api/v1/auth/login` with JSON body and lands on `/`
-
-### `src/features/auth/register-form.test.tsx`
-
-- Renders name, email, password
-- Short password shows a min-length message
-- Successful register calls `POST /api/v1/auth/register`
 
 ### `src/features/auth/auth-provider.test.tsx`
 
@@ -92,11 +86,13 @@ function jsonResponse(data: unknown, status = 200) {
 
 ### `src/components/layout/header.test.tsx`
 
-- Shows Home, Profile, Settings links
-- Logged out: Login + Register
-- Logged in as `BUYER`: Logout + buyer queue, **no** manager/boss/finance queue links
-- Logged in as `MANAGER`: Manager queue **and** finance (over-budget) queue; not Boss/Buyer; **no** Users link
-- Logged in as `BOSS` or `ADMIN`: Users link; Admin has **no** manager/boss/buyer queue action links beyond read-only requests if those routes exist
+- Shows Home, Requests, Reports, Profile, Settings links
+- Logged out: Login only — **no** Register
+- Logged in as `BUYER`: Logout; **no** Users; no `/queues/:name` links
+- Logged in as `MANAGER`: **no** Users
+- Logged in as `BOSS` or `ADMIN`: Users link
+- Logout opens Yes/No (`Log out?`) and does not sign out on No
+- Notification badge counts `needsAction` only; a done item has Open request and no Mark as read
 
 ### `src/components/query-status.test.tsx`
 
@@ -119,8 +115,20 @@ function jsonResponse(data: unknown, status = 200) {
 
 ### `src/pages/settings-page.test.tsx`
 
-- Authenticated users see Settings / theme
+- Authenticated users see Settings, theme, change password, and display facts (Myanmar time, MMK, English)
+- Change password opens Yes/No before `POST /users/me/password`
 - No Cash / Cash Equivalents fields; do not call `/finance/accounts`
+
+### `src/pages/reports-page.test.tsx`
+
+- Cards: closed, ongoing, over-budget closes, within-budget closes — not cash totals
+- Each title is a link to `/requests/:id`
+- Variance column shows Within budget / Over budget labels
+
+### `src/pages/users-page.test.tsx`
+
+- Admin/Boss see Users; Buyer/Manager redirect
+- Create user opens Yes/No (`Create this Buyer account?`) before `POST /users`
 
 ## Scripts
 
