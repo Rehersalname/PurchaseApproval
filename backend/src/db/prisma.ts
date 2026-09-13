@@ -2,26 +2,20 @@ import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { Pool } from "pg"
 import { env } from "../config/env"
+import { pgSslConfig } from "./pg-ssl"
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient
   pool?: Pool
 }
 
-function needsSsl(databaseUrl: string): boolean {
-  return (
-    env.NODE_ENV === "production" ||
-    /supabase\.(co|com)/i.test(databaseUrl) ||
-    /sslmode=require/i.test(databaseUrl)
-  )
-}
-
 function createPrisma(): PrismaClient {
+  const ssl = pgSslConfig(env.DATABASE_URL, env.NODE_ENV)
   const pool =
     globalForPrisma.pool ??
     new Pool({
       connectionString: env.DATABASE_URL,
-      ...(needsSsl(env.DATABASE_URL) ? { ssl: { rejectUnauthorized: true } } : {}),
+      ...(ssl ? { ssl } : {}),
     })
   if (env.NODE_ENV !== "production") {
     globalForPrisma.pool = pool
