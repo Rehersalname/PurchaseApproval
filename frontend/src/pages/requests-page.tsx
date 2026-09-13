@@ -34,17 +34,22 @@ export function RequestsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [exportError, setExportError] = useState<string | null>(null)
 
-  const filters = useMemo(
-    () => ({
-      status: (searchParams.get("status") as PurchaseRequestStatus | null) ?? "",
+  const filters = useMemo(() => {
+    const rawStatus = searchParams.get("status") ?? ""
+    const status: PurchaseRequestStatus | "" = STATUSES.includes(
+      rawStatus as PurchaseRequestStatus,
+    )
+      ? (rawStatus as PurchaseRequestStatus)
+      : ""
+    return {
+      status,
       from: searchParams.get("from") ?? searchParams.get("createdFrom") ?? "",
       to: searchParams.get("to") ?? searchParams.get("createdTo") ?? "",
-    }),
-    [searchParams],
-  )
+    }
+  }, [searchParams])
 
   const apiFilters: PurchaseRequestListFilters = {
-    status: filters.status || undefined,
+    status: filters.status === "" ? undefined : filters.status,
     createdFrom: filters.from ? yangonLocalToIso(filters.from) : undefined,
     createdTo: filters.to ? yangonLocalToIso(filters.to) : undefined,
   }

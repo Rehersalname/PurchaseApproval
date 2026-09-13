@@ -8,7 +8,8 @@ services:
     runtime: node
     plan: free
     rootDir: backend
-    buildCommand: npx prisma generate && npm run build
+    # NODE_ENV=production would skip devDependencies (typescript) without --include=dev.
+    buildCommand: npm install --include=dev && npx prisma generate && npm run build
     startCommand: npx prisma migrate deploy && npm start
     healthCheckPath: /health
     envVars:
@@ -39,7 +40,7 @@ services:
     name: purchase-approval-web
     runtime: static
     rootDir: frontend
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     staticPublishPath: ./dist
     routes:
       - type: rewrite
