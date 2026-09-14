@@ -14,7 +14,7 @@ Scaffolding skills for this product live in this repo: `.cursor/skills/purchase-
 Clarifications locked with the product owner (2026-09-09):
 
 - v1 roles are **Buyer, Manager, Boss, Admin**. One `MANAGER` role owns first review and over-budget close. Employee may be added later as a submitter; do not add a fifth role.
-- **ADMIN** manages users (create, set one role, deactivate) so a Boss user-admin mistake can be fixed. **BOSS can do the same user-admin actions.** Admin is **not** a super-approver: Admin never Approve/Reject, never logs receipts, never closes over-budget.
+- **ADMIN** manages users (create, set one role, deactivate, delete) so a Boss user-admin mistake can be fixed. **BOSS can do the same user-admin actions.** Admin is **not** a super-approver: Admin never Approve/Reject, never logs receipts, never closes over-budget.
 - The persisted FSM uses the **full flowchart** status set (including `SUBMITTED`, `VARIANCE_REVIEW`, `MANUAL_REVIEW`).
 - `budgetAmount` is the approved budget; `amount` is actual spend, set when the Buyer logs the receipt.
 - Architecture: **two independent apps** — `frontend/` (Vite + React SPA) and `backend/` (Express 5 + Prisma + PostgreSQL). Separate `package.json` and dependencies. No npm/pnpm/yarn workspaces, Turborepo, or Nx. The SPA calls `/api/v1` on the API origin (`VITE_API_BASE_URL`).
@@ -33,7 +33,7 @@ Clarifications locked with the product owner (2026-09-09):
 - **Profile pictures (2026-09-11):** every role may upload, replace, and remove **their own** profile photo. Nobody sets another user’s picture (not even Admin/Boss). Optional; initials fallback when missing. Same MIME/size rules as receipts.
 - **Hosting and file storage (2026-09-12):** demo host is **Render** (static SPA + Express web service) + **Supabase** (Postgres + private Storage). `FILE_STORAGE=local` writes `uploads/receipts/` and `uploads/avatars/` (gitignored) for local/test. Hosted demo sets `FILE_STORAGE=supabase` (private buckets `receipts` / `avatars`). Public JSON still exposes authenticated GET paths only — never a public bucket URL, never `public/`. Do not attach a Render persistent disk. Planned paid step: Render API **Starter (~$7/mo)** so the API does not sleep; keep Supabase for Postgres and photos. Optional `.do/app.yaml` is an alternate host, not the demo default.
 - **Settings and reports (2026-09-12):** Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports cards: closed in period, ongoing (open now), over-budget closes, within-budget closes. Variance is an **approval routing** check (within budget → close; over budget → Manager manual review).
-- **UI polish (2026-09-13):** Click a receipt or profile photo to enlarge (overlay; Esc or click outside; next/prev when several receipts). Color only variance lines — green **Within budget**, amber **Over budget** — with the text label so color is not the only cue. Yes/No confirm only for account changes (logout, create user, change role, activate/deactivate, change or set password). Not for Approve / Reject, receipt log, close, theme, or save draft. Reports title opens the request. After you act, a notification with `needsAction` false is muted, not highlighted, and hides Mark as read. Open request stays.
+- **UI polish (2026-09-13):** Click a receipt or profile photo to enlarge (overlay; Esc or click outside; next/prev when several receipts). Color only variance lines — green **Within budget**, amber **Over budget** — with the text label so color is not the only cue. Yes/No confirm only for account changes (logout, create user, change role, activate/deactivate, delete user, change or set password). Not for Approve / Reject, receipt log, close, theme, or save draft. Reports title opens the request. After you act, a notification with `needsAction` false is muted, not highlighted, and hides Mark as read. Open request stays.
 - **No public register (2026-09-12):** there is no `/register` page and no `POST /auth/register`. Only **Admin or Boss** create users on `/users` (`POST /api/v1/users`), including Buyers. No email invites. Local seed creates the first Admin. Hosted first-Admin bootstrap is deferred until deploy (see §14).
 
 ---
@@ -105,8 +105,8 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 | --- | --- | --- | --- |
 | `BUYER` | Yes | Buyer | Create/edit/submit only in `SUBMITTED`; receipt only in `APPROVED_READY`. Otherwise read-only. |
 | `MANAGER` | Yes | **Manager** | Approve/reject only in `PENDING_MANAGER`; close only in `MANUAL_REVIEW`. Otherwise read-only. **Cannot** manage users. |
-| `BOSS` | Yes | Boss | Approve/reject only in `PENDING_BOSS`. **Also** user-admin (same as Admin): create users, set role, deactivate. |
-| `ADMIN` | Yes | Admin | User-admin only: create users, set one role, deactivate (fallback if Boss assigned the wrong person/role). **Read-only** on purchase requests. Never a concerned actor. |
+| `BOSS` | Yes | Boss | Approve/reject only in `PENDING_BOSS`. **Also** user-admin (same as Admin): create users, set role, deactivate, delete. |
+| `ADMIN` | Yes | Admin | User-admin only: create users, set one role, deactivate, delete (fallback if Boss assigned the wrong person/role). **Read-only** on purchase requests. Never a concerned actor. |
 | `EMPLOYEE` | No (later) | Employee | Would take over submit/resubmit from Buyer |
 
 `MANAGER` in the database **is** Manager. There is no extra role.
@@ -242,9 +242,10 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - Purpose: **only** way to add users in v1 (any role, including Buyer). Also **correct a Boss mistake** (wrong role, wrong person) without letting Admin approve purchases. No public register. No email invite.
 - `GET /api/v1/users` — list users (`id`, `name`, `email`, `role`, `isActive`, `createdAt`, `avatarUrl`). Never `passwordHash`.
 - `POST /api/v1/users` — `{ name, email, password, role }` where `role` is `BUYER | MANAGER | BOSS | ADMIN`.
-- `PATCH /api/v1/users/:id` — `{ name?, role?, isActive? }`. Deactivate instead of delete.
+- `PATCH /api/v1/users/:id` — `{ name?, role?, isActive? }`. Deactivate to keep purchase history.
+- `DELETE /api/v1/users/:id` — **204**. Only when the user has **no** submitted requests and **no** history events. Otherwise `409 USER_HAS_HISTORY` (deactivate instead).
 - `POST /api/v1/users/:id/password` — `{ password }` min 8. Admin/Boss set a new password for someone who is locked out. **403** if the target is self (use Settings).
-- Forbidden: change **own** role; deactivate **self**; deactivate the **last remaining active ADMIN** (`409 LAST_ADMIN`).
+- Forbidden: change **own** role; deactivate **self**; delete **self**; deactivate or delete the **last remaining active ADMIN** (`409 LAST_ADMIN`).
 - Admin is **never** a concerned actor. Wrong-role review endpoints → 403.
 - UI: `/users` for Admin and Boss only. Header link “Users”.
 - User JSON includes `avatarUrl` (authenticated GET path or `null`). List/create/patch never accept a typed avatar URL.
@@ -374,6 +375,7 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | GET | `/users` | JWT | `ADMIN` or `BOSS` |
 | POST | `/users` | JWT | `ADMIN` or `BOSS` `{ name, email, password, role }` |
 | PATCH | `/users/:id` | JWT | `ADMIN` or `BOSS` `{ name?, role?, isActive? }` |
+| DELETE | `/users/:id` | JWT | `ADMIN` or `BOSS` → **204**. Not self. Last active Admin → `409 LAST_ADMIN`. Purchase history → `409 USER_HAS_HISTORY` |
 | POST | `/users/me/password` | JWT | Any role. `{ currentPassword, newPassword }` → **204** |
 | POST | `/users/:id/password` | JWT | `ADMIN` or `BOSS` `{ password }` → **204**. Not self |
 | POST | `/users/me/avatar` | JWT | Any role. Multipart file `avatar` → `{ user }` |
@@ -422,7 +424,7 @@ Stack: Vite + React 19 SPA (`frontend/`), Tailwind CSS v4, shadcn/ui, React Hook
 | `/login` | JWT login. No `/register`. |
 | `/profile` | Name, email, role (read-only role), **own** profile picture upload/replace/remove |
 | `/settings` | Theme, change password, and display facts (Myanmar time, MMK, English). |
-| `/users` | User list (avatar + name) + create/edit role / deactivate. **`ADMIN` or `BOSS` only.** |
+| `/users` | User list (avatar + name) + create/edit role / deactivate / delete. **`ADMIN` or `BOSS` only.** |
 | `/requests` | Table/list of all requests; filters (Status + From / To on **created**); **Export CSV**; row actions **only for the concerned actor**. Columns include created, updated, closed (date and time). |
 | `/requests/new` | RHF: title, description, `budgetAmount`; currency defaults to `MMK` (Myanmar Kyat); save draft or submit |
 | `/requests/[id]` | Detail + **History timeline** (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise **read-only**. Buyer in `APPROVED_READY`: RHF amount + **1–5** photos with compress + previews. After log, a gallery of stored receipts. Click a photo to enlarge. |
@@ -436,7 +438,7 @@ If the UI is stale (status changed after the page loaded), a click still hits th
 
 Receipt form (Buyer, `APPROVED_READY`): React Hook Form — `amount` number + **multiple** file input (1–5). Run compress in `src/lib/compress-receipt.ts` on **each** file before `FormData` submit. Show a thumbnail per file and “Compressing photo…”. Click a thumbnail (or a stored receipt / profile photo) to enlarge; Esc or click outside closes. Several receipts: next/prev. Detail view shows the gallery via `GET .../receipts/:receiptId/file`. **Locked:** fetch each file with `Authorization` and `URL.createObjectURL` for `<img src>`.
 
-Yes/No confirm (accessible dialog, not `window.confirm`) only for **account changes**: logout, create user, change role, activate/deactivate, change own password, set someone else’s password. Do **not** confirm Approve, Reject, log receipt, close, theme, or save draft.
+Yes/No confirm (accessible dialog, not `window.confirm`) only for **account changes**: logout, create user, change role, activate/deactivate, delete user, change own password, set someone else’s password. Do **not** confirm Approve, Reject, log receipt, close, theme, or save draft.
 
 ### 9.4 Reports UI
 
@@ -522,7 +524,7 @@ Authentication required except login and health.
 | Manual review close | No | Yes | No | No |
 | View closed-request reports | Yes | Yes | Yes | Yes |
 | Export CSV (list or reports) | Yes | Yes | Yes | Yes |
-| Create / list / patch users | No | No | Yes | Yes |
+| Create / list / patch / delete users | No | No | Yes | Yes |
 | Own profile picture upload / remove | Yes | Yes | Yes | Yes |
 
 “See all, act only when concerned” is the v1 visibility rule. On a given request, non-concerned users are **read-only**. Role checks are **server-side** on every mutating endpoint. Missing JWT → 401. Wrong role or not owner → 403. Wrong state → 409.
@@ -613,7 +615,7 @@ The same domain names (`checkVariance`, status enums, `/api/v1` shapes) must mat
 - RBAC helpers on every mutating route.
 - Requests list/detail for all roles; **Approve / Reject only for the concerned actor**; everyone else read-only.
 - List/detail show created, updated, closed as **date and time** (`Asia/Yangon`). Detail **History** timeline from `events`.
-- `/users` for Admin and Boss; tests: Manager 403 on user create; cannot deactivate last Admin; cannot change own role.
+- `/users` for Admin and Boss; tests: Manager 403 on user create; cannot deactivate or delete last Admin; cannot change own role; cannot delete a user who has purchase history.
 - Unit tests: one role per user; Buyer cannot manager-review; Admin cannot boss-review.
 
 ### Phase 3 — Approval logic and rejection loops
@@ -644,7 +646,7 @@ The same domain names (`checkVariance`, status enums, `/api/v1` shapes) must mat
 - Buyer cannot close Step 6 without **1–5** receipt photos; compressed JPEG/WebP is stored via `FILE_STORAGE` (local dir or Supabase `receipts`). Download names are safe ASCII from the title (or `receipt_<id>_NNN`); never the device filename.
 - Closed-request report lists each `CLOSED` row with budget vs actual.
 - Request detail shows a History timeline with date and time (`9 Sep 2026, 4:12 PM`). CSV export works for list and reports for any authenticated user.
-- Admin and Boss can create users (the only way to add accounts); Admin cannot Approve/Reject; last Admin cannot be deactivated. No public register.
+- Admin and Boss can create users (the only way to add accounts); Admin cannot Approve/Reject; last Admin cannot be deactivated or deleted. No public register.
 - Every role can set and remove their own profile picture; others see it (or initials) in the header, `/users`, and History. Files live via `FILE_STORAGE` (local dir or Supabase `avatars`).
 
 ---

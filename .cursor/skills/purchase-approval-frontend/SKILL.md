@@ -188,6 +188,7 @@ Align with the backend starter (`/api/v1`):
 POST /api/v1/auth/login     { email, password }        → { user, accessToken }
 GET  /api/v1/auth/me        Authorization: Bearer <token>  → { user }
 POST /api/v1/users          { name, email, password, role } → { user }  // ADMIN or BOSS
+DELETE /api/v1/users/:id    ADMIN or BOSS → 204
 ```
 
 `user` is `{ id, name, email, role, isActive }`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. `ADMIN` is identity-only (users). `BOSS` can also manage users. There is no fifth role and no `EMPLOYEE` role in v1. There is **no** public register and **no** email invite. Header: Admin and Boss get a Users link (`/users`).

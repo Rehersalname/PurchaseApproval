@@ -93,3 +93,12 @@ usersRouter.patch(
   validate,
   usersController.patch,
 )
+
+usersRouter.delete(
+  "/:id",
+  authenticate,
+  authorize("ADMIN", "BOSS"),
+  userIdParamValidators,
+  validate,
+  usersController.remove,
+)

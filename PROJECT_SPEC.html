@@ -426,7 +426,7 @@
           <article class="card"><h3>Date &amp; time</h3><p>Everyone sees Myanmar time: <code>9 Sep 2026, 4:12 PM</code> — including people abroad. Date and time always. Settings states that times are Myanmar time. No browser-local zone in v1.</p></article>
           <article class="card"><h3>Language</h3><p>English only. No language toggle and no extra locales.</p></article>
           <article class="card"><h3>Settings and reports</h3><p>Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports cards: closed in period, ongoing (open now), over-budget closes, within-budget closes. Variance is an approval routing check (within budget → close; over budget → Manager manual review). Reports title opens the request.</p></article>
-          <article class="card"><h3>UI polish</h3><p>Click a receipt or profile photo to enlarge (Esc or click outside; next/prev when several). Color only variance lines (green Within budget, amber Over budget) plus the text label. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, passwords) — not Approve, Reject, receipt, close, theme, or draft. After you act, a notification with <code>needsAction</code> false is muted and hides Mark as read.</p></article>
+          <article class="card"><h3>UI polish</h3><p>Click a receipt or profile photo to enlarge (Esc or click outside; next/prev when several). Color only variance lines (green Within budget, amber Over budget) plus the text label. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, delete user, passwords) — not Approve, Reject, receipt, close, theme, or draft. After you act, a notification with <code>needsAction</code> false is muted and hides Mark as read.</p></article>
           <article class="card"><h3>No public register</h3><p>No <code>/register</code> and no <code>POST /auth/register</code>. Only Admin or Boss create users (including Buyers). No email invites. Local seed has the first Admin. Hosted first-Admin is deferred until deploy.</p></article>
         </div>
       </section>
@@ -511,7 +511,7 @@
           <article class="card role">
             <span class="badge">v1 · Admin</span>
             <h3>ADMIN</h3>
-            <p>User-admin only: create users, set one role, deactivate (fallback if Boss assigned the wrong person). Read-only on purchase requests. Never Approve / Reject.</p>
+            <p>User-admin only: create users, set one role, deactivate, or delete (fallback if Boss assigned the wrong person). Read-only on purchase requests. Never Approve / Reject.</p>
           </article>
           <article class="card role later">
             <span class="badge later">Later</span>
@@ -589,7 +589,7 @@
         <p>Any authenticated user. <code>GET /purchase-requests/export</code> (same filters as list) and <code>GET /reports/export</code> (same period as reports). UTF-8 BOM. Amounts in <code>MMK</code>. Timestamps use the Yangon display string. No Excel or PDF in v1. UI: Export CSV on <code>/requests</code> and <code>/reports</code>.</p>
 
         <h3>FR-15 User administration</h3>
-        <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). <strong>Only</strong> way to add users in v1, including Buyers. No public register. No email invite. Correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code>, <code>PATCH /users/:id</code> (<code>isActive</code>), <code>POST /users/:id/password</code> (not self). Cannot change own role, deactivate self, or deactivate the last active Admin (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>. User JSON includes <code>avatarUrl</code>.</p>
+        <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). <strong>Only</strong> way to add users in v1, including Buyers. No public register. No email invite. Correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code>, <code>PATCH /users/:id</code> (<code>isActive</code>), <code>DELETE /users/:id</code> (204; <code>409 USER_HAS_HISTORY</code> if they have purchase history), <code>POST /users/:id/password</code> (not self). Cannot change own role, deactivate or delete self, or remove the last active Admin (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>. User JSON includes <code>avatarUrl</code>.</p>
 
         <h3>FR-16 Profile pictures</h3>
         <ul>
@@ -686,6 +686,7 @@
               <tr><td>GET</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
               <tr><td>POST</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
               <tr><td>PATCH</td><td><code>/users/:id</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
+              <tr><td>DELETE</td><td><code>/users/:id</code></td><td>JWT</td><td>ADMIN or BOSS → 204. Not self. Last Admin → 409 LAST_ADMIN. History → 409 USER_HAS_HISTORY</td></tr>
               <tr><td>POST</td><td><code>/users/me/password</code></td><td>JWT</td><td>Any. Change own password → 204</td></tr>
               <tr><td>POST</td><td><code>/users/:id/password</code></td><td>JWT</td><td>ADMIN or BOSS. Not self → 204</td></tr>
               <tr><td>POST</td><td><code>/users/me/avatar</code></td><td>JWT</td><td>Any role. Multipart file <code>avatar</code> → <code>{ user }</code></td></tr>
@@ -875,7 +876,7 @@ frontend/
           <li>Buyer cannot close Step 6 without <strong>1–5</strong> receipt photos; compressed JPEG/WebP is stored via <code>FILE_STORAGE</code> (local dir or Supabase <code>receipts</code>). Download names are safe ASCII from the title (or <code>receipt_&lt;id&gt;_NNN</code>); never the device filename.</li>
           <li>Closed-request report lists each CLOSED row with budget vs actual.</li>
           <li>Request detail shows a History timeline as <code>9 Sep 2026, 4:12 PM</code>. CSV export works for list and reports for any authenticated user.</li>
-          <li>Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated.</li>
+          <li>Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated or deleted.</li>
           <li>Every role can set and remove their own profile picture; others see it (or initials) in the header, Users, and History. Files live via <code>FILE_STORAGE</code> (local dir or Supabase <code>avatars</code>).</li>
         </ul>
       </section>

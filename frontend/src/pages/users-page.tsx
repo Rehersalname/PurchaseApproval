@@ -97,6 +97,19 @@ export function UsersPage() {
     },
   })
 
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/api/v1/users/${id}`),
+    onSuccess: async () => {
+      setErrorMessage(null)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.users.all })
+    },
+    onError: (error) => {
+      setErrorMessage(
+        error instanceof ApiError ? error.message : t("users.deleteFailed"),
+      )
+    },
+  })
+
   const items = usersQuery.data?.items ?? []
 
   return (
@@ -207,10 +220,15 @@ export function UsersPage() {
               item={item}
               currentUserId={currentUser?.id}
               onPatch={(body) => patchMutation.mutate({ id: item.id, body })}
+              onDelete={() => deleteMutation.mutate(item.id)}
               onResetPassword={(password) =>
                 resetPasswordMutation.mutateAsync({ id: item.id, password })
               }
-              pending={patchMutation.isPending || resetPasswordMutation.isPending}
+              pending={
+                patchMutation.isPending ||
+                resetPasswordMutation.isPending ||
+                deleteMutation.isPending
+              }
             />
           ))}
         </ul>
@@ -223,12 +241,14 @@ function UserRow({
   item,
   currentUserId,
   onPatch,
+  onDelete,
   onResetPassword,
   pending,
 }: {
   item: User
   currentUserId?: string
   onPatch: (body: PatchUserBody) => void
+  onDelete: () => void
   onResetPassword: (password: string) => Promise<unknown>
   pending: boolean
 }) {
@@ -238,14 +258,17 @@ function UserRow({
   const [pendingRole, setPendingRole] = useState<Role | null>(null)
   const [pendingActive, setPendingActive] = useState(false)
   const [pendingPassword, setPendingPassword] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState(false)
   const isSelf = item.id === currentUserId
-  const confirmTitle = pendingRole
-    ? t("confirm.changeRole", { role: t(`role.${pendingRole}`) })
-    : pendingActive
-      ? item.isActive
-        ? t("confirm.deactivateUser")
-        : t("confirm.activateUser")
-      : t("confirm.setPassword")
+  const confirmTitle = pendingDelete
+    ? t("confirm.deleteUser")
+    : pendingRole
+      ? t("confirm.changeRole", { role: t(`role.${pendingRole}`) })
+      : pendingActive
+        ? item.isActive
+          ? t("confirm.deactivateUser")
+          : t("confirm.activateUser")
+        : t("confirm.setPassword")
 
   return (
     <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -296,6 +319,19 @@ function UserRow({
           {item.isActive ? t("users.deactivate") : t("users.activate")}
         </Button>
         {isSelf ? null : (
+          <Button
+            type="button"
+            variant="destructive"
+            className="min-h-10"
+            disabled={pending}
+            onClick={() => {
+              setPendingDelete(true)
+            }}
+          >
+            {t("users.delete")}
+          </Button>
+        )}
+        {isSelf ? null : (
           <form
             className="flex flex-wrap items-center gap-2"
             onSubmit={(event) => {
@@ -336,17 +372,27 @@ function UserRow({
           </form>
         )}
         <ConfirmDialog
-          open={pendingRole !== null || pendingActive || pendingPassword}
+          open={
+            pendingRole !== null ||
+            pendingActive ||
+            pendingPassword ||
+            pendingDelete
+          }
           onOpenChange={(open) => {
             if (!open) {
               setPendingRole(null)
               setPendingActive(false)
               setPendingPassword(false)
+              setPendingDelete(false)
             }
           }}
           title={confirmTitle}
           pending={pending}
           onConfirm={() => {
+            if (pendingDelete) {
+              onDelete()
+              return
+            }
             if (pendingRole) {
               onPatch({ role: pendingRole })
               return

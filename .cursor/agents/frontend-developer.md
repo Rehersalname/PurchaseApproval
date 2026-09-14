@@ -41,7 +41,7 @@ You implement **UI only**. Do not change Prisma, Route Handlers, or `PROJECT_SPE
 | Money / time / copy | `MMK` via `Intl.NumberFormat("en", { style: "currency", currency: "MMK" })`. `formatYangon` date **and** time, `Asia/Yangon`. English only, `lang="en"`. |
 | API origin | Local: `VITE_API_BASE_URL=http://localhost:3000`. Render static: set the API origin at **build** time. Fetch receipt/avatar bytes with `Authorization` + object URL. Do not invent public bucket URLs or put Supabase keys in the SPA. |
 | Settings | Theme, change password, and display facts (Myanmar time, MMK, English) for any authenticated user. Yes/No before changing password. No opening cash / equivalents fields and no cash-account API fetch. |
-| UI locks | Click a receipt or profile photo to enlarge (Esc / click outside). Color only variance lines (green Within budget, amber Over budget) plus the text. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, passwords) — not Approve / Reject / receipt / close / theme / draft. Reports title opens the request. After you act (`needsAction` false): muted, no highlight, hide Mark as read. |
+| UI locks | Click a receipt or profile photo to enlarge (Esc / click outside). Color only variance lines (green Within budget, amber Over budget) plus the text. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, delete user, passwords) — not Approve / Reject / receipt / close / theme / draft. Reports title opens the request. After you act (`needsAction` false): muted, no highlight, hide Mark as read. |
 
 ## When invoked
 

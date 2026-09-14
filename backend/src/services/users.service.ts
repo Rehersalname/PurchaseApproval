@@ -87,6 +87,41 @@ export async function patchUser(
   return { user: toPublicUser(user) }
 }
 
+export async function deleteUser(actorId: string, id: string) {
+  if (actorId === id) {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  const target = await prisma.user.findUnique({ where: { id } })
+  if (!target) {
+    throw new HttpError(404, "NOT_FOUND")
+  }
+  if (target.role === "ADMIN" && target.isActive) {
+    const activeAdmins = await prisma.user.count({
+      where: { role: "ADMIN", isActive: true },
+    })
+    if (activeAdmins <= 1) {
+      throw new HttpError(409, "LAST_ADMIN")
+    }
+  }
+  const submittedCount = await prisma.purchaseRequest.count({
+    where: { submitterId: id },
+  })
+  const actedCount = await prisma.purchaseRequestEvent.count({
+    where: { actorId: id },
+  })
+  if (submittedCount > 0 || actedCount > 0) {
+    throw new HttpError(409, "USER_HAS_HISTORY")
+  }
+  await prisma.user.delete({ where: { id } })
+  if (target.avatarUrl) {
+    try {
+      await deleteAvatarFile(target.avatarUrl)
+    } catch (error) {
+      console.error("Failed to delete avatar for removed user", error)
+    }
+  }
+}
+
 export async function changeOwnPassword(
   userId: string,
   input: { currentPassword: string; newPassword: string },

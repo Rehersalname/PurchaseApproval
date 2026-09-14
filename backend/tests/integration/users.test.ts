@@ -116,4 +116,69 @@ describe("users admin", () => {
       .send({ password: "Resetpass1!" })
     expect(response.status).toBe(403)
   })
+
+  it("returns 403 when a Manager deletes a user", async () => {
+    const manager = await createTestUser("MANAGER")
+    const buyer = await createTestUser("BUYER")
+    const response = await request(app)
+      .delete(`/api/v1/users/${buyer.user.id}`)
+      .set("Authorization", `Bearer ${manager.accessToken}`)
+    expect(response.status).toBe(403)
+  })
+
+  it("lets Admin delete a user with no purchase history", async () => {
+    const admin = await createTestUser("ADMIN")
+    const buyer = await createTestUser("BUYER")
+    const deleted = await request(app)
+      .delete(`/api/v1/users/${buyer.user.id}`)
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+    expect(deleted.status).toBe(204)
+
+    const list = await request(app)
+      .get("/api/v1/users")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+    expect(list.body.items.map((item: { id: string }) => item.id)).not.toContain(
+      buyer.user.id,
+    )
+
+    const login = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: buyer.user.email, password: "Password123!" })
+    expect(login.status).toBe(401)
+  })
+
+  it("cannot delete self", async () => {
+    const admin = await createTestUser("ADMIN")
+    await createTestUser("ADMIN")
+    const response = await request(app)
+      .delete(`/api/v1/users/${admin.user.id}`)
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+    expect(response.status).toBe(403)
+  })
+
+  it("returns 409 LAST_ADMIN when deleting the last active Admin", async () => {
+    const admin = await createTestUser("ADMIN")
+    const boss = await createTestUser("BOSS")
+    const response = await request(app)
+      .delete(`/api/v1/users/${admin.user.id}`)
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+    expect(response.status).toBe(409)
+    expect(response.body.error.code).toBe("LAST_ADMIN")
+  })
+
+  it("returns 409 USER_HAS_HISTORY when the user submitted a request", async () => {
+    const admin = await createTestUser("ADMIN")
+    const buyer = await createTestUser("BUYER")
+    const created = await request(app)
+      .post("/api/v1/purchase-requests")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .send({ title: "Paper", budgetAmount: 100, submit: true })
+    expect(created.status).toBe(201)
+
+    const response = await request(app)
+      .delete(`/api/v1/users/${buyer.user.id}`)
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+    expect(response.status).toBe(409)
+    expect(response.body.error.code).toBe("USER_HAS_HISTORY")
+  })
 })

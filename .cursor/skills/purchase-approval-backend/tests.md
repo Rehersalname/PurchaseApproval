@@ -81,6 +81,14 @@ Create test users with the helper (`ADMIN`/`BOSS` `POST /users` or Prisma insert
 - Buyer cannot call manager-review or manual-review → 403
 - Audit: every `/api/v1` route is public-allow-listed (`/auth/login` only) or has `authenticate` + `authorize` (inspect the Express layer stack)
 
+### `users.test.ts`
+
+- Manager token on `POST /users` and `DELETE /users/:id` → 403
+- Admin deletes a user with no history → 204; login for that email → 401
+- Cannot delete self → 403
+- Deleting the last active Admin → 409 `LAST_ADMIN`
+- User who submitted a request → 409 `USER_HAS_HISTORY`
+
 ### `reports.test.ts`
 
 - Unauthenticated `GET /reports/export` → 401

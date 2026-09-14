@@ -36,6 +36,7 @@ Optional `publicRoute` marker is unnecessary if public routes simply omit both m
 | GET | `/api/v1/users` | `ADMIN` or `BOSS` |
 | POST | `/api/v1/users` | `ADMIN` or `BOSS` |
 | PATCH | `/api/v1/users/:id` | `ADMIN` or `BOSS` |
+| DELETE | `/api/v1/users/:id` | `ADMIN` or `BOSS` |
 | POST | `/api/v1/users/me/password` | any authenticated |
 | POST | `/api/v1/users/:id/password` | `ADMIN` or `BOSS` |
 | POST | `/api/v1/purchase-requests` | `BUYER` |

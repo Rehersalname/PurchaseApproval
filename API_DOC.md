@@ -31,7 +31,7 @@ Roles: `BUYER` \| `MANAGER` \| `BOSS` \| `ADMIN`. No public register. Admin or B
 | 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `ACCOUNT_DISABLED` |
 | 403 | `FORBIDDEN` |
 | 404 | `NOT_FOUND` |
-| 409 | `EMAIL_TAKEN`, `ILLEGAL_TRANSITION`, `LAST_ADMIN` |
+| 409 | `EMAIL_TAKEN`, `ILLEGAL_TRANSITION`, `LAST_ADMIN`, `USER_HAS_HISTORY` |
 | 422 | `VALIDATION_ERROR` |
 | 429 | `TOO_MANY_REQUESTS` (login burst) |
 | 500 | `INTERNAL_ERROR` |
@@ -62,6 +62,7 @@ Wrong or missing token → **401**. Authenticated but wrong role → **403**. Il
 | GET | `/api/v1/users` | `ADMIN`, `BOSS` | `{ items }` plus `createdAt` on each row |
 | POST | `/api/v1/users` | `ADMIN`, `BOSS` | `{ name, email, password, role }` → `201` `{ user }` |
 | PATCH | `/api/v1/users/:id` | `ADMIN`, `BOSS` | Optional `{ name, role, isActive }`. Cannot change own role or deactivate self. Last active Admin → `409 LAST_ADMIN` |
+| DELETE | `/api/v1/users/:id` | `ADMIN`, `BOSS` | `204`. Not self. Last active Admin → `409 LAST_ADMIN`. Submitted requests or history events → `409 USER_HAS_HISTORY` |
 | POST | `/api/v1/users/me/password` | Any | `{ currentPassword, newPassword }` → `204`. Wrong current → `401 INVALID_CREDENTIALS` |
 | POST | `/api/v1/users/:id/password` | `ADMIN`, `BOSS` | `{ password }` → `204`. Self → `403` |
 | POST | `/api/v1/users/me/avatar` | Any | Multipart field `avatar`. `200` `{ user }` |

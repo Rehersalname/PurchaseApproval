@@ -129,6 +129,7 @@ function jsonResponse(data: unknown, status = 200) {
 
 - Admin/Boss see Users; Buyer/Manager redirect
 - Create user opens Yes/No (`Create this Buyer account?`) before `POST /users`
+- Delete user opens Yes/No (`Delete this user?`) before `DELETE /users/:id`
 
 ## Scripts
 

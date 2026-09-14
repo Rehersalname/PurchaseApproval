@@ -171,6 +171,7 @@ Prefix: **`/api/v1`**.
 POST /api/v1/auth/login
 GET  /api/v1/auth/me
 POST /api/v1/users
+DELETE /api/v1/users/:id
 
 POST /api/v1/purchase-requests
 GET  /api/v1/purchase-requests/:id

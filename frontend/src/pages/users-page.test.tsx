@@ -58,4 +58,35 @@ describe("UsersPage", () => {
     ).toBeInTheDocument()
     expect(posts).toEqual([])
   })
+
+  it("asks before deleting a user", async () => {
+    const user = userEvent.setup()
+    const deletes: string[] = []
+    await renderApp(null, {
+      route: "/users",
+      user: adminUser,
+      fetchHandler: (url, init) => {
+        if (
+          requestPath(url).endsWith("/api/v1/users") &&
+          (init?.method === "GET" || init?.method === undefined)
+        ) {
+          return jsonResponse({ items: [adminUser, buyerUser] })
+        }
+        if (
+          requestPath(url).endsWith(`/api/v1/users/${buyerUser.id}`) &&
+          init?.method === "DELETE"
+        ) {
+          deletes.push("delete")
+          return new Response(null, { status: 204 })
+        }
+      },
+    })
+
+    expect(await screen.findByText(buyerUser.email)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Delete" }))
+    expect(
+      await screen.findByRole("alertdialog", { name: "Delete this user?" }),
+    ).toBeInTheDocument()
+    expect(deletes).toEqual([])
+  })
 })

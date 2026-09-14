@@ -25,7 +25,7 @@ Keep:
 - Notification badge = still needs this user’s action. After you act (`needsAction` false): muted, no highlight, hide Mark as read. Open request stays
 - Click a receipt or profile photo to enlarge (Esc / click outside; next/prev if several)
 - Color only variance lines (green Within budget, amber Over budget) plus the text label
-- Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, passwords). Not Approve / Reject / receipt / close / theme / draft
+- Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, delete user, passwords). Not Approve / Reject / receipt / close / theme / draft
 - Reports title opens the request
 - Users: **Admin or Boss only**. No public register, no `POST /auth/register`, no `/register`, no email invites. Local seed has the first Admin. Hosted first-Admin is deferred until deploy — do not invent public register to solve it
 - Receipts: **1–5** photos, one `amount`. Download names from the title (or `receipt_<id>_001.jpg`)
