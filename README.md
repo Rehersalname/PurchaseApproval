@@ -1,6 +1,6 @@
 # Purchase Approval
 
-Web app for a rigid purchase-approval workflow: a Buyer submits a budgeted request, a Finance Manager and then a Boss review it, the Buyer logs a receipt photo, and a variance check either auto-closes the request or sends it back to the Finance Manager for manual close. There is no cash ledger or opening-balance dashboard.
+Web app for a rigid purchase-approval workflow: a Buyer submits a budgeted request, a Manager and then a Boss review it, the Buyer logs a receipt photo, and a variance check either auto-closes the request or sends it back to the Manager for manual close. There is no cash ledger or opening-balance dashboard.
 
 Product rules (roles, FSM, fields, English-only UI) live in [`PROJECT_SPEC.md`](./PROJECT_SPEC.md). A visual twin is [`PROJECT_SPEC.html`](./PROJECT_SPEC.html).
 
@@ -30,7 +30,7 @@ PostgreSQL 16 (Docker, host port 5434)
 
 ```text
 SUBMITTED → PENDING_MANAGER → PENDING_BOSS → APPROVED_READY
-        → RECEIPT_LOGGED → FINANCE_REVIEW → CLOSED
+        → RECEIPT_LOGGED → VARIANCE_REVIEW → CLOSED
                                       ↘ MANUAL_REVIEW → CLOSED
 ```
 
@@ -39,7 +39,7 @@ Reject from Manager or Boss returns the request to `SUBMITTED` and notifies the 
 | Role | Who | Acts when |
 | --- | --- | --- |
 | `BUYER` | Submitter | Own request in `SUBMITTED` (edit/submit) and `APPROVED_READY` (receipt) |
-| `MANAGER` | Finance Manager | `PENDING_MANAGER` (approve/reject) and `MANUAL_REVIEW` (close). Cannot manage users. |
+| `MANAGER` | Manager | `PENDING_MANAGER` (approve/reject) and `MANUAL_REVIEW` (close). Cannot manage users. |
 | `BOSS` | Boss | `PENDING_BOSS` (approve/reject), plus the same user-admin as Admin |
 | `ADMIN` | Identity admin | Users only. Read-only on purchase requests. Never Approve/Reject/receipt/close. |
 
@@ -89,7 +89,7 @@ Edit `JWT_SECRET` in `backend/.env` before any non-local use. Seed users (passwo
 | --- | --- |
 | `admin@local.test` | ADMIN |
 | `boss@local.test` | BOSS |
-| `manager@local.test` | MANAGER (Finance Manager) |
+| `manager@local.test` | MANAGER |
 | `buyer@local.test` | BUYER |
 
 ### 3. Web app
@@ -145,11 +145,16 @@ Use this to try the app at $0. The API **sleeps after ~15 minutes idle** (next c
    - `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
    - `CORS_ORIGIN` — leave a placeholder like `https://example.com` for the first deploy
    - `JWT_SECRET` can be auto-generated
-3. On **purchase-approval-web**, set `VITE_API_BASE_URL` after the API has a URL, e.g. `https://purchase-approval-api.onrender.com` (no trailing slash).
-4. After both services are live, set API `CORS_ORIGIN` to the static site URL (`https://purchase-approval-web.onrender.com`) and **Manual Deploy** the API.
-5. Redeploy the static site if you set `VITE_API_BASE_URL` after the first build.
+3. On **purchase-approval-web**, set `VITE_API_BASE_URL` after the API has a URL, e.g. `https://purchase-approval-api-6q3n.onrender.com` (no trailing slash).
+4. After both services are live, set API `CORS_ORIGIN` to the static site URL (`https://purchase-approval-web-6q3n.onrender.com`) and **Manual Deploy** the API.
+5. Redeploy the static site if you set `VITE_API_BASE_URL` after the first build. Redeploy **both** API and web after a reports/status rename so `prisma migrate deploy` runs and the SPA rebuilds `/api/v1/reports`.
 
-Open the **web** URL. Register a Buyer, then in Supabase **Table Editor → User** set one row’s `role` to `ADMIN` (or `BOSS` / `MANAGER`) so you can exercise staff screens. Do not run the local seed against Supabase (`Password123!` / `*.local.test`).
+This demo:
+
+- API: `https://purchase-approval-api-6q3n.onrender.com` — `GET /health` should return `{ "status": "ok" }`
+- Web: `https://purchase-approval-web-6q3n.onrender.com`
+
+There is **no** public register. An Admin or Boss creates users on `/users`. Do not run the local seed against Supabase (`Password123!` / `*.local.test`).
 
 `GET https://<api-host>/health` should return `{ "status": "ok" }`.
 
@@ -210,7 +215,7 @@ PurchaseApproval/
 │   ├── src/
 │   │   ├── server.ts            Listen only
 │   │   ├── app.ts               createApp() for tests
-│   │   ├── domain/              Pure FSM + finance variance
+│   │   ├── domain/              Pure FSM + variance
 │   │   ├── routes/v1/           Thin HTTP wiring
 │   │   ├── controllers/
 │   │   ├── services/            Prisma, receipt storage

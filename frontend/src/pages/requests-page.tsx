@@ -23,7 +23,7 @@ const STATUSES: PurchaseRequestStatus[] = [
   "PENDING_BOSS",
   "APPROVED_READY",
   "RECEIPT_LOGGED",
-  "FINANCE_REVIEW",
+  "VARIANCE_REVIEW",
   "MANUAL_REVIEW",
   "CLOSED",
 ]

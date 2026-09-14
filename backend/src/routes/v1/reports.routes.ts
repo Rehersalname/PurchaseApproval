@@ -1,27 +1,27 @@
 import { Router } from "express"
-import * as financeController from "../../controllers/finance.controller"
+import * as reportsController from "../../controllers/reports.controller"
 import { authenticate } from "../../middleware/authenticate"
 import { authorize } from "../../middleware/authorize"
 import { validate } from "../../middleware/validate"
 import { AUTHENTICATED_ROLES } from "../../types/role"
-import { financePeriodValidators } from "../../validators/finance.validators"
+import { reportsPeriodValidators } from "../../validators/reports.validators"
 
-export const financeRouter = Router()
+export const reportsRouter = Router()
 
-financeRouter.get(
-  "/reports/export",
+reportsRouter.get(
+  "/export",
   authenticate,
   authorize(...AUTHENTICATED_ROLES),
-  financePeriodValidators,
+  reportsPeriodValidators,
   validate,
-  financeController.exportReports,
+  reportsController.exportReports,
 )
 
-financeRouter.get(
-  "/reports",
+reportsRouter.get(
+  "/",
   authenticate,
   authorize(...AUTHENTICATED_ROLES),
-  financePeriodValidators,
+  reportsPeriodValidators,
   validate,
-  financeController.reports,
+  reportsController.reports,
 )

@@ -13,13 +13,13 @@ describe("SettingsPage", () => {
     expect(screen.getByText("Language is English.")).toBeInTheDocument()
   })
 
-  it("does not show opening balances for a Finance Manager", async () => {
+  it("does not show opening balances for a Manager", async () => {
     const fetchHandler = vi.fn()
     await renderApp(null, { route: "/settings", user: managerUser, fetchHandler })
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument()
     expect(screen.queryByLabelText("Cash")).not.toBeInTheDocument()
     expect(
-      fetchHandler.mock.calls.some(([url]) => String(url).includes("/api/v1/finance/accounts")),
+      fetchHandler.mock.calls.some(([url]) => String(url).includes("/api/v1/accounts")),
     ).toBe(false)
   })
 

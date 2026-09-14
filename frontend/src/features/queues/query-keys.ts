@@ -21,9 +21,8 @@ export const queryKeys = {
   notifications: {
     all: ["notifications"] as const,
   },
-  finance: {
-    all: ["finance"] as const,
-    reports: (from: string, to: string) =>
-      ["finance", "reports", from, to] as const,
+  reports: {
+    all: ["reports"] as const,
+    list: (from: string, to: string) => ["reports", from, to] as const,
   },
 } as const

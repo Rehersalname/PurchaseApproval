@@ -14,7 +14,7 @@ import { api, buildQuery } from "@/lib/api-client"
 import { formatYangon, isoToYangonLocalInput, yangonLocalToIso, yangonMonthStartLocal } from "@/lib/datetime"
 import { downloadCsv } from "@/lib/download"
 import { formatMmk } from "@/lib/money"
-import type { FinanceReportsResponse } from "@/types/api"
+import type { ReportsResponse } from "@/types/api"
 
 function defaultPeriod() {
   const nowIso = new Date().toISOString()
@@ -36,10 +36,10 @@ export function ReportsPage() {
   const toIso = yangonLocalToIso(applied.to)
 
   const reportsQuery = useQuery({
-    queryKey: queryKeys.finance.reports(fromIso, toIso),
+    queryKey: queryKeys.reports.list(fromIso, toIso),
     queryFn: () =>
-      api.get<FinanceReportsResponse>(
-        `/api/v1/finance/reports${buildQuery({ from: fromIso, to: toIso })}`,
+      api.get<ReportsResponse>(
+        `/api/v1/reports${buildQuery({ from: fromIso, to: toIso })}`,
       ),
   })
 
@@ -47,8 +47,8 @@ export function ReportsPage() {
     setExportError(null)
     try {
       await downloadCsv(
-        `/api/v1/finance/reports/export${buildQuery({ from: fromIso, to: toIso })}`,
-        "finance-report.csv",
+        `/api/v1/reports/export${buildQuery({ from: fromIso, to: toIso })}`,
+        "reports.csv",
       )
     } catch {
       setExportError(t("requests.exportFailed"))

@@ -126,17 +126,17 @@
   },
   "status": {
     "SUBMITTED": "Submitted",
-    "PENDING_MANAGER": "Pending Finance Manager",
+    "PENDING_MANAGER": "Pending Manager",
     "PENDING_BOSS": "Pending Boss",
     "APPROVED_READY": "Ready to buy",
     "RECEIPT_LOGGED": "Receipt logged",
-    "FINANCE_REVIEW": "Finance review",
+    "VARIANCE_REVIEW": "Variance review",
     "MANUAL_REVIEW": "Manual review",
     "CLOSED": "Closed"
   },
   "role": {
     "BUYER": "Buyer",
-    "MANAGER": "Finance Manager",
+    "MANAGER": "Manager",
     "BOSS": "Boss",
     "ADMIN": "Admin",
     "SYSTEM": "System"
@@ -145,7 +145,7 @@
     "title": "Requests",
     "description": "Every purchase request. Filters change the list; they do not hide records you are not allowed to open.",
     "newTitle": "New request",
-    "newDescription": "Save a draft in Submitted, or submit it to the Finance Manager.",
+    "newDescription": "Save a draft in Submitted, or submit it to the Manager.",
     "detailTitle": "Request",
     "history": "History",
     "filters": "Filters",
@@ -201,8 +201,8 @@
   },
   "events": {
     "SUBMIT": "Submitted",
-    "MANAGER_APPROVE": "Finance Manager approved",
-    "MANAGER_REJECT": "Finance Manager rejected",
+    "MANAGER_APPROVE": "Manager approved",
+    "MANAGER_REJECT": "Manager rejected",
     "BOSS_APPROVE": "Boss approved",
     "BOSS_REJECT": "Boss rejected",
     "LOG_RECEIPT": "Receipt logged",

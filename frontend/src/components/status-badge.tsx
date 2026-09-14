@@ -8,7 +8,7 @@ const STATUS_CLASS: Record<PurchaseRequestStatus, string> = {
   PENDING_BOSS: "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100",
   APPROVED_READY: "bg-teal-100 text-teal-950 dark:bg-teal-950 dark:text-teal-100",
   RECEIPT_LOGGED: "bg-muted text-muted-foreground",
-  FINANCE_REVIEW: "bg-muted text-muted-foreground",
+  VARIANCE_REVIEW: "bg-muted text-muted-foreground",
   MANUAL_REVIEW: "bg-orange-100 text-orange-950 dark:bg-orange-950 dark:text-orange-100",
   CLOSED: "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100",
 }

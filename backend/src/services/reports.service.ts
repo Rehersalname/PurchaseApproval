@@ -1,5 +1,5 @@
 import { prisma } from "../db/prisma"
-import { checkFinanceVariance } from "../domain/finance-variance"
+import { checkVariance } from "../domain/variance"
 import { toCsv } from "../utils/csv"
 import { formatYangon, formatYangonOrEmpty } from "../utils/datetime"
 
@@ -15,7 +15,7 @@ function closedAtWhere(from?: string, to?: string) {
   }
 }
 
-export async function getFinanceReports(from?: string, to?: string) {
+export async function getReports(from?: string, to?: string) {
   const items = await prisma.purchaseRequest.findMany({
     where: closedAtWhere(from, to),
     include: { submitter: { select: { name: true } } },
@@ -24,7 +24,7 @@ export async function getFinanceReports(from?: string, to?: string) {
   const rows = items.map((request) => {
     const budgetAmount = Number(request.budgetAmount)
     const amount = Number(request.amount ?? 0)
-    const variance = checkFinanceVariance({ budgetAmount, amount })
+    const variance = checkVariance({ budgetAmount, amount })
     return {
       id: request.id,
       title: request.title,
@@ -57,8 +57,8 @@ export async function getFinanceReports(from?: string, to?: string) {
   }
 }
 
-export async function exportFinanceReportsCsv(from?: string, to?: string): Promise<string> {
-  const { items } = await getFinanceReports(from, to)
+export async function exportReportsCsv(from?: string, to?: string): Promise<string> {
+  const { items } = await getReports(from, to)
   return toCsv(
     [
       "id",

@@ -22,8 +22,8 @@ queuesRouter.get(
 )
 
 queuesRouter.get(
-  "/finance",
+  "/manual",
   authenticate,
   authorize("MANAGER"),
-  queuesController.finance,
+  queuesController.manual,
 )

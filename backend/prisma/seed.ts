@@ -10,7 +10,7 @@ async function main() {
     { name: "Admin", email: "admin@local.test", role: "ADMIN" as const },
     { name: "Boss", email: "boss@local.test", role: "BOSS" as const },
     {
-      name: "Finance Manager",
+      name: "Manager",
       email: "manager@local.test",
       role: "MANAGER" as const,
     },

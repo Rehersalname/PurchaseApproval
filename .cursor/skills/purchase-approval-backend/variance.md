@@ -1,10 +1,10 @@
-# Finance Variance Check
+# Variance check
 
-Isolate the Finance Variance Check into a standalone, pure utility function and write comprehensive unit tests for both 'Within Budget' and 'Over Budget' scenarios.
+Isolate the variance check into a standalone, pure utility function and write comprehensive unit tests for both 'Within Budget' and 'Over Budget' scenarios.
 
 ## Function
 
-File: `backend/src/domain/finance-variance.ts`.
+File: `backend/src/domain/variance.ts`.
 
 No Prisma, no HTTP, no `Date.now()`, no mutation of inputs.
 
@@ -16,7 +16,7 @@ export interface VarianceInput {
   amount: number
 }
 
-export function checkFinanceVariance(input: VarianceInput): VarianceResult {
+export function checkVariance(input: VarianceInput): VarianceResult {
   const estimated = toCents(input.budgetAmount)
   const actual = toCents(input.amount)
   return actual <= estimated ? "WITHIN_BUDGET" : "OVER_BUDGET"
@@ -40,7 +40,7 @@ Python must implement the **same** rounding (`round(value * 100)` with identical
 
 The receipt **service** is the only caller. Do not duplicate `if (actual > estimated)` in the service.
 
-## Unit tests (`tests/unit/finance-variance.test.ts`)
+## Unit tests (`tests/unit/variance.test.ts`)
 
 Do not mock anything. Do not import Prisma.
 
@@ -68,4 +68,4 @@ Do not treat these throws as HTTP; the service may wrap them as `422 VALIDATION_
 
 ## Integration (service)
 
-`tests/integration/purchase-flow.test.ts` (or equivalent): as `BUYER`, log a receipt under budget (multipart photo + `amount`) → status `RECONCILED`; over budget → `PENDING_FINANCE_REVIEW`; **Finance Manager (`MANAGER`)** closes → `RECONCILED`. Missing file or `text/plain` → 422. Assert the util is what decided the branch by covering both numeric cases, not by spying (optional spy is allowed but not required).
+`tests/integration/purchase-flow.test.ts` (or equivalent): as `BUYER`, log a receipt under budget (multipart photo + `amount`) → status `CLOSED`; over budget → `MANUAL_REVIEW`; **Manager (`MANAGER`)** closes → `CLOSED`. Missing file or `text/plain` → 422. Assert the util is what decided the branch by covering both numeric cases, not by spying (optional spy is allowed but not required).

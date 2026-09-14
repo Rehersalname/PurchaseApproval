@@ -41,7 +41,7 @@ describe("Header", () => {
     expect(within(header).getByText("BO")).toBeInTheDocument()
   })
 
-  it("hides Users for a Finance Manager", async () => {
+  it("hides Users for a Manager", async () => {
     await renderApp(null, { route: "/", user: managerUser })
     expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument()
   })

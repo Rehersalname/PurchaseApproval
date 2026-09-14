@@ -56,12 +56,12 @@ Statuses follow `PROJECT_SPEC.md` (approval only, no cash ledger):
 | Status | Meaning |
 | --- | --- |
 | `SUBMITTED` | Draft or after reject; Buyer may edit/submit |
-| `PENDING_MANAGER` | Submitted; Finance Manager first-line queue |
+| `PENDING_MANAGER` | Submitted; Manager first-line queue |
 | `PENDING_BOSS` | Manager approved; boss queue |
 | `APPROVED_READY` | Boss approved; ready to buy; buyer receipt |
 | `RECEIPT_LOGGED` | Receipt stored; variance about to run |
-| `FINANCE_REVIEW` | System variance step |
-| `MANUAL_REVIEW` | Over budget; Finance Manager (`MANAGER`) manual close |
+| `VARIANCE_REVIEW` | System variance step |
+| `MANUAL_REVIEW` | Over budget; Manager (`MANAGER`) manual close |
 | `CLOSED` | Done |
 
 ```ts
@@ -71,11 +71,11 @@ export type PurchaseRequestStatus =
   | "PENDING_BOSS"
   | "APPROVED_READY"
   | "RECEIPT_LOGGED"
-  | "FINANCE_REVIEW"
+  | "VARIANCE_REVIEW"
   | "MANUAL_REVIEW"
   | "CLOSED"
 
-export type QueueName = "manager" | "boss" | "buyer" | "finance"
+export type QueueName = "manager" | "boss" | "buyer" | "manual"
 
 export interface PurchaseRequest {
   id: string
@@ -143,8 +143,8 @@ export interface LogReceiptFormFields {
   receipt: File[]
 }
 
-export interface FinanceCloseBody {
-  note?: string
+export interface ManualReviewBody {
+  note: string
 }
 
 export interface CreateUserBody {
@@ -175,12 +175,13 @@ POST /api/v1/users
 POST /api/v1/purchase-requests
 GET  /api/v1/purchase-requests/:id
 GET  /api/v1/purchase-requests/export   CSV; same filters as list; any authenticated
-GET  /api/v1/finance/reports/export     CSV; from/to; any authenticated
+GET  /api/v1/reports                    closed requests; from/to; any authenticated
+GET  /api/v1/reports/export             CSV; from/to; any authenticated
 
 GET  /api/v1/queues/manager
 GET  /api/v1/queues/boss
 GET  /api/v1/queues/buyer
-GET  /api/v1/queues/finance
+GET  /api/v1/queues/manual
 
 POST /api/v1/purchase-requests/:id/manager-review
 POST /api/v1/purchase-requests/:id/boss-review
@@ -213,7 +214,7 @@ api.getBlob("/api/v1/purchase-requests/export")
 
 List endpoints return `{ items }`. Mutations return `{ purchaseRequest }`. Auth returns `{ user, accessToken }` except `/me` (`{ user }`).
 
-Finance queue `GET /api/v1/queues/finance` is gated to **`MANAGER`** (Finance Manager) and lists `MANUAL_REVIEW`. Do not add a `FINANCE` role. This repo’s SPA uses `/requests` filters, not `/queues/:name` pages.
+Manual queue `GET /api/v1/queues/manual` is gated to **`MANAGER`** and lists `MANUAL_REVIEW`. Do not add a fifth role. This repo’s SPA uses `/requests` filters, not `/queues/:name` pages.
 
 ## Query keys
 
@@ -236,4 +237,4 @@ export const queryKeys = {
 } as const
 ```
 
-After a review/receipt/finance mutation, invalidate `queryKeys.queues.all` and the detail key.
+After a review/receipt/manual-close mutation, invalidate `queryKeys.queues.all` and the detail key.

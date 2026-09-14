@@ -29,7 +29,7 @@ describe("UsersPage", () => {
     expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument()
   })
 
-  it("redirects a Finance Manager away from users", async () => {
+  it("redirects a Manager away from users", async () => {
     await renderApp(null, { route: "/users", user: managerUser })
     expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument()
   })

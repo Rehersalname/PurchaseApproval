@@ -1,6 +1,6 @@
 import type { Prisma, PurchaseRequest, PurchaseRequestStatus as DbStatus } from "@prisma/client"
 import { prisma } from "../db/prisma"
-import { checkFinanceVariance } from "../domain/finance-variance"
+import { checkVariance } from "../domain/variance"
 import {
   applyTransition,
   canTransition,
@@ -21,7 +21,7 @@ const STATUSES: PurchaseRequestStatus[] = [
   "PENDING_BOSS",
   "APPROVED_READY",
   "RECEIPT_LOGGED",
-  "FINANCE_REVIEW",
+  "VARIANCE_REVIEW",
   "MANUAL_REVIEW",
   "CLOSED",
 ]
@@ -239,7 +239,7 @@ async function afterStatusNotifications(
       type: "ACTION_REQUIRED",
       purchaseRequestId: request.id,
       title: "Manager review required",
-      body: `Purchase request "${request.title}" is waiting for Finance Manager review.`,
+      body: `Purchase request "${request.title}" is waiting for Manager review.`,
     })
   }
   if (request.status === "PENDING_BOSS") {
@@ -263,7 +263,7 @@ async function afterStatusNotifications(
     await notifyRole(tx, "MANAGER", {
       type: "ACTION_REQUIRED",
       purchaseRequestId: request.id,
-      title: "Manual finance review required",
+      title: "Manual review required",
       body: `Purchase request "${request.title}" is over budget and needs a close note.`,
     })
   }
@@ -485,7 +485,7 @@ export async function logReceipt(
 
   let varianceEvent: FsmEvent
   try {
-    const result = checkFinanceVariance({
+    const result = checkVariance({
       budgetAmount: Number(row.budgetAmount),
       amount: input.amount,
     })
@@ -606,7 +606,7 @@ export async function manualReview(
 }
 
 export async function listQueue(
-  name: "manager" | "boss" | "buyer" | "finance",
+  name: "manager" | "boss" | "buyer" | "manual",
   actor: { userId: string; role: string },
 ) {
   if (name === "manager") {
@@ -615,7 +615,7 @@ export async function listQueue(
   if (name === "boss") {
     return listPurchaseRequests({ status: "PENDING_BOSS" })
   }
-  if (name === "finance") {
+  if (name === "manual") {
     return listPurchaseRequests({ status: "MANUAL_REVIEW" })
   }
   return listPurchaseRequests({

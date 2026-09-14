@@ -72,7 +72,7 @@ Wrong or missing token → **401**. Authenticated but wrong role → **403**. Il
 
 ## Purchase requests
 
-Statuses: `SUBMITTED` → `PENDING_MANAGER` → `PENDING_BOSS` → `APPROVED_READY` → `RECEIPT_LOGGED` → `FINANCE_REVIEW` → `CLOSED`, or `FINANCE_REVIEW` → `MANUAL_REVIEW` → `CLOSED`. Reject returns to `SUBMITTED`. There is no persisted `REJECTED`.
+Statuses: `SUBMITTED` → `PENDING_MANAGER` → `PENDING_BOSS` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`, or `VARIANCE_REVIEW` → `MANUAL_REVIEW` → `CLOSED`. Reject returns to `SUBMITTED`. There is no persisted `REJECTED`.
 
 `GET /` and `GET /export` query: `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes). Invalid `status` → `422`.
 
@@ -109,7 +109,7 @@ All return `{ items }` (same list shape as purchase requests).
 | GET | `/api/v1/queues/manager` | `MANAGER` | `PENDING_MANAGER` |
 | GET | `/api/v1/queues/boss` | `BOSS` | `PENDING_BOSS` |
 | GET | `/api/v1/queues/buyer` | `BUYER` | Own `APPROVED_READY` |
-| GET | `/api/v1/queues/finance` | `MANAGER` | `MANUAL_REVIEW` |
+| GET | `/api/v1/queues/manual` | `MANAGER` | `MANUAL_REVIEW` |
 
 ---
 
@@ -132,7 +132,7 @@ Any authenticated role. Reports read **`CLOSED` purchase requests**. Optional `f
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/v1/finance/reports` | `{ items, totals }`. Item: `id`, `title`, `submitterName`, `budgetAmount`, `amount`, `varianceAmount`, `withinBudget`, `currency`, `closedAt`. Totals: `count`, `withinBudgetCount`, `overBudgetCount`, `ongoingCount` (open now), plus `totalActual` / `totalBudget` |
-| GET | `/api/v1/finance/reports/export` | CSV `finance-report.csv`, UTF-8 BOM. Same `from` / `to` |
+| GET | `/api/v1/reports` | `{ items, totals }`. Item: `id`, `title`, `submitterName`, `budgetAmount`, `amount`, `varianceAmount`, `withinBudget`, `currency`, `closedAt`. Totals: `count`, `withinBudgetCount`, `overBudgetCount`, `ongoingCount` (open now), plus `totalActual` / `totalBudget` |
+| GET | `/api/v1/reports/export` | CSV `reports.csv`, UTF-8 BOM. Same `from` / `to` |
 
 CSV export columns: `id`, `title`, `submitterName`, `budgetAmountMMK`, `amountMMK`, `varianceAmountMMK`, `withinBudget` (`yes`/`no`), `currency`, `closedAt`.

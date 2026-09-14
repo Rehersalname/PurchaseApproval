@@ -3,7 +3,7 @@ import { buyerUser, makeRequest, managerUser } from "@/test/fixtures"
 import { renderApp, screen } from "@/test/render"
 
 describe("RequestDetailPage", () => {
-  it("shows Approve and Reject only for the concerned Finance Manager", async () => {
+  it("shows Approve and Reject only for the concerned Manager", async () => {
     const item = makeRequest({
       status: "PENDING_MANAGER",
       events: [
@@ -22,7 +22,7 @@ describe("RequestDetailPage", () => {
         {
           id: "evt-v",
           event: "VARIANCE_OVER",
-          fromStatus: "FINANCE_REVIEW",
+          fromStatus: "VARIANCE_REVIEW",
           toStatus: "MANUAL_REVIEW",
           note: null,
           createdAt: "2026-09-09T09:42:00.000Z",

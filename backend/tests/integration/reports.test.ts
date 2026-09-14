@@ -5,9 +5,9 @@ import { createTestUser } from "../helpers/users"
 const app = createApp()
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
 
-describe("finance", () => {
+describe("reports", () => {
   it("requires auth for CSV export", async () => {
-    const response = await request(app).get("/api/v1/finance/reports/export")
+    const response = await request(app).get("/api/v1/reports/export")
     expect(response.status).toBe(401)
   })
 
@@ -37,7 +37,7 @@ describe("finance", () => {
       .attach("receipt", jpeg, { filename: "r.jpg", contentType: "image/jpeg" })
 
     const reports = await request(app)
-      .get("/api/v1/finance/reports")
+      .get("/api/v1/reports")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
     expect(reports.status).toBe(200)
     expect(reports.body.items).toHaveLength(1)
@@ -58,18 +58,18 @@ describe("finance", () => {
     })
 
     const reportCsv = await request(app)
-      .get("/api/v1/finance/reports/export")
+      .get("/api/v1/reports/export")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
     expect(reportCsv.status).toBe(200)
-    expect(reportCsv.headers["content-disposition"]).toMatch(/finance-report.csv/)
+    expect(reportCsv.headers["content-disposition"]).toMatch(/reports.csv/)
 
     const summaryGone = await request(app)
-      .get("/api/v1/finance/summary")
+      .get("/api/v1/summary")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
     expect(summaryGone.status).toBe(404)
 
     const accountsGone = await request(app)
-      .get("/api/v1/finance/accounts")
+      .get("/api/v1/accounts")
       .set("Authorization", `Bearer ${manager.accessToken}`)
     expect(accountsGone.status).toBe(404)
   })
@@ -79,7 +79,7 @@ describe("finance", () => {
     const authorization = `Bearer ${admin.accessToken}`
 
     const reports = await request(app)
-      .get("/api/v1/finance/reports")
+      .get("/api/v1/reports")
       .set("Authorization", authorization)
     expect(reports.status).toBe(200)
     expect(reports.body.items).toEqual([])

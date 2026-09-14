@@ -18,7 +18,7 @@ describe("isConcernedActor", () => {
     )
   })
 
-  it("matches Finance Manager only on pending manager and manual review", () => {
+  it("matches Manager only on pending manager and manual review", () => {
     expect(isConcernedActor(makeRequest({ status: "PENDING_MANAGER" }), managerUser)).toBe(
       true,
     )

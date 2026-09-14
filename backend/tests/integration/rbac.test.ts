@@ -2,7 +2,7 @@ import type { Router } from "express"
 import request from "supertest"
 import { createApp } from "../../src/app"
 import { authRouter } from "../../src/routes/v1/auth.routes"
-import { financeRouter } from "../../src/routes/v1/finance.routes"
+import { reportsRouter } from "../../src/routes/v1/reports.routes"
 import { notificationsRouter } from "../../src/routes/v1/notifications.routes"
 import { purchaseRequestsRouter } from "../../src/routes/v1/purchase-requests.routes"
 import { queuesRouter } from "../../src/routes/v1/queues.routes"
@@ -56,7 +56,7 @@ describe("RBAC", () => {
     auditRouter(purchaseRequestsRouter, "purchase-requests")
     auditRouter(queuesRouter, "queues")
     auditRouter(notificationsRouter, "notifications")
-    auditRouter(financeRouter, "finance")
+    auditRouter(reportsRouter, "reports")
   })
 
   it("returns 401 for the manager queue without a token", async () => {
@@ -83,10 +83,10 @@ describe("RBAC", () => {
     expect(response.body.items).toEqual([])
   })
 
-  it("returns 200 for a Manager on /queues/finance", async () => {
+  it("returns 200 for a Manager on /queues/manual", async () => {
     const manager = await createTestUser("MANAGER")
     const response = await request(app)
-      .get("/api/v1/queues/finance")
+      .get("/api/v1/queues/manual")
       .set("Authorization", `Bearer ${manager.accessToken}`)
     expect(response.status).toBe(200)
     expect(response.body.items).toEqual([])

@@ -117,7 +117,7 @@ function jsonResponse(data: unknown, status = 200) {
 
 - Authenticated users see Settings, theme, change password, and display facts (Myanmar time, MMK, English)
 - Change password opens Yes/No before `POST /users/me/password`
-- No Cash / Cash Equivalents fields; do not call `/finance/accounts`
+- No Cash / Cash Equivalents fields; do not call cash-account APIs
 
 ### `src/pages/reports-page.test.tsx`
 

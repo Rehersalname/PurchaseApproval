@@ -5,10 +5,10 @@ Implement React Query to handle loading states for the approval queues.
 Workflow (for UI copy and status filters only — the server owns transitions):
 
 1. Buyer submits / resubmits → `PENDING_MANAGER`
-2. Finance Manager (`MANAGER`) review → reject back to `SUBMITTED`, or `PENDING_BOSS`
+2. Manager (`MANAGER`) review → reject back to `SUBMITTED`, or `PENDING_BOSS`
 3. Boss review → reject back to `SUBMITTED`, or `APPROVED_READY`
 4. Buyer logs purchase + **receipt photo** (multipart, auto-compress)
-5. System variance: within budget → `CLOSED`; over budget → `MANUAL_REVIEW` then the **same** Finance Manager closes → `CLOSED`
+5. System variance: within budget → `CLOSED`; over budget → `MANUAL_REVIEW` then the **same** Manager closes → `CLOSED`
 
 ## Hooks
 
@@ -25,7 +25,7 @@ export function useQueue(name: QueueName) {
 }
 ```
 
-Pages call `useQueue("manager" | "boss" | "buyer" | "finance")` and pass the result into presentational UI.
+Pages call `useQueue("manager" | "boss" | "buyer" | "manual")` and pass the result into presentational UI.
 
 Mutations live in small hooks next to the page (`useManagerReview`, `useLogReceipt`, …). `onSuccess` invalidates `queryKeys.queues.all`.
 
@@ -51,11 +51,11 @@ Queue-specific actions stay on the **page**, and only when this user is the **co
 
 - Manager / Boss: Approve / Reject (optional note → `ReviewDecisionBody`) **only** on items in that role’s current step. Do **not** add a Yes/No confirm on Approve, Reject, receipt, or close.
 - Buyer: actual `amount` + **1–5** receipt photos (not a URL). Compress each file with `src/lib/compress-receipt.ts` (`browser-image-compression`: `maxSizeMB: 1`, `maxWidthOrHeight: 1920`, `useWebWorker: true`, prefer JPEG). Preview each compressed file. If compress fails, upload that original only if ≤ 5 MB. File input: `accept="image/*"` `multiple` `capture="environment"`. Submit `FormData` via `api.postForm` to `POST /api/v1/purchase-requests/:id/receipt` (`receipt` appended 1–5 times). Do not collect `receiptUrl` from the Buyer. Show this form only in `APPROVED_READY` for the owning Buyer.
-- Finance Manager (`MANAGER`) on the finance queue: close over-budget items with optional note → `FinanceCloseBody`
+- Manager (`MANAGER`) on the manual queue: close over-budget items with a required note → `ManualReviewBody`
 
 Disable action buttons while the mutation `isPending`. On mutation error, show the API message on the card/page, not a `window.alert` or `window.confirm`.
 
-**Export CSV:** any authenticated user. Trigger download of `GET /api/v1/purchase-requests/export` (current filters) with `Authorization`. Do not parse the body as JSON (`api.getBlob` / text). UTF-8 BOM. Same for reports: `GET /api/v1/finance/reports/export`.
+**Export CSV:** any authenticated user. Trigger download of `GET /api/v1/purchase-requests/export` (current filters) with `Authorization`. Do not parse the body as JSON (`api.getBlob` / text). UTF-8 BOM. Same for reports: `GET /api/v1/reports/export`.
 
 ## Pages
 
@@ -85,4 +85,4 @@ Only render `data.items` after pending and error checks (or optional-chain insid
 
 ## Role gating
 
-Header shows queue links for `user.role`. **`MANAGER` (Finance Manager) gets two links:** first-line queue and over-budget finance queue. Direct URL visits by the wrong role hit `RoleRoute` → `/`. Buyers use `/queues/buyer`; they do not get manager/finance queues.
+Header shows queue links for `user.role`. **`MANAGER` gets two links:** first-line queue and over-budget manual queue. Direct URL visits by the wrong role hit `RoleRoute` → `/`. Buyers use `/queues/buyer`; they do not get manager/manual queues.

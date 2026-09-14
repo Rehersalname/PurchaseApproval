@@ -22,10 +22,10 @@ describe("ReportsPage", () => {
       route: "/reports",
       user: buyerUser,
       fetchHandler: (url) => {
-        if (requestPath(url).includes("/api/v1/finance/reports/export")) {
+        if (requestPath(url).includes("/api/v1/reports/export")) {
           return
         }
-        if (requestPath(url).includes("/api/v1/finance/reports")) {
+        if (requestPath(url).includes("/api/v1/reports")) {
           return jsonResponse({
             items: [
               {

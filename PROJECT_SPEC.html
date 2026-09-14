@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Purchase Approval &amp; Finance — Project Specification v1.0</title>
+  <title>Purchase Approval — Project Specification v1.0</title>
   <style>
     :root {
       --ink: #152033;
@@ -400,7 +400,7 @@
 
     <main class="doc" id="content">
       <header class="hero">
-        <h1>Purchase Approval &amp; Finance</h1>
+        <h1>Purchase Approval</h1>
         <p class="lede">Source of truth for the purchase-to-close workflow. Implement against this document, not chat history.</p>
         <p class="lede" style="margin-top:8px">Scaffolding skills live in this repo under <code>.cursor/skills/</code> (frontend + backend). Do not keep copies in the personal <code>~/.cursor/skills/</code> folder.</p>
         <dl class="meta">
@@ -415,10 +415,10 @@
       <section id="decisions">
         <h2>Locked decisions</h2>
         <div class="cards">
-          <article class="card"><h3>Roles</h3><p>Buyer, Finance Manager (<code>MANAGER</code>), Boss, <strong>Admin</strong>. Admin is identity-only (fix Boss user mistakes). Boss can do Admin’s user-admin actions. Admin cannot Approve / Reject.</p></article>
+          <article class="card"><h3>Roles</h3><p>Buyer, Manager (<code>MANAGER</code>), Boss, <strong>Admin</strong>. Admin is identity-only (fix Boss user mistakes). Boss can do Admin’s user-admin actions. Admin cannot Approve / Reject.</p></article>
           <article class="card"><h3>Profile pictures</h3><p>Every role uploads, replaces, and removes <strong>their own</strong> photo. Nobody sets another user’s picture. Optional; initials fallback. Same MIME/size rules as receipts.</p></article>
           <article class="card"><h3>Money</h3><p><code>budgetAmount</code> = approved budget. <code>amount</code> = actual spend at receipt. Default currency <strong>Myanmar Kyat</strong> (<code>MMK</code>), not USD.</p></article>
-          <article class="card"><h3>Variance</h3><p>Within budget → <code>CLOSED</code>. Over budget → Finance Manager (<code>MANAGER</code>) <code>MANUAL_REVIEW</code>.</p></article>
+          <article class="card"><h3>Variance</h3><p>Within budget → <code>CLOSED</code>. Over budget → Manager (<code>MANAGER</code>) <code>MANUAL_REVIEW</code>.</p></article>
           <article class="card"><h3>Notifications</h3><p>In-app only. Reject sends Buyer back to resubmit.</p></article>
           <article class="card"><h3>Architecture</h3><p>Independent <code>frontend/</code> (Vite, port 5173) and <code>backend/</code> (Express 5, port 3000). No monorepo.</p></article>
           <article class="card"><h3>Hosting &amp; files</h3><p>Demo: <strong>Render</strong> (static SPA + Express) + <strong>Supabase</strong> (Postgres + private Storage). Local/test: <code>FILE_STORAGE=local</code> under <code>uploads/</code>. Hosted: <code>FILE_STORAGE=supabase</code> (buckets <code>receipts</code> / <code>avatars</code>). JSON still exposes authenticated GET paths only. No Render disk. Later: Render API <strong>Starter (~$7/mo)</strong>; keep Supabase for DB and photos.</p></article>
@@ -436,11 +436,11 @@
         <p>Purchase Approval runs a <strong>rigid</strong> purchase-to-close workflow. Each status has one <strong>concerned actor</strong>. That person sees only Approve / Reject (or the Buyer receipt form). Anyone else is <strong>read-only</strong> — there is no “skip to Ready to Buy” button. The API still returns <code>409 ILLEGAL_TRANSITION</code> if a stale or crafted request tries an illegal jump.</p>
         <ol>
           <li>A <strong>Buyer</strong> submits (or resubmits) a purchase request with a budget.</li>
-          <li>A <strong>Manager (Finance Manager)</strong> reviews (approve → Boss, reject → Buyer resubmit).</li>
+          <li>A <strong>Manager (Manager)</strong> reviews (approve → Boss, reject → Buyer resubmit).</li>
           <li>A <strong>Boss</strong> reviews (approve → ready to buy, reject → Buyer resubmit).</li>
           <li>The <strong>Buyer</strong> logs the real purchase and receipt.</li>
-          <li>The system runs a <strong>Finance Variance Check</strong> (receipt total vs approved budget).</li>
-          <li><strong>Within budget</strong> → auto-close. <strong>Over budget</strong> → the same Finance Manager does manual review, then close.</li>
+          <li>The system runs a <strong>Variance check</strong> (receipt total vs approved budget).</li>
+          <li><strong>Within budget</strong> → auto-close. <strong>Over budget</strong> → the same Manager does manual review, then close.</li>
           <li>Every <code>CLOSED</code> request appears on the closed-request report (budget vs actual).</li>
         </ol>
       </section>
@@ -466,7 +466,7 @@
           <li>Full request lifecycle for the statuses in §7.1</li>
           <li>In-app notifications (resubmit + “your action is required”)</li>
           <li>Receipt logging: actual <code>amount</code> plus <strong>1–5 photo uploads</strong> (auto-compress in the browser when the library is available)</li>
-          <li>Automatic variance check and Finance Manager–owned over-budget review</li>
+          <li>Automatic variance check and Manager–owned over-budget review</li>
           <li>Closed-request report (period picker, budget vs actual, CSV)</li>
           <li>Request history timeline (date and time, Asia/Yangon) and CSV export for every authenticated user</li>
           <li>Header, Home, Profile, Settings, plus requests and reports screens</li>
@@ -474,7 +474,7 @@
         </ul>
         <h3>3.2 Out of scope (v1)</h3>
         <ul>
-          <li>Separate Employee submitter (optional later). Never a separate Finance role — Manager is the Finance Manager.</li>
+          <li>Separate Employee submitter (optional later). Never a fifth role.</li>
           <li>Email, SMS, Slack. No email invites or self-serve signup</li>
           <li>Excel (<code>.xlsx</code>), PDF export, or a company-wide activity log</li>
           <li>Non-English UI copy, a language toggle, extra locales, or <code>Accept-Language</code> switching. English only.</li>
@@ -499,9 +499,9 @@
             <p>Create/edit/submit only in <code>SUBMITTED</code>; receipt only in <code>APPROVED_READY</code>. Otherwise read-only.</p>
           </article>
           <article class="card role manager">
-            <span class="badge">v1 · Finance Manager</span>
+            <span class="badge">v1 · Manager</span>
             <h3>MANAGER</h3>
-            <p>Finance Manager: Approve / Reject only in <code>PENDING_MANAGER</code>; close only in <code>MANUAL_REVIEW</code>. Otherwise read-only. Same person — no <code>FINANCE</code> role.</p>
+            <p>Manager: Approve / Reject only in <code>PENDING_MANAGER</code>; close only in <code>MANUAL_REVIEW</code>. Otherwise read-only.</p>
           </article>
           <article class="card role boss">
             <span class="badge">v1 · Boss</span>
@@ -516,11 +516,11 @@
           <article class="card role later">
             <span class="badge later">Later</span>
             <h3>EMPLOYEE</h3>
-            <p>Optional later submitter. Do not add a <code>FINANCE</code> role.</p>
+            <p>Optional later submitter. Do not add a fifth role.</p>
           </article>
         </div>
-        <p style="margin-top:12px">Every user (including Buyer) is created by <strong>Admin or Boss</strong> on <code>/users</code>, or by local seed. No public register. No email invite. UI copy may say “Finance Manager”; the enum stays <code>MANAGER</code>. A user cannot change their own role.</p>
-        <p>Local seed (<code>backend/prisma/seed.ts</code>): <code>admin@local.test</code> (ADMIN), <code>boss@local.test</code> (BOSS), <code>manager@local.test</code> (MANAGER / Finance Manager), <code>buyer@local.test</code> (BUYER). All <code>isActive</code>. Shared local password is in <code>backend/.env.example</code> (not for production).</p>
+        <p style="margin-top:12px">Every user (including Buyer) is created by <strong>Admin or Boss</strong> on <code>/users</code>, or by local seed. No public register. No email invite. UI copy may say “Manager”; the enum stays <code>MANAGER</code>. A user cannot change their own role.</p>
+        <p>Local seed (<code>backend/prisma/seed.ts</code>): <code>admin@local.test</code> (ADMIN), <code>boss@local.test</code> (BOSS), <code>manager@local.test</code> (MANAGER / Manager), <code>buyer@local.test</code> (BUYER). All <code>isActive</code>. Shared local password is in <code>backend/.env.example</code> (not for production).</p>
       </section>
 
       <section id="functional">
@@ -564,11 +564,11 @@
           <li>Then the service must run FR-7 in the same use-case. Variance uses the single <code>amount</code>, not a sum of files.</li>
         </ul>
 
-        <h3>FR-7 Finance variance check (Step 7)</h3>
-        <p>Pure function <code>checkFinanceVariance({ budgetAmount, amount })</code> in <code>src/domain/finance-variance.ts</code>. Cents: <code>Math.round(value * 100)</code>. <code>amount ≤ budgetAmount</code> → <span class="chip ok">WITHIN_BUDGET</span> → <code>CLOSED</code>. Else <span class="chip warn">OVER_BUDGET</span> → <code>MANUAL_REVIEW</code>. Persist <code>FINANCE_REVIEW</code> for audit. No human acts on it. Cannot jump from <code>APPROVED_READY</code> or <code>RECEIPT_LOGGED</code> to <code>CLOSED</code>.</p>
+        <h3>FR-7 Variance check (Step 7)</h3>
+        <p>Pure function <code>checkVariance({ budgetAmount, amount })</code> in <code>src/domain/variance.ts</code>. Cents: <code>Math.round(value * 100)</code>. <code>amount ≤ budgetAmount</code> → <span class="chip ok">WITHIN_BUDGET</span> → <code>CLOSED</code>. Else <span class="chip warn">OVER_BUDGET</span> → <code>MANUAL_REVIEW</code>. Persist <code>VARIANCE_REVIEW</code> for audit. No human acts on it. Cannot jump from <code>APPROVED_READY</code> or <code>RECEIPT_LOGGED</code> to <code>CLOSED</code>.</p>
 
-        <h3>FR-8 Manual finance review (Step 9)</h3>
-        <p>Only the Finance Manager (<code>MANAGER</code>), only from <code>MANUAL_REVIEW</code>. Same role as Step 2. Required note → <code>CLOSED</code>. No reject-back to <code>SUBMITTED</code> in v1.</p>
+        <h3>FR-8 Manual review (Step 9)</h3>
+        <p>Only the Manager (<code>MANAGER</code>), only from <code>MANUAL_REVIEW</code>. Same role as Step 2. Required note → <code>CLOSED</code>. No reject-back to <code>SUBMITTED</code> in v1.</p>
 
         <h3>FR-9 Notifications</h3>
         <p>In-app bell. English copy. Divider between items. Red badge = items that still need this user’s action (<code>needsAction</code>). Taking the action clears the badge. If <code>needsAction</code> is false, the row is muted, not highlighted, and Mark as read is hidden. Open request stays. Minimum: reject → <code>RESUBMIT_REQUIRED</code>. Also notify the role whose action is now required.</p>
@@ -586,7 +586,7 @@
         <p>Per-request timeline on <code>/requests/[id]</code> only. <code>GET :id</code> includes <code>events</code> (oldest first): action, from/to status, note, actor name + role, date and time. Read-only for anyone who can open the request. No company-wide activity page.</p>
 
         <h3>FR-14 CSV export</h3>
-        <p>Any authenticated user. <code>GET /purchase-requests/export</code> (same filters as list) and <code>GET /finance/reports/export</code> (same period as reports). UTF-8 BOM. Amounts in <code>MMK</code>. Timestamps use the Yangon display string. No Excel or PDF in v1. UI: Export CSV on <code>/requests</code> and <code>/reports</code>.</p>
+        <p>Any authenticated user. <code>GET /purchase-requests/export</code> (same filters as list) and <code>GET /reports/export</code> (same period as reports). UTF-8 BOM. Amounts in <code>MMK</code>. Timestamps use the Yangon display string. No Excel or PDF in v1. UI: Export CSV on <code>/requests</code> and <code>/reports</code>.</p>
 
         <h3>FR-15 User administration</h3>
         <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). <strong>Only</strong> way to add users in v1, including Buyers. No public register. No email invite. Correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code>, <code>PATCH /users/:id</code> (<code>isActive</code>), <code>POST /users/:id/password</code> (not self). Cannot change own role, deactivate self, or deactivate the last active Admin (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>. User JSON includes <code>avatarUrl</code>.</p>
@@ -636,7 +636,7 @@
           <span class="chip">PENDING_BOSS</span>
           <span class="chip">APPROVED_READY</span>
           <span class="chip">RECEIPT_LOGGED</span>
-          <span class="chip">FINANCE_REVIEW</span>
+          <span class="chip">VARIANCE_REVIEW</span>
           <span class="chip warn">MANUAL_REVIEW</span>
           <span class="chip ok">CLOSED</span>
         </p>
@@ -664,7 +664,7 @@
 
         <h3>Related models</h3>
         <ul>
-          <li><strong>User</strong> — <code>id</code>, <code>name</code>, <code>email</code> unique, <code>passwordHash</code>, <code>role</code> <code>BUYER | MANAGER | BOSS | ADMIN</code>, <code>isActive</code>, <code>avatarUrl</code> / <code>avatarMimeType</code> / <code>avatarOriginalName</code> (<code>MANAGER</code> = Finance Manager; never a <code>FINANCE</code> value)</li>
+          <li><strong>User</strong> — <code>id</code>, <code>name</code>, <code>email</code> unique, <code>passwordHash</code>, <code>role</code> <code>BUYER | MANAGER | BOSS | ADMIN</code>, <code>isActive</code>, <code>avatarUrl</code> / <code>avatarMimeType</code> / <code>avatarOriginalName</code> (<code>MANAGER</code> = Manager)</li>
           <li><strong>Receipt</strong> — 1–5 photos per request after log: <code>storedName</code> (unguessable, not in JSON), <code>mimeType</code>, <code>sortOrder</code> 1–5, <code>downloadName</code>. Public JSON <code>receipts[]</code>: <code>{ id, url, mimeType, downloadName, sortOrder }</code></li>
           <li><strong>PurchaseRequestEvent</strong> — transition audit (<code>fromStatus</code>, <code>toStatus</code>, <code>actorId</code>, <code>event</code>, <code>note?</code>, <code>createdAt</code>). API adds <code>actorName</code>, <code>actorRole</code>, <code>actorAvatarUrl</code></li>
           <li><strong>Notification</strong> — in-app inbox</li>
@@ -697,19 +697,19 @@
               <tr><td>POST</td><td><code>/purchase-requests</code></td><td>JWT</td><td>BUYER create <code>SUBMITTED</code></td></tr>
               <tr><td>PATCH</td><td><code>/purchase-requests/:id</code></td><td>JWT</td><td>BUYER + owner + <code>SUBMITTED</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/submit</code></td><td>JWT</td><td>BUYER owner → <code>PENDING_MANAGER</code></td></tr>
-              <tr><td>POST</td><td><code>/purchase-requests/:id/manager-review</code></td><td>JWT</td><td>MANAGER (Finance Manager) <code>APPROVE|REJECT</code></td></tr>
+              <tr><td>POST</td><td><code>/purchase-requests/:id/manager-review</code></td><td>JWT</td><td>MANAGER (Manager) <code>APPROVE|REJECT</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/boss-review</code></td><td>JWT</td><td>BOSS <code>APPROVE|REJECT</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/receipt</code></td><td>JWT</td><td>BUYER owner, multipart <code>amount</code> + file field <code>receipt</code> 1–5 times → store photos, log, variance chain</td></tr>
               <tr><td>GET</td><td><code>/purchase-requests/:id/receipts/:receiptId/file</code></td><td>JWT</td><td>Anyone who can read the request; streams that image; 404 if missing</td></tr>
-              <tr><td>POST</td><td><code>/purchase-requests/:id/manual-review</code></td><td>JWT</td><td>MANAGER (Finance Manager) → <code>CLOSED</code></td></tr>
+              <tr><td>POST</td><td><code>/purchase-requests/:id/manual-review</code></td><td>JWT</td><td>MANAGER (Manager) → <code>CLOSED</code></td></tr>
               <tr><td>GET</td><td><code>/queues/manager</code></td><td>JWT</td><td>MANAGER. Convenience list of <code>PENDING_MANAGER</code>. Not a permission wall.</td></tr>
               <tr><td>GET</td><td><code>/queues/boss</code></td><td>JWT</td><td>BOSS. Convenience list of <code>PENDING_BOSS</code></td></tr>
               <tr><td>GET</td><td><code>/queues/buyer</code></td><td>JWT</td><td>BUYER. Own <code>APPROVED_READY</code> only</td></tr>
-              <tr><td>GET</td><td><code>/queues/finance</code></td><td>JWT</td><td>MANAGER. Convenience list of <code>MANUAL_REVIEW</code> (same MANAGER role)</td></tr>
+              <tr><td>GET</td><td><code>/queues/manual</code></td><td>JWT</td><td>MANAGER. Convenience list of <code>MANUAL_REVIEW</code> (same MANAGER role)</td></tr>
               <tr><td>GET</td><td><code>/notifications</code></td><td>JWT</td><td>Current user. Items include <code>needsAction</code></td></tr>
               <tr><td>POST</td><td><code>/notifications/:id/read</code></td><td>JWT</td><td>Owner</td></tr>
-              <tr><td>GET</td><td><code>/finance/reports</code></td><td>JWT</td><td>Any (<code>from</code>, <code>to</code> datetimes). Closed requests only</td></tr>
-              <tr><td>GET</td><td><code>/finance/reports/export</code></td><td>JWT</td><td>Any. Same period. CSV</td></tr>
+              <tr><td>GET</td><td><code>/reports</code></td><td>JWT</td><td>Any (<code>from</code>, <code>to</code> datetimes). Closed requests only</td></tr>
+              <tr><td>GET</td><td><code>/reports/export</code></td><td>JWT</td><td>Any. Same period. CSV</td></tr>
               <tr><td>GET</td><td><code>/health</code></td><td>Public</td><td>Express root, not under <code>/api/v1</code></td></tr>
             </tbody>
           </table>
@@ -760,7 +760,7 @@
           <div class="col">
             <div class="node process">1 / 5. SUBMITTED<small>Buyer submits or resubmits</small></div>
             <div class="v"></div>
-            <div class="node decision">2. PENDING_MANAGER<small>Finance Manager review</small></div>
+            <div class="node decision">2. PENDING_MANAGER<small>Manager review</small></div>
             <div class="loop-note">Rejected → back to SUBMITTED (notify Buyer)</div>
             <div class="label">Approved</div>
             <div class="v"></div>
@@ -772,7 +772,7 @@
             <div class="v"></div>
             <div class="node process">6. RECEIPT_LOGGED<small>Buyer logs purchase &amp; 1–5 receipt photos</small></div>
             <div class="v"></div>
-            <div class="node decision">7. FINANCE_REVIEW<small>System compares amount vs budgetAmount</small></div>
+            <div class="node decision">7. VARIANCE_REVIEW<small>System compares amount vs budgetAmount</small></div>
           </div>
 
           <div class="split">
@@ -784,7 +784,7 @@
             <div class="col">
               <div class="label warn">Over budget</div>
               <div class="v"></div>
-              <div class="node manual">9. MANUAL_REVIEW<small>Finance Manager (same MANAGER)</small></div>
+              <div class="node manual">9. MANUAL_REVIEW<small>Manager (same MANAGER)</small></div>
               <div class="v"></div>
               <div class="node end">8. CLOSED<small>Still posts actual amount</small></div>
             </div>
@@ -798,9 +798,9 @@ PENDING_MANAGER   --MANAGER_REJECT-->   SUBMITTED
 PENDING_BOSS      --BOSS_APPROVE-->     APPROVED_READY
 PENDING_BOSS      --BOSS_REJECT-->      SUBMITTED
 APPROVED_READY    --LOG_RECEIPT-->      RECEIPT_LOGGED
-RECEIPT_LOGGED    --RUN_VARIANCE-->     FINANCE_REVIEW
-FINANCE_REVIEW    --VARIANCE_WITHIN-->  CLOSED
-FINANCE_REVIEW    --VARIANCE_OVER-->    MANUAL_REVIEW
+RECEIPT_LOGGED    --RUN_VARIANCE-->     VARIANCE_REVIEW
+VARIANCE_REVIEW    --VARIANCE_WITHIN-->  CLOSED
+VARIANCE_REVIEW    --VARIANCE_OVER-->    MANUAL_REVIEW
 MANUAL_REVIEW     --MANUAL_CLOSE-->     CLOSED</pre>
 
         <div class="callout warn">
@@ -884,7 +884,7 @@ frontend/
         <h2>14. Open items (deferred)</h2>
         <ul>
           <li>Restricting report pages to Boss later.</li>
-          <li>Employee submitter role (optional later). Do <strong>not</strong> add a <code>FINANCE</code> role — Manager already is the Finance Manager.</li>
+          <li>Employee submitter role (optional later). Do <strong>not</strong> add a fifth role — Manager already owns first review and over-budget close.</li>
           <li>Email notifications and email invites.</li>
           <li>Hosted first-Admin bootstrap (how the first Admin exists on Render + Supabase). Local seed already creates <code>admin@local.test</code>. Decide this at deploy; do not invent a public register to solve it.</li>
           <li>Browser-local timezone toggle (v1 is Myanmar time only; Settings states that).</li>

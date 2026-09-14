@@ -2,7 +2,7 @@
 name: purchase-approval-backend
 description: >-
   Implements and maintains the Purchase Approval Express API (Prisma 7,
-  PostgreSQL, JWT, RBAC, FSM, finance variance as approval routing, receipt
+  PostgreSQL, JWT, RBAC, FSM, variance as approval routing, receipt
   storage). Use when changing backend/ or this API stack. This repo is Express
   only — not NestJS or FastAPI. Approval only — no cash ledger.
 ---
@@ -16,7 +16,7 @@ Read supporting files only as needed:
 - Install and config → [stack-setup.md](stack-setup.md)
 - Layers, JWT, errors, Prisma models → [architecture.md](architecture.md)
 - RBAC on every endpoint → [rbac.md](rbac.md)
-- Finance Variance Check (pure function) → [finance-variance.md](finance-variance.md)
+- Variance check (pure function) → [variance.md](variance.md)
 - Render + Supabase + `FILE_STORAGE` → [hosting.md](hosting.md)
 - Required unit and integration tests → [tests.md](tests.md)
 
@@ -50,7 +50,7 @@ Official sources:
 | Tests | Jest + ts-jest + Supertest |
 | Lint | ESLint flat config + `typescript-eslint` |
 
-Build a secure, stateless REST API. Enforce strict Role-Based Access Control (RBAC) on every endpoint. Isolate the Finance Variance Check into a standalone, pure utility function and write comprehensive unit tests for both 'Within Budget' and 'Over Budget' scenarios.
+Build a secure, stateless REST API. Enforce strict Role-Based Access Control (RBAC) on every endpoint. Isolate the variance check into a standalone, pure utility function and write comprehensive unit tests for both 'Within Budget' and 'Over Budget' scenarios.
 
 Include a standard project structure with proper separation of routes, controllers, services, middleware, validators, and utilities. Include standard JWT login with token verification (no public register), proper error handling, request validation, environment configuration, Prisma migrations, and API versioning.
 
@@ -68,7 +68,7 @@ Progress:
 - [ ] API versioning under /api/v1
 - [ ] JWT login / me + token verification (no public register)
 - [ ] RBAC deny-by-default on every endpoint
-- [ ] Finance variance pure util + unit tests
+- [ ] Variance pure util + unit tests
 - [ ] Purchase-request + queue endpoints
 - [ ] Central error handler + validators
 - [ ] Unit + integration tests + npm test passing
@@ -76,7 +76,7 @@ Progress:
 
 1. Scaffold. Keep `createApp()` in `src/app.ts` and `listen()` only in `src/server.ts`.
 2. Follow [stack-setup.md](stack-setup.md).
-3. Implement [architecture.md](architecture.md), [rbac.md](rbac.md), [finance-variance.md](finance-variance.md).
+3. Implement [architecture.md](architecture.md), [rbac.md](rbac.md), [variance.md](variance.md).
 4. Align HTTP shapes with the sibling skill `purchase-approval-frontend` (`/api/v1`, `{ user, accessToken }`, `{ items }`, `{ purchaseRequest }`).
 5. Write tests from [tests.md](tests.md). Run `npm test` before declaring done.
 6. Ship `.env.example` and `docker-compose.yml`. Never commit `.env` or JWT secrets.
@@ -111,14 +111,14 @@ src/
   utils/http-error.ts
   utils/jwt.ts
   utils/password.ts
-  utils/finance-variance.ts
+  utils/variance.ts
   types/express.d.ts
 prisma/
   schema.prisma
   migrations/
 tests/
   setup.ts
-  unit/finance-variance.test.ts
+  unit/variance.test.ts
   unit/
   integration/
 docker-compose.yml
@@ -141,7 +141,7 @@ tsconfig.build.json
 | `middleware` | env, jwt util, `HttpError` | create/login/variance business rules |
 | `utils` | stdlib + small libs only | Express, Prisma |
 
-`utils/finance-variance.ts` must stay **pure**: no I/O, no Prisma, no Express.
+`utils/variance.ts` must stay **pure**: no I/O, no Prisma, no Express.
 
 Controllers call `next(error)` or rely on Express 5 async rejection forwarding. Services throw `HttpError`.
 
@@ -156,12 +156,12 @@ GET  /api/v1/auth/me        Authorization: Bearer <jwt> → 200 { user }
 POST /api/v1/purchase-requests
 GET  /api/v1/purchase-requests/:id
 GET  /api/v1/purchase-requests/export              CSV; any authenticated; same filters as list
-GET  /api/v1/finance/reports                       closed requests; any authenticated; from/to
-GET  /api/v1/finance/reports/export                CSV; any authenticated; from/to
+GET  /api/v1/reports                               closed requests; any authenticated; from/to
+GET  /api/v1/reports/export                        CSV; any authenticated; from/to
 GET  /api/v1/queues/manager
 GET  /api/v1/queues/boss
 GET  /api/v1/queues/buyer
-GET  /api/v1/queues/finance
+GET  /api/v1/queues/manual
 POST /api/v1/purchase-requests/:id/manager-review
 POST /api/v1/purchase-requests/:id/boss-review
 POST /api/v1/purchase-requests/:id/receipt          multipart: amount + file receipt 1–5 times
@@ -178,7 +178,7 @@ POST /api/v1/notifications/:id/read
 
 `POST .../receipt` is **multipart/form-data**, not JSON: one `amount` and file field `receipt` **1–5** times. Do not accept a typed `receiptUrl`. Align with the sibling frontend (`api.postForm` / `LogReceiptFormFields`).
 
-`user` is `{ id, name, email, role, isActive }` — never `passwordHash`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. **`MANAGER` is the Finance Manager**. **`ADMIN`** manages users only (not Approve/Reject). **`BOSS`** may also manage users. There is no `FINANCE` role. There is **no** public register and **no** email invite. Create users via `POST /users` (`ADMIN` or `BOSS`). Local seed has the first Admin; hosted first-Admin is deferred. Deactivated login or a deactivated JWT → `401 ACCOUNT_DISABLED`. Last Admin cannot be deactivated (`409 LAST_ADMIN`).
+`user` is `{ id, name, email, role, isActive }` — never `passwordHash`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. **`ADMIN`** manages users only (not Approve/Reject). **`BOSS`** may also manage users. There is no fifth role. There is **no** public register and **no** email invite. Create users via `POST /users` (`ADMIN` or `BOSS`). Local seed has the first Admin; hosted first-Admin is deferred. Deactivated login or a deactivated JWT → `401 ACCOUNT_DISABLED`. Last Admin cannot be deactivated (`409 LAST_ADMIN`).
 
 List responses: `{ items }`. Mutations: `{ purchaseRequest }`.
 
@@ -201,7 +201,7 @@ Error body (all failures):
 - Every non-public route returns 401 without a token and 403 for the wrong role
 - Invalid bodies return 422
 - Passwords are bcrypt-hashed; JWT is verified on protected routes
-- Buyer receipt upload calls `checkFinanceVariance`; equal/under → `CLOSED`, over → `MANUAL_REVIEW`
+- Buyer receipt upload calls `checkVariance`; equal/under → `CLOSED`, over → `MANUAL_REVIEW`
 - Missing/non-image/oversized/0-or-over-5 receipts → 422; photos stored via `FILE_STORAGE` (`local` → `uploads/receipts/`; `supabase` → private bucket). Public JSON uses authenticated `GET .../receipts/:receiptId/file` only.
 - `GET :id` returns `events`; CSV export endpoints require auth and return `text/csv`
 - Error `message` strings are English only

@@ -44,7 +44,7 @@ export function RequestDetailPage() {
     await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseRequests.all })
     await queryClient.invalidateQueries({ queryKey: queryKeys.queues.all })
     await queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all })
-    await queryClient.invalidateQueries({ queryKey: queryKeys.finance.all })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.reports.all })
   }
 
   function handleMutationError(error: unknown, fallback: string) {

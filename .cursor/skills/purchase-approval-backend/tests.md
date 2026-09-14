@@ -15,9 +15,9 @@ Integration tests import `createApp()` — never `listen()`.
 
 ## Unit (`tests/unit/`)
 
-### `finance-variance.test.ts` (required, comprehensive)
+### `variance.test.ts` (required, comprehensive)
 
-See [finance-variance.md](finance-variance.md). Must include both **Within Budget** and **Over Budget** groups, plus invalid-input throws. Zero database.
+See [variance.md](variance.md). Must include both **Within Budget** and **Over Budget** groups, plus invalid-input throws. Zero database.
 
 ### `password.test.ts`
 
@@ -77,20 +77,20 @@ Create test users with the helper (`ADMIN`/`BOSS` `POST /users` or Prisma insert
 - Manager queue without token → 401
 - Buyer token on `/queues/manager` → 403
 - Manager token → 200 `{ items }`
-- Manager token on `/queues/finance` → 200
+- Manager token on `/queues/manual` → 200
 - Buyer cannot call manager-review or manual-review → 403
 - Audit: every `/api/v1` route is public-allow-listed (`/auth/login` only) or has `authenticate` + `authorize` (inspect the Express layer stack)
 
-### `finance.test.ts`
+### `reports.test.ts`
 
-- Unauthenticated `GET /finance/reports/export` → 401
-- After a close, `GET /finance/reports` returns that `CLOSED` row (budget vs actual)
-- `GET /finance/summary` and `GET /finance/accounts` → 404
+- Unauthenticated `GET /reports/export` → 401
+- After a close, `GET /reports` returns that `CLOSED` row (budget vs actual)
+- `GET /summary` and `GET /accounts` → 404
 - Reports stay readable by any authenticated role
 
 ### `purchase-flow.test.ts`
 
-Seed users: `BUYER`, `MANAGER` (Finance Manager), `BOSS`. Happy path:
+Seed users: `BUYER`, `MANAGER`, `BOSS`. Happy path:
 
 1. Buyer creates request → `PENDING_MANAGER`
 2. Manager approve → `PENDING_BOSS`

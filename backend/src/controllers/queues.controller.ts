@@ -37,9 +37,9 @@ export async function buyer(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function finance(req: Request, res: Response, next: NextFunction) {
+export async function manual(req: Request, res: Response, next: NextFunction) {
   try {
-    const result = await purchaseRequestsService.listQueue("finance", {
+    const result = await purchaseRequestsService.listQueue("manual", {
       userId: req.userId as string,
       role: req.role as string,
     })

@@ -21,7 +21,7 @@ export function requestPath(input: RequestInfo | URL): string {
   return new URL(requestUrl(input), "http://localhost:3000").pathname
 }
 
-export function emptyFinanceReport() {
+export function emptyReports() {
   return {
     items: [],
     totals: {
@@ -67,14 +67,14 @@ export function installFetchMock(options: {
     if (path.endsWith("/api/v1/purchase-requests")) {
       return jsonResponse({ items: [] })
     }
-    if (path.includes("/api/v1/finance/reports/export")) {
+    if (path.includes("/api/v1/reports/export")) {
       return new Response("id,title\n", {
         status: 200,
         headers: { "Content-Type": "text/csv" },
       })
     }
-    if (path.includes("/api/v1/finance/reports")) {
-      return jsonResponse(emptyFinanceReport())
+    if (path.includes("/api/v1/reports")) {
+      return jsonResponse(emptyReports())
     }
     if (path.endsWith("/api/v1/users")) {
       return jsonResponse({ items: [] })

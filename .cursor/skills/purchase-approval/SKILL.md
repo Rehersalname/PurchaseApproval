@@ -8,7 +8,7 @@ description: >-
 
 # Purchase Approval (this repo)
 
-`PROJECT_SPEC.md` is the source of truth. Ignore stale scaffold status names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTED`). Do not invent a `FINANCE` role.
+`PROJECT_SPEC.md` is the source of truth. Ignore stale scaffold status names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTED`). Do not add a fifth role.
 
 ## Product
 
@@ -16,9 +16,9 @@ Nara runs a **purchase-approval** workflow only. It does **not** calculate cash,
 
 Keep:
 
-- Roles: `BUYER` | `MANAGER` (Finance Manager) | `BOSS` | `ADMIN`
-- Statuses: `SUBMITTED` → `PENDING_MANAGER` → `PENDING_BOSS` → `APPROVED_READY` → `RECEIPT_LOGGED` → `FINANCE_REVIEW` → `CLOSED` or `MANUAL_REVIEW` → `CLOSED`. Reject → `SUBMITTED`
-- Variance (`checkFinanceVariance`) as **approval routing**: within budget → `CLOSED`; over → `MANUAL_REVIEW`
+- Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`
+- Statuses: `SUBMITTED` → `PENDING_MANAGER` → `PENDING_BOSS` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED` or `MANUAL_REVIEW` → `CLOSED`. Reject → `SUBMITTED`
+- Variance (`checkVariance`) as **approval routing**: within budget → `CLOSED`; over → `MANUAL_REVIEW`
 - Settings = theme, change password, display facts (Myanmar time, MMK, English)
 - Reports cards: closed (period), ongoing (open now), over-budget closes, within-budget closes. Table is `CLOSED` rows for the period
 - Times: `9 Sep 2026, 4:12 PM` (Myanmar / Asia/Yangon). No `(Yangon)` suffix
@@ -31,7 +31,7 @@ Keep:
 - Receipts: **1–5** photos, one `amount`. Download names from the title (or `receipt_<id>_001.jpg`)
 - Requests list UI: Status + From / To (created)
 
-Do not add: `/finance/accounts`, `/finance/summary`, `/finance/ledger`, `FinancialAccount`, `LedgerEntry`, Cash / Cash Equivalents Settings fields. Do not add public self-signup or email invites.
+Do not add: cash-account APIs, cash/ledger models, Cash / Cash Equivalents Settings fields. Do not add public self-signup or email invites.
 
 ## Stack (shipped)
 

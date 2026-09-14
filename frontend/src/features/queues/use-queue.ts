@@ -12,7 +12,7 @@ const QUEUE_STATUS: Record<QueueName, PurchaseRequestListFilters["status"]> = {
   manager: "PENDING_MANAGER",
   boss: "PENDING_BOSS",
   buyer: "APPROVED_READY",
-  finance: "MANUAL_REVIEW",
+  manual: "MANUAL_REVIEW",
 }
 
 export function useQueue(name: QueueName) {

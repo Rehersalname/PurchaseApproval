@@ -170,7 +170,7 @@ createBrowserRouter([
             element: <RoleRoute allow={["MANAGER"]} />,
             children: [
               { path: "queues/manager", element: <ManagerQueuePage /> },
-              { path: "queues/finance", element: <FinanceQueuePage /> },
+              { path: "queues/manual", element: <ManualQueuePage /> },
             ],
           },
         ],

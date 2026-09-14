@@ -27,7 +27,7 @@ function ManagerQueuePage() {
 }
 
 describe("Manager queue (status filter)", () => {
-  it("lets a Finance Manager see pending-manager items", async () => {
+  it("lets a Manager see pending-manager items", async () => {
     await renderApp(<ManagerQueuePage />, {
       user: managerUser,
       fetchHandler: (url) => {

@@ -12,10 +12,10 @@ describe("purchase FSM", () => {
     expect(applyTransition("PENDING_BOSS", "BOSS_APPROVE")).toBe("APPROVED_READY")
     expect(applyTransition("APPROVED_READY", "LOG_RECEIPT")).toBe("RECEIPT_LOGGED")
     expect(applyTransition("RECEIPT_LOGGED", "RUN_VARIANCE")).toBe(
-      "FINANCE_REVIEW",
+      "VARIANCE_REVIEW",
     )
-    expect(applyTransition("FINANCE_REVIEW", "VARIANCE_WITHIN")).toBe("CLOSED")
-    expect(applyTransition("FINANCE_REVIEW", "VARIANCE_OVER")).toBe(
+    expect(applyTransition("VARIANCE_REVIEW", "VARIANCE_WITHIN")).toBe("CLOSED")
+    expect(applyTransition("VARIANCE_REVIEW", "VARIANCE_OVER")).toBe(
       "MANUAL_REVIEW",
     )
     expect(applyTransition("MANUAL_REVIEW", "MANUAL_CLOSE")).toBe("CLOSED")

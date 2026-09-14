@@ -5,7 +5,7 @@ export interface VarianceInput {
   amount: number
 }
 
-export function checkFinanceVariance(input: VarianceInput): VarianceResult {
+export function checkVariance(input: VarianceInput): VarianceResult {
   const budget = toCents(input.budgetAmount)
   const actual = toCents(input.amount)
   return actual <= budget ? "WITHIN_BUDGET" : "OVER_BUDGET"

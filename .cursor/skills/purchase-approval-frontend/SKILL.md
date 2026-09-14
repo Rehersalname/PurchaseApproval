@@ -135,13 +135,13 @@ src/
       manager-queue-page.tsx
       boss-queue-page.tsx
       buyer-queue-page.tsx
-      finance-queue-page.tsx
+      manual-queue-page.tsx
   test/
     setup.ts
     render.tsx
 ```
 
-**Next.js extra** (`src/app/`): `layout.tsx`, `globals.css`, `page.tsx`, `profile/page.tsx`, `settings/page.tsx`, `login/page.tsx`, `queues/manager/page.tsx`, `queues/boss/page.tsx`, `queues/buyer/page.tsx`, `queues/finance/page.tsx`. Those files are thin wrappers around `src/pages/*`. Root layout wraps `AppProviders` + `AppLayout`. This repo is Vite — do not add `/register`.
+**Next.js extra** (`src/app/`): `layout.tsx`, `globals.css`, `page.tsx`, `profile/page.tsx`, `settings/page.tsx`, `login/page.tsx`, `queues/manager/page.tsx`, `queues/boss/page.tsx`, `queues/buyer/page.tsx`, `queues/manual/page.tsx`. Those files are thin wrappers around `src/pages/*`. Root layout wraps `AppProviders` + `AppLayout`. This repo is Vite — do not add `/register`.
 
 **Vite extra**: `src/main.tsx`, `src/index.css`, `src/app/router.tsx`. `AppLayout` uses `<Outlet />`.
 
@@ -176,7 +176,7 @@ Empty shell: `AppLayout` = `Header` + `<main>{children}</main>`. No sidebar, no 
 | `/reports` | Closed-request report. Title opens the request. Variance uses Within / Over labels and colors. | authenticated |
 | `/users` | Users | `ADMIN` or `BOSS` |
 
-Header: app name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, current-user avatar, Login or Logout. No Register. Do not invent a `FINANCE` role. Responsive: row on `md+`, stacked/wrapped on small screens. Requests list: Status + From / To (created).
+Header: app name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, current-user avatar, Login or Logout. No Register. Do not add a fifth role. Responsive: row on `md+`, stacked/wrapped on small screens. Requests list: Status + From / To (created).
 
 Home / Profile / Settings are real product pages (not empty chrome). Profile: name, email, role, own photo (click to enlarge). Settings: theme, change password (Yes/No first), display facts. Requests, detail, reports, and users are the data-heavy surfaces. Queue URLs from the starter skill are filters, not header links.
 
@@ -190,7 +190,7 @@ GET  /api/v1/auth/me        Authorization: Bearer <token>  → { user }
 POST /api/v1/users          { name, email, password, role } → { user }  // ADMIN or BOSS
 ```
 
-`user` is `{ id, name, email, role, isActive }`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. `MANAGER` is the Finance Manager. `ADMIN` is identity-only (users). `BOSS` can also manage users. There is no `FINANCE` or `EMPLOYEE` role in v1. There is **no** public register and **no** email invite. Header: Admin and Boss get a Users link (`/users`).
+`user` is `{ id, name, email, role, isActive }`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. `ADMIN` is identity-only (users). `BOSS` can also manage users. There is no fifth role and no `EMPLOYEE` role in v1. There is **no** public register and **no** email invite. Header: Admin and Boss get a Users link (`/users`).
 
 On boot, if a stored token exists, verify it with `/me`. 401 clears the session. Attach `Authorization: Bearer <token>` on every API call after login. Persist the access token in `sessionStorage` (key `accessToken`). Guard `window` (Next prerender + jsdom). Do not add refresh-token machinery unless the user asks. Do not decode JWT for authorization.
 

@@ -54,7 +54,7 @@ enum PurchaseRequestStatus {
   PENDING_BOSS
   APPROVED_READY
   RECEIPT_LOGGED
-  FINANCE_REVIEW
+  VARIANCE_REVIEW
   MANUAL_REVIEW
   CLOSED
 }
@@ -99,9 +99,9 @@ model Receipt {
 }
 ```
 
-Map API numbers to `Decimal`. Before calling `checkFinanceVariance`, convert with `Number(value)` (or cents rounding inside the util). Never return `passwordHash`. Persist `currency` as `MMK` when the client omits it. Do not default to `USD`.
+Map API numbers to `Decimal`. Before calling `checkVariance`, convert with `Number(value)` (or cents rounding inside the util). Never return `passwordHash`. Persist `currency` as `MMK` when the client omits it. Do not default to `USD`.
 
-`prisma/seed.ts` (optional): create one `BUYER`, one `MANAGER` (Finance Manager), one `BOSS`, one `ADMIN` for local demos. Not used in tests except explicitly. Never seed a `FINANCE` user.
+`prisma/seed.ts` (optional): create one `BUYER`, one `MANAGER`, one `BOSS`, one `ADMIN` for local demos. Not used in tests except explicitly. Do not seed a fifth role.
 
 ## API versioning
 
@@ -160,12 +160,12 @@ Server owns transitions. Do not trust a client-supplied `status`.
 | Boss approve | `PENDING_BOSS` | `APPROVED_READY` |
 | Boss reject | `PENDING_BOSS` | `SUBMITTED` |
 | Buyer log receipt | `APPROVED_READY` | variance result |
-| Finance Manager close | `MANUAL_REVIEW` | `CLOSED` |
+| Manager close | `MANUAL_REVIEW` | `CLOSED` |
 
 Buyer `POST .../receipt` (multipart): persist one `amount` plus **1–5** photos (file field `receipt` repeated). 0 or >5 files → `422`. Store each file via `FILE_STORAGE` (`local` → `uploads/receipts/`; `supabase` → private bucket) with an unguessable filename. Persist a `Receipt` row (`sortOrder` 1–5). Public JSON `receipts[]` uses `/api/v1/purchase-requests/:id/receipts/:receiptId/file`. Download / `Content-Disposition` is a safe ASCII name from the title (or `receipt_<id>_001.jpg`). Never the device filename. Then:
 
 ```ts
-const result = checkFinanceVariance({
+const result = checkVariance({
   budgetAmount: Number(row.budgetAmount),
   amount: Number(amount),
 })
@@ -184,10 +184,10 @@ Queues filter by status:
 - manager: `PENDING_MANAGER`
 - boss: `PENDING_BOSS`
 - buyer: `APPROVED_READY`
-- finance: `MANUAL_REVIEW`. Endpoint is authorized to **`MANAGER`** (Finance Manager).
+- manual: `MANUAL_REVIEW`. Endpoint is authorized to **`MANAGER`**.
 
 GET `:id`: any authenticated role may read (spec: see all). Mutations stay role- and owner-gated. Include `events` oldest-first (join actor name/role). Set `closedAt` when the request first reaches `CLOSED`. Do not post a ledger row.
 
-CSV: `GET /api/v1/purchase-requests/export` and `GET /api/v1/finance/reports/export` — any authenticated user, UTF-8 BOM, timestamps as ISO in the file **or** Yangon `YYYY-MM-DD HH:mm` (product spec: display Yangon date and time; prefer that in CSV). Amounts `MMK`. Prefix string cells that start with `= + - @` so spreadsheet apps do not treat them as formulas.
+CSV: `GET /api/v1/purchase-requests/export` and `GET /api/v1/reports/export` — any authenticated user, UTF-8 BOM, timestamps as ISO in the file **or** Yangon `YYYY-MM-DD HH:mm` (product spec: display Yangon date and time; prefer that in CSV). Amounts `MMK`. Prefix string cells that start with `= + - @` so spreadsheet apps do not treat them as formulas.
 
 Response `purchaseRequest` includes `submitterName` (join User.name). No cash accounts or ledger models.

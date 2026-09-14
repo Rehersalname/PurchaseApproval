@@ -13,14 +13,14 @@ Scaffolding skills for this product live in this repo: `.cursor/skills/purchase-
 
 Clarifications locked with the product owner (2026-09-09):
 
-- v1 roles are **Buyer, Manager (Finance Manager), Boss, Admin**. **Manager and Finance are the same person** — one `MANAGER` role. There is no separate Finance user. Employee may be added later as a submitter; do not add a `FINANCE` role.
+- v1 roles are **Buyer, Manager, Boss, Admin**. One `MANAGER` role owns first review and over-budget close. Employee may be added later as a submitter; do not add a fifth role.
 - **ADMIN** manages users (create, set one role, deactivate) so a Boss user-admin mistake can be fixed. **BOSS can do the same user-admin actions.** Admin is **not** a super-approver: Admin never Approve/Reject, never logs receipts, never closes over-budget.
-- The persisted FSM uses the **full flowchart** status set (including `SUBMITTED`, `FINANCE_REVIEW`, `MANUAL_REVIEW`).
+- The persisted FSM uses the **full flowchart** status set (including `SUBMITTED`, `VARIANCE_REVIEW`, `MANUAL_REVIEW`).
 - `budgetAmount` is the approved budget; `amount` is actual spend, set when the Buyer logs the receipt.
 - Architecture: **two independent apps** — `frontend/` (Vite + React SPA) and `backend/` (Express 5 + Prisma + PostgreSQL). Separate `package.json` and dependencies. No npm/pnpm/yarn workspaces, Turborepo, or Nx. The SPA calls `/api/v1` on the API origin (`VITE_API_BASE_URL`).
 - Phase 5 is a **closed-request report** (budget vs actual).
 - Notifications are **in-app only**.
-- **Manager (Finance Manager)** owns Step 2 (`PENDING_MANAGER`) **and** Step 9 (`MANUAL_REVIEW`). Same person, same role.
+- **Manager** owns Step 2 (`PENDING_MANAGER`) **and** Step 9 (`MANUAL_REVIEW`). Same person, same role.
 - Everyone may **list and open** requests. **Only the concerned actor** for the current status sees action buttons (Approve / Reject, or the Buyer’s receipt form). Everyone else is **read-only** on that request.
 - Each user has **exactly one role**, so self-approval cannot occur.
 - Step 6 stores **1–5 uploaded receipt photos** (browser auto-compress with `browser-image-compression` when available), not a typed URL. One `amount` for the purchase; extra files are extra slips, not extra spends.
@@ -43,11 +43,11 @@ Clarifications locked with the product owner (2026-09-09):
 Purchase Approval is a web application that runs a rigid purchase-to-close workflow:
 
 1. A **Buyer** submits (or resubmits) a purchase request with a budget.
-2. A **Manager (Finance Manager)** reviews (approve → Boss, reject → Buyer resubmit).
+2. A **Manager** reviews (approve → Boss, reject → Buyer resubmit).
 3. A **Boss** reviews (approve → ready to buy, reject → Buyer resubmit).
 4. The **Buyer** logs the real purchase and receipt.
-5. The system runs a **Finance Variance Check** (receipt total vs approved budget).
-6. **Within budget** → auto-close. **Over budget** → the same Finance Manager does manual review, then close.
+5. The system runs a **Variance check** (receipt total vs approved budget).
+6. **Within budget** → auto-close. **Over budget** → the same Manager does manual review, then close.
 7. Every **CLOSED** request appears on the closed-request report (budget vs actual).
 
 The workflow is a finite state machine. Each status has **one concerned actor**. That person sees only **Approve / Reject** (or the Buyer receipt form). Anyone who is not concerned is **read-only** — there is no “skip to Ready to Buy” button. The API still returns `409 ILLEGAL_TRANSITION` if a stale or crafted request tries an illegal jump.
@@ -82,7 +82,7 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 
 ### 3.2 Out of scope (v1)
 
-- Separate Employee submitter role (schema comment / enum extension only). Never a separate Finance role — Manager is the Finance Manager.
+- Separate Employee submitter role (schema comment / enum extension only). Never a fifth role.
 - Email, SMS, or Slack notifications. No email invites or self-serve signup.
 - Excel (`.xlsx`), PDF export, or a company-wide activity log. CSV + per-request timeline only.
 - Non-English UI copy, a language toggle, extra locales, or `Accept-Language` switching. English only.
@@ -104,16 +104,16 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 | Role | v1 | Display name | Primary actions |
 | --- | --- | --- | --- |
 | `BUYER` | Yes | Buyer | Create/edit/submit only in `SUBMITTED`; receipt only in `APPROVED_READY`. Otherwise read-only. |
-| `MANAGER` | Yes | **Finance Manager** | Approve/reject only in `PENDING_MANAGER`; close only in `MANUAL_REVIEW`. Otherwise read-only. Same person — do not split into a `FINANCE` role. **Cannot** manage users. |
+| `MANAGER` | Yes | **Manager** | Approve/reject only in `PENDING_MANAGER`; close only in `MANUAL_REVIEW`. Otherwise read-only. **Cannot** manage users. |
 | `BOSS` | Yes | Boss | Approve/reject only in `PENDING_BOSS`. **Also** user-admin (same as Admin): create users, set role, deactivate. |
 | `ADMIN` | Yes | Admin | User-admin only: create users, set one role, deactivate (fallback if Boss assigned the wrong person/role). **Read-only** on purchase requests. Never a concerned actor. |
 | `EMPLOYEE` | No (later) | Employee | Would take over submit/resubmit from Buyer |
 
-`MANAGER` in the database **is** the finance manager. UI copy may say “Finance Manager”. There is no `FINANCE` enum value.
+`MANAGER` in the database **is** Manager. There is no extra role.
 
 Every user (including `BUYER`) is created by **`ADMIN` or `BOSS`** on `/users`, or by local seed. There is **no** public register and **no** email invite. A user cannot change **their own** role. One role per user.
 
-Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@local.test` (**BOSS**), `manager@local.test` (**MANAGER** / Finance Manager), `buyer@local.test` (**BUYER**). All `isActive`. Shared local password is in `backend/.env.example` (not for production).
+Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@local.test` (**BOSS**), `manager@local.test` (**MANAGER** / Manager), `buyer@local.test` (**BUYER**). All `isActive`. Shared local password is in `backend/.env.example` (not for production).
 
 ---
 
@@ -141,7 +141,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 | `PENDING_MANAGER` | `MANAGER` | Approve, Reject |
 | `PENDING_BOSS` | `BOSS` | Approve, Reject |
 | `APPROVED_READY` | Owning Buyer | Log receipt (amount + 1–5 photos) |
-| `RECEIPT_LOGGED`, `FINANCE_REVIEW` | None (system) | Read-only |
+| `RECEIPT_LOGGED`, `VARIANCE_REVIEW` | None (system) | Read-only |
 | `MANUAL_REVIEW` | `MANAGER` | Close with note |
 | `CLOSED` | None | Read-only |
 
@@ -177,19 +177,19 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - Client compression is UX only. The server still rejects non-images, oversized files, and a count outside 1–5.
 - Transition: `APPROVED_READY` → `RECEIPT_LOGGED`, then the service **must** immediately run FR-7 in the same use-case (one HTTP call applies several legal FSM steps). Variance still uses the single `amount`, not a sum of files.
 
-### FR-7 Finance variance check (Step 7)
+### FR-7 Variance check (Step 7)
 
-- Pure function `checkFinanceVariance({ budgetAmount, amount })` in `src/domain/finance-variance.ts`.
+- Pure function `checkVariance({ budgetAmount, amount })` in `src/domain/variance.ts`.
 - Compare **logged receipt total (`amount`)** to **approved budget (`budgetAmount`)**.
 - Cents rounding: `Math.round(value * 100)`; `amount <= budgetAmount` → `WITHIN_BUDGET`; else `OVER_BUDGET`.
-- Persist `FINANCE_REVIEW` as the state in which the check runs (audit), then:
+- Persist `VARIANCE_REVIEW` as the state in which the check runs (audit), then:
   - Within budget → `CLOSED` (Step 8).
   - Over budget → `MANUAL_REVIEW` (Step 9).
-- No human acts on `FINANCE_REVIEW`. No other role may jump `RECEIPT_LOGGED` or `APPROVED_READY` directly to `CLOSED`.
+- No human acts on `VARIANCE_REVIEW`. No other role may jump `RECEIPT_LOGGED` or `APPROVED_READY` directly to `CLOSED`.
 
-### FR-8 Manual finance review (Step 9)
+### FR-8 Manual review (Step 9)
 
-- Only the Finance Manager (`MANAGER`), only from `MANUAL_REVIEW`. Same role as Step 2.
+- Only the Manager (`MANAGER`), only from `MANUAL_REVIEW`. Same role as Step 2.
 - Completing review (required note) → `CLOSED`.
 - Flowchart has no reject from Step 9; v1 does **not** send the item back to `SUBMITTED` from here.
 
@@ -198,7 +198,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - In-app `Notification` rows. Bell in the header. Mark read. Titles and bodies are **English**. Separate each item with a divider.
 - Red badge count is notifications that **still need this user’s action** (`needsAction`). Taking the action (approve, reject, log receipt, close, resubmit) clears that item from the badge. If `needsAction` is false, the row is muted, not highlighted, and **Mark as read** is hidden. Open request stays. Mark-as-read on an outstanding item does not hide the action.
 - At minimum: on reject → submitter, type `RESUBMIT_REQUIRED`.
-- Also: when a request enters a state that needs a role’s action (`PENDING_MANAGER` → Finance Managers, `PENDING_BOSS` → Bosses, `APPROVED_READY` → that Buyer, `MANUAL_REVIEW` → Finance Managers — same `MANAGER` users).
+- Also: when a request enters a state that needs a role’s action (`PENDING_MANAGER` → Managers, `PENDING_BOSS` → Bosses, `APPROVED_READY` → that Buyer, `MANUAL_REVIEW` → Managers — same `MANAGER` users).
 
 ### FR-10 Closed-request report (Phase 5)
 
@@ -232,7 +232,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 - Any authenticated user. Same visibility as list/read.
 - `GET /api/v1/purchase-requests/export` — same query filters as the list. UTF-8 with BOM. `Content-Disposition: attachment; filename="purchase-requests.csv"`.
-- `GET /api/v1/finance/reports/export?from=&to=` — closed purchases for the report period (closed-at in Asia/Yangon). Filename `finance-report.csv`.
+- `GET /api/v1/reports/export?from=&to=` — closed purchases for the report period (closed-at in Asia/Yangon). Filename `reports.csv`.
 - Columns include amounts in `MMK` and **date+time** for created, updated, and closed (empty closed if still open). No `.xlsx` or PDF in v1.
 - UI: **Export CSV** on `/requests` (current filters) and on `/reports` (current period). Datetimes in CSV use the same Yangon string as the UI.
 
@@ -296,12 +296,12 @@ PENDING_MANAGER
 PENDING_BOSS
 APPROVED_READY
 RECEIPT_LOGGED
-FINANCE_REVIEW
+VARIANCE_REVIEW
 MANUAL_REVIEW
 CLOSED
 ```
 
-Phase 1 originally listed a subset (`PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED_READY`, `RECEIPT_LOGGED`, `FINANCE_REVIEW`, `CLOSED`). Product clarification added `SUBMITTED` (reject/resubmit) and `MANUAL_REVIEW` (Step 9). Do not persist `REJECTED` as a status; rejection **is** the transition back to `SUBMITTED`.
+Phase 1 originally listed a subset (`PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED_READY`, `RECEIPT_LOGGED`, `VARIANCE_REVIEW`, `CLOSED`). Product clarification added `SUBMITTED` (reject/resubmit) and `MANUAL_REVIEW` (Step 9). Do not persist `REJECTED` as a status; rejection **is** the transition back to `SUBMITTED`.
 
 ### 7.2 Prisma models (logical)
 
@@ -309,7 +309,7 @@ Phase 1 originally listed a subset (`PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED
 
 - `id` String cuid
 - `name`, `email` (unique), `passwordHash`
-- `role` enum `BUYER | MANAGER | BOSS | ADMIN` (later optional: `EMPLOYEE` only — never `FINANCE`)
+- `role` enum `BUYER | MANAGER | BOSS | ADMIN` (later optional: `EMPLOYEE` only — never a fifth role)
 - `isActive` Boolean default true
 - `avatarUrl` String? — stored filename internally; API JSON is the authenticated GET path or `null`
 - `avatarMimeType` String?
@@ -385,19 +385,19 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | POST | `/purchase-requests` | JWT | `BUYER` create as `SUBMITTED` (or create+submit) |
 | PATCH | `/purchase-requests/:id` | JWT | `BUYER` + `SUBMITTED` + owner |
 | POST | `/purchase-requests/:id/submit` | JWT | `BUYER` owner: `SUBMITTED` → `PENDING_MANAGER` |
-| POST | `/purchase-requests/:id/manager-review` | JWT | `MANAGER` (Finance Manager) `{ decision: APPROVE\|REJECT, note? }` |
+| POST | `/purchase-requests/:id/manager-review` | JWT | `MANAGER` (Manager) `{ decision: APPROVE\|REJECT, note? }` |
 | POST | `/purchase-requests/:id/boss-review` | JWT | `BOSS` `{ decision: APPROVE\|REJECT, note? }` |
 | POST | `/purchase-requests/:id/receipt` | JWT | `BUYER` owner, **multipart** `amount` + file field `receipt` **1–5** times → store photos, log, variance chain |
 | GET | `/purchase-requests/:id/receipts/:receiptId/file` | JWT | Any who can read the request; streams that image; **404** if missing |
-| POST | `/purchase-requests/:id/manual-review` | JWT | `MANAGER` (Finance Manager) `{ note }` → `CLOSED` |
+| POST | `/purchase-requests/:id/manual-review` | JWT | `MANAGER` (Manager) `{ note }` → `CLOSED` |
 | GET | `/queues/manager` | JWT | `MANAGER`. Convenience list of `PENDING_MANAGER` (`{ items }`). Not a permission wall. |
 | GET | `/queues/boss` | JWT | `BOSS`. Convenience list of `PENDING_BOSS`. |
 | GET | `/queues/buyer` | JWT | `BUYER`. Own `APPROVED_READY` only. |
-| GET | `/queues/finance` | JWT | `MANAGER`. Convenience list of `MANUAL_REVIEW` (same `MANAGER` role — not a `FINANCE` user). |
+| GET | `/queues/manual` | JWT | `MANAGER`. Convenience list of `MANUAL_REVIEW`. |
 | GET | `/notifications` | JWT | Current user. Each item includes `needsAction` |
 | POST | `/notifications/:id/read` | JWT | Owner |
-| GET | `/finance/reports` | JWT | Any (`from`, `to` ISO datetimes, Asia/Yangon bounds). Closed rows plus totals including `ongoingCount` |
-| GET | `/finance/reports/export` | JWT | Any. Same `from` / `to`. CSV |
+| GET | `/reports` | JWT | Any (`from`, `to` ISO datetimes, Asia/Yangon bounds). Closed rows plus totals including `ongoingCount` |
+| GET | `/reports/export` | JWT | Any. Same `from` / `to`. CSV |
 | GET | `/health` | Public | `{ status: "ok" }` on the **Express root** (`http://localhost:3000/health`), not under `/api/v1` |
 
 Review bodies and list shapes: `purchaseRequest` object; lists `{ items }`. `user` never includes `passwordHash`. Queue endpoints are optional convenience filters over the same list; the SPA does not mount `/queues/:name` pages (Home / Requests use list + status filters).
@@ -463,9 +463,9 @@ PENDING_MANAGER --MANAGER_REJECT--> SUBMITTED
 PENDING_BOSS --BOSS_APPROVE--> APPROVED_READY
 PENDING_BOSS --BOSS_REJECT--> SUBMITTED
 APPROVED_READY --LOG_RECEIPT--> RECEIPT_LOGGED
-RECEIPT_LOGGED --RUN_VARIANCE--> FINANCE_REVIEW
-FINANCE_REVIEW --VARIANCE_WITHIN--> CLOSED
-FINANCE_REVIEW --VARIANCE_OVER--> MANUAL_REVIEW
+RECEIPT_LOGGED --RUN_VARIANCE--> VARIANCE_REVIEW
+VARIANCE_REVIEW --VARIANCE_WITHIN--> CLOSED
+VARIANCE_REVIEW --VARIANCE_OVER--> MANUAL_REVIEW
 MANUAL_REVIEW --MANUAL_CLOSE--> CLOSED
 ```
 
@@ -499,9 +499,9 @@ stateDiagram-v2
   PENDING_BOSS --> APPROVED_READY: BOSS_APPROVE
   PENDING_BOSS --> SUBMITTED: BOSS_REJECT
   APPROVED_READY --> RECEIPT_LOGGED: LOG_RECEIPT
-  RECEIPT_LOGGED --> FINANCE_REVIEW: RUN_VARIANCE
-  FINANCE_REVIEW --> CLOSED: VARIANCE_WITHIN
-  FINANCE_REVIEW --> MANUAL_REVIEW: VARIANCE_OVER
+  RECEIPT_LOGGED --> VARIANCE_REVIEW: RUN_VARIANCE
+  VARIANCE_REVIEW --> CLOSED: VARIANCE_WITHIN
+  VARIANCE_REVIEW --> MANUAL_REVIEW: VARIANCE_OVER
   MANUAL_REVIEW --> CLOSED: MANUAL_CLOSE
 ```
 
@@ -565,7 +565,7 @@ src/
   db/prisma.ts                 # Prisma 7 + @prisma/adapter-pg
   domain/
     purchase-fsm.ts            # pure transitions
-    finance-variance.ts        # pure cents compare
+    variance.ts        # pure cents compare
   routes/v1/                   # thin: validators + middleware + controllers
   controllers/
   services/                    # Prisma, domain, file-store, receipt/avatar-storage
@@ -591,7 +591,7 @@ Providers: `QueryClientProvider` → `ThemeProvider` → `AuthProvider` → `Rou
 
 ### 12.3 Consistency
 
-The same domain names (`checkFinanceVariance`, status enums, `/api/v1` shapes) must match across the two apps. Do not fork the FSM table.
+The same domain names (`checkVariance`, status enums, `/api/v1` shapes) must match across the two apps. Do not fork the FSM table.
 
 ---
 
@@ -622,15 +622,15 @@ The same domain names (`checkFinanceVariance`, status enums, `/api/v1` shapes) m
 - Reject → `SUBMITTED` + in-app notification for Buyer resubmit.
 - Tests: Manager approve lands on `PENDING_BOSS` (not Ready to Buy); reject returns to submit; resubmit goes to Manager not Boss. API 409 on illegal jumps.
 
-### Phase 4 — Finance routing
+### Phase 4 — Variance routing
 
-- Receipt **1–5 photos** (multipart + client compress each) then `checkFinanceVariance`; `FINANCE_REVIEW` then `CLOSED` or `MANUAL_REVIEW`.
+- Receipt **1–5 photos** (multipart + client compress each) then `checkVariance`; `VARIANCE_REVIEW` then `CLOSED` or `MANUAL_REVIEW`.
 - Manager `manual-review` → `CLOSED`.
 - Tests: missing / too many / non-image file → 422; Within Budget and Over Budget unit tests.
 
 ### Phase 5 — Closed-request report
 
-- `/finance/reports` and `/finance/reports/export` from `CLOSED` purchase requests.
+- `/reports` and `/reports/export` from `CLOSED` purchase requests.
 - `/reports` UI: closed-request actuals vs budget (date and time).
 - **Export CSV** on `/requests` and `/reports` (any authenticated user). UTF-8 BOM; timestamps include time.
 - A within-budget close and an over-budget close each appear once on the report.
@@ -652,7 +652,7 @@ The same domain names (`checkFinanceVariance`, status enums, `/api/v1` shapes) m
 ## 14. Open items (explicitly deferred)
 
 - Restricting report pages to Boss later.
-- Employee role for submit/resubmit (optional later). Do **not** introduce a `FINANCE` role; Manager already is the Finance Manager.
+- Employee role for submit/resubmit (optional later). Do **not** add a fifth role; Manager already owns first review and over-budget close.
 - Email notifications and email invites.
 - Hosted first-Admin bootstrap (how the first Admin exists on Render + Supabase). Local seed already creates `admin@local.test`. Decide this at deploy; do not invent a public register to solve it.
 - Browser-local timezone toggle (v1 is Myanmar time only; Settings states that).

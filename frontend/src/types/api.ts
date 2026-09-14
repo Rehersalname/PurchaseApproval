@@ -43,11 +43,11 @@ export type PurchaseRequestStatus =
   | "PENDING_BOSS"
   | "APPROVED_READY"
   | "RECEIPT_LOGGED"
-  | "FINANCE_REVIEW"
+  | "VARIANCE_REVIEW"
   | "MANUAL_REVIEW"
   | "CLOSED"
 
-export type QueueName = "manager" | "boss" | "buyer" | "finance"
+export type QueueName = "manager" | "boss" | "buyer" | "manual"
 
 export interface PurchaseRequestEvent {
   id: string
@@ -192,7 +192,7 @@ export interface ClosedPurchase {
   currency: string
 }
 
-export interface FinanceReportsResponse {
+export interface ReportsResponse {
   items: ClosedPurchase[]
   totals: {
     count: number

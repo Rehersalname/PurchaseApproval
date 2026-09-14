@@ -41,12 +41,12 @@ Optional `publicRoute` marker is unnecessary if public routes simply omit both m
 | POST | `/api/v1/purchase-requests` | `BUYER` |
 | GET | `/api/v1/purchase-requests/:id` | any authenticated (service still 403 if not owner/staff) |
 | GET | `/api/v1/purchase-requests/export` | any authenticated |
-| GET | `/api/v1/finance/reports` | any authenticated |
-| GET | `/api/v1/finance/reports/export` | any authenticated |
+| GET | `/api/v1/reports` | any authenticated |
+| GET | `/api/v1/reports/export` | any authenticated |
 | GET | `/api/v1/queues/manager` | `MANAGER` |
 | GET | `/api/v1/queues/boss` | `BOSS` |
 | GET | `/api/v1/queues/buyer` | `BUYER` |
-| GET | `/api/v1/queues/finance` | `MANAGER` (Finance Manager over-budget list) |
+| GET | `/api/v1/queues/manual` | `MANAGER` (over-budget list) |
 | POST | `/api/v1/purchase-requests/:id/manager-review` | `MANAGER` |
 | POST | `/api/v1/purchase-requests/:id/boss-review` | `BOSS` |
 | POST | `/api/v1/purchase-requests/:id/receipt` | `BUYER` (multipart `amount` + `receipt` 1–5 times) |
@@ -66,4 +66,4 @@ router.get(
 )
 ```
 
-Buyers cannot hit manager/boss queues. **`MANAGER` is the Finance Manager** and may hit both `/queues/manager` and `/queues/finance`. **`ADMIN` or `BOSS`** may hit `/users` (the only way to add accounts). Admin cannot hit manager-review or boss-review (403). Ignore a client-supplied `role` on login. Do not add public register or email invites.
+Buyers cannot hit manager/boss queues. **`MANAGER`** may hit both `/queues/manager` and `/queues/manual`. **`ADMIN` or `BOSS`** may hit `/users` (the only way to add accounts). Admin cannot hit manager-review or boss-review (403). Ignore a client-supplied `role` on login. Do not add public register or email invites.
