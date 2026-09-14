@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { queryKeys } from "@/features/queues/query-keys"
-import { api, buildQuery } from "@/lib/api-client"
+import { api, ApiError, buildQuery } from "@/lib/api-client"
 import { formatYangon, isoToYangonLocalInput, yangonLocalToIso, yangonMonthStartLocal } from "@/lib/datetime"
 import { downloadCsv } from "@/lib/download"
 import { formatMmk } from "@/lib/money"
@@ -50,8 +50,10 @@ export function ReportsPage() {
         `/api/v1/reports/export${buildQuery({ from: fromIso, to: toIso })}`,
         "reports.csv",
       )
-    } catch {
-      setExportError(t("requests.exportFailed"))
+    } catch (error) {
+      setExportError(
+        error instanceof ApiError ? error.message : t("requests.exportFailed"),
+      )
     }
   }
 

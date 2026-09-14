@@ -6,7 +6,11 @@ import { inlineContentDisposition } from "../utils/content-disposition"
 
 export async function list(req: Request, res: Response, next: NextFunction) {
   try {
-    const result = await usersService.listUsers()
+    const { limit, cursor } = matchedData(req, { locations: ["query"] }) as {
+      limit?: number
+      cursor?: string
+    }
+    const result = await usersService.listUsers({ limit, cursor })
     res.status(200).json(result)
   } catch (error) {
     next(error)

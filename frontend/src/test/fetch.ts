@@ -56,7 +56,7 @@ export function installFetchMock(options: {
       return jsonResponse({ user: options.user })
     }
     if (path.endsWith("/api/v1/notifications")) {
-      return jsonResponse({ items: [] })
+      return jsonResponse({ items: [], nextCursor: null, needsActionCount: 0 })
     }
     if (path.includes("/purchase-requests/export")) {
       return new Response("id,title\n", {
@@ -65,7 +65,7 @@ export function installFetchMock(options: {
       })
     }
     if (path.endsWith("/api/v1/purchase-requests")) {
-      return jsonResponse({ items: [] })
+      return jsonResponse({ items: [], nextCursor: null, actionableCount: 0 })
     }
     if (path.includes("/api/v1/reports/export")) {
       return new Response("id,title\n", {
@@ -77,7 +77,7 @@ export function installFetchMock(options: {
       return jsonResponse(emptyReports())
     }
     if (path.endsWith("/api/v1/users")) {
-      return jsonResponse({ items: [] })
+      return jsonResponse({ items: [], nextCursor: null })
     }
 
     return jsonResponse(

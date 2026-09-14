@@ -101,6 +101,8 @@ export interface PurchaseRequestListFilters {
 
 export interface PurchaseRequestListResponse {
   items: PurchaseRequest[]
+  nextCursor: string | null
+  actionableCount: number
 }
 
 export interface PurchaseRequestResponse {
@@ -159,6 +161,7 @@ export interface ResetPasswordBody {
 
 export interface UserListResponse {
   items: User[]
+  nextCursor: string | null
 }
 
 export interface UserResponse {
@@ -178,6 +181,8 @@ export interface AppNotification {
 
 export interface NotificationListResponse {
   items: AppNotification[]
+  nextCursor: string | null
+  needsActionCount: number
 }
 
 export interface ClosedPurchase {

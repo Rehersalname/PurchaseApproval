@@ -9,7 +9,7 @@ function actor(req: Request) {
 
 export async function list(req: Request, res: Response, next: NextFunction) {
   try {
-    const filters = matchedData(req, { locations: ["query"] }) as {
+    const query = matchedData(req, { locations: ["query"] }) as {
       status?: string
       submitterId?: string
       createdFrom?: string
@@ -18,8 +18,15 @@ export async function list(req: Request, res: Response, next: NextFunction) {
       updatedTo?: string
       closedFrom?: string
       closedTo?: string
+      limit?: number
+      cursor?: string
     }
-    const result = await purchaseRequestsService.listPurchaseRequests(filters)
+    const { limit, cursor, ...filters } = query
+    const result = await purchaseRequestsService.listPurchaseRequests(
+      filters,
+      actor(req),
+      { limit, cursor },
+    )
     res.status(200).json(result)
   } catch (error) {
     next(error)
@@ -28,7 +35,7 @@ export async function list(req: Request, res: Response, next: NextFunction) {
 
 export async function exportCsv(req: Request, res: Response, next: NextFunction) {
   try {
-    const filters = matchedData(req, { locations: ["query"] }) as {
+    const query = matchedData(req, { locations: ["query"] }) as {
       status?: string
       submitterId?: string
       createdFrom?: string
@@ -38,7 +45,16 @@ export async function exportCsv(req: Request, res: Response, next: NextFunction)
       closedFrom?: string
       closedTo?: string
     }
-    const csv = await purchaseRequestsService.exportPurchaseRequestsCsv(filters)
+    const csv = await purchaseRequestsService.exportPurchaseRequestsCsv({
+      status: query.status,
+      submitterId: query.submitterId,
+      createdFrom: query.createdFrom,
+      createdTo: query.createdTo,
+      updatedFrom: query.updatedFrom,
+      updatedTo: query.updatedTo,
+      closedFrom: query.closedFrom,
+      closedTo: query.closedTo,
+    })
     res.setHeader("Content-Type", "text/csv; charset=utf-8")
     res.setHeader(
       "Content-Disposition",

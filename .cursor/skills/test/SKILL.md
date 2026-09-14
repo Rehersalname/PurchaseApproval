@@ -30,7 +30,7 @@ Backend tests use Docker Postgres on host **5434** and `FILE_STORAGE=local` (tem
 | Priority | Examples in this repo |
 | --- | --- |
 | Critical business logic | `purchase-fsm` transitions, `checkVariance` (Within / Over Budget, cents), concerned-actor rules |
-| Public APIs | Login/me (no register), RBAC 401/403, `409 ILLEGAL_TRANSITION`, receipt/avatar multipart 422, `{ user }` / `{ items }` / `{ purchaseRequest }` shapes. No cash / opening-balance APIs. |
+| Public APIs | Login/me (no register), RBAC 401/403, `409 ILLEGAL_TRANSITION`, receipt/avatar multipart 422, `{ user }` / `{ items, nextCursor }` / `{ purchaseRequest }` shapes. No cash / opening-balance APIs. |
 | Edge cases | Last Admin, deactivated login, missing file, illegal jump, empty list |
 | Regressions / bug fixes | One test that would have failed before the fix |
 | UI behavior | Roles, labels, headings via `renderApp`; QueryStatus pending/error/empty; Yes/No on account changes; reports title is a link; notifications hide Mark as read when `needsAction` is false — not CSS class strings or internal state |

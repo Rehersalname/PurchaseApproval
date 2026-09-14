@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -7,6 +7,7 @@ import { z } from "zod"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PageHeader } from "@/components/page-header"
 import { QueryStatus } from "@/components/query-status"
+import { LoadMore } from "@/components/load-more"
 import { Button } from "@/components/ui/button"
 import { UserAvatar } from "@/components/user-avatar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,7 +16,8 @@ import { Label } from "@/components/ui/label"
 import { useAuth } from "@/features/auth/use-auth"
 import { registerSchema } from "@/features/auth/schemas"
 import { queryKeys } from "@/features/queues/query-keys"
-import { api, ApiError } from "@/lib/api-client"
+import { api, ApiError, buildQuery } from "@/lib/api-client"
+import { PAGE_LIMIT } from "@/lib/pagination"
 import { formatYangon } from "@/lib/datetime"
 import type {
   CreateUserBody,
@@ -40,9 +42,14 @@ export function UsersPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [pendingCreate, setPendingCreate] = useState<CreateUserBody | null>(null)
 
-  const usersQuery = useQuery({
+  const usersQuery = useInfiniteQuery({
     queryKey: queryKeys.users.all,
-    queryFn: () => api.get<UserListResponse>("/api/v1/users"),
+    queryFn: ({ pageParam }) =>
+      api.get<UserListResponse>(
+        `/api/v1/users${buildQuery({ limit: PAGE_LIMIT, cursor: pageParam })}`,
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   })
 
   const createForm = useForm({
@@ -110,7 +117,7 @@ export function UsersPage() {
     },
   })
 
-  const items = usersQuery.data?.items ?? []
+  const items = usersQuery.data?.pages.flatMap((page) => page.items) ?? []
 
   return (
     <div className="space-y-6">
@@ -204,7 +211,7 @@ export function UsersPage() {
       <QueryStatus
         isPending={usersQuery.isPending}
         isError={usersQuery.isError}
-        isFetching={usersQuery.isFetching}
+        isFetching={usersQuery.isFetching && !usersQuery.isFetchingNextPage}
         errorMessage={usersQuery.error?.message}
         isEmpty={items.length === 0}
         emptyLabel={t("query.emptyUsers")}
@@ -232,6 +239,13 @@ export function UsersPage() {
             />
           ))}
         </ul>
+        <LoadMore
+          hasNextPage={Boolean(usersQuery.hasNextPage)}
+          isFetchingNextPage={usersQuery.isFetchingNextPage}
+          onLoadMore={() => {
+            void usersQuery.fetchNextPage()
+          }}
+        />
       </QueryStatus>
     </div>
   )

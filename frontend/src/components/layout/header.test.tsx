@@ -85,6 +85,8 @@ describe("Header", () => {
                 needsAction: false,
               },
             ],
+            nextCursor: null,
+            needsActionCount: 1,
           })
         }
       },
@@ -98,6 +100,35 @@ describe("Header", () => {
     expect(screen.getByText("Old reject")).toBeInTheDocument()
     expect(screen.getAllByText("Open request")).toHaveLength(2)
     expect(screen.getByRole("button", { name: "Mark as read" })).toBeInTheDocument()
+  })
+
+  it("uses needsActionCount for the badge when the page is truncated", async () => {
+    await renderApp(null, {
+      route: "/",
+      user: buyerUser,
+      fetchHandler: (url) => {
+        if (requestPath(url).endsWith("/api/v1/notifications")) {
+          return jsonResponse({
+            items: [
+              {
+                id: "done",
+                type: "RESUBMIT_REQUIRED",
+                purchaseRequestId: "r2",
+                title: "Old reject",
+                body: "Already resubmitted",
+                readAt: null,
+                createdAt: "2026-09-09T09:42:00.000Z",
+                needsAction: false,
+              },
+            ],
+            nextCursor: "more",
+            needsActionCount: 3,
+          })
+        }
+      },
+    })
+    const bell = await screen.findByRole("button", { name: /notifications/i })
+    expect(await within(bell).findByText("3")).toBeInTheDocument()
   })
 
   it("opens the notification menu without crashing", async () => {

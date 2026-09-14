@@ -13,14 +13,14 @@ function ManagerQueuePage() {
       <QueryStatus
         isPending={query.isPending}
         isError={query.isError}
-        isFetching={query.isFetching}
+        isFetching={query.isFetching && !query.isFetchingNextPage}
         errorMessage={query.error?.message}
-        isEmpty={(query.data?.items.length ?? 0) === 0}
+        isEmpty={query.items.length === 0}
         onRetry={() => {
           void query.refetch()
         }}
       >
-        <QueueList items={query.data?.items ?? []} />
+        <QueueList items={query.items} />
       </QueryStatus>
     </div>
   )

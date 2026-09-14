@@ -5,6 +5,12 @@ import { createTestUser } from "../helpers/users"
 const app = createApp()
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
 
+function reportPeriod() {
+  const to = new Date()
+  const from = new Date(to.getTime() - 30 * 24 * 60 * 60 * 1000)
+  return { from: from.toISOString(), to: to.toISOString() }
+}
+
 describe("reports", () => {
   it("requires auth for CSV export", async () => {
     const response = await request(app).get("/api/v1/reports/export")
@@ -38,6 +44,7 @@ describe("reports", () => {
 
     const reports = await request(app)
       .get("/api/v1/reports")
+      .query(reportPeriod())
       .set("Authorization", `Bearer ${buyer.accessToken}`)
     expect(reports.status).toBe(200)
     expect(reports.body.items).toHaveLength(1)
@@ -59,6 +66,7 @@ describe("reports", () => {
 
     const reportCsv = await request(app)
       .get("/api/v1/reports/export")
+      .query(reportPeriod())
       .set("Authorization", `Bearer ${buyer.accessToken}`)
     expect(reportCsv.status).toBe(200)
     expect(reportCsv.headers["content-disposition"]).toMatch(/reports.csv/)
@@ -80,8 +88,29 @@ describe("reports", () => {
 
     const reports = await request(app)
       .get("/api/v1/reports")
+      .query(reportPeriod())
       .set("Authorization", authorization)
     expect(reports.status).toBe(200)
     expect(reports.body.items).toEqual([])
+  })
+
+  it("requires from and to and rejects a period longer than 366 days", async () => {
+    const admin = await createTestUser("ADMIN")
+    const authorization = `Bearer ${admin.accessToken}`
+
+    const missing = await request(app)
+      .get("/api/v1/reports")
+      .set("Authorization", authorization)
+    expect(missing.status).toBe(422)
+
+    const tooLong = await request(app)
+      .get("/api/v1/reports")
+      .query({
+        from: "2020-01-01T00:00:00.000Z",
+        to: "2022-01-01T00:00:00.000Z",
+      })
+      .set("Authorization", authorization)
+    expect(tooLong.status).toBe(422)
+    expect(tooLong.body.error.code).toBe("PERIOD_TOO_LONG")
   })
 })

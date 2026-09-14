@@ -3,6 +3,9 @@ import { body, param } from "express-validator"
 import { ROLES } from "../types/role"
 import { imageMatchesDeclaredMime } from "../utils/image-bytes"
 import { HttpError } from "../utils/http-error"
+import { pageQueryValidators } from "./pagination.validators"
+
+export const listUserValidators = [...pageQueryValidators]
 
 const AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024

@@ -213,7 +213,7 @@ api.getBlob("/api/v1/purchase-requests/export")
 
 `GET :id` includes `events` (oldest first) for the History timeline. Format every timestamp with `formatYangon` (`Asia/Yangon`, date and time).
 
-List endpoints return `{ items }`. Mutations return `{ purchaseRequest }`. Auth returns `{ user, accessToken }` except `/me` (`{ user }`).
+List endpoints return `{ items, nextCursor }`. Mutations return `{ purchaseRequest }`. Auth returns `{ user, accessToken }` except `/me` (`{ user }`). Purchase-request lists also include `actionableCount`. Notification lists include `needsActionCount`.
 
 Manual queue `GET /api/v1/queues/manual` is gated to **`MANAGER`** and lists `MANUAL_REVIEW`. Do not add a fifth role. This repo’s SPA uses `/requests` filters, not `/queues/:name` pages.
 

@@ -5,8 +5,8 @@ import * as reportsService from "../services/reports.service"
 export async function reports(req: Request, res: Response, next: NextFunction) {
   try {
     const { from, to } = matchedData(req, { locations: ["query"] }) as {
-      from?: string
-      to?: string
+      from: string
+      to: string
     }
     const result = await reportsService.getReports(from, to)
     res.status(200).json(result)
@@ -18,8 +18,8 @@ export async function reports(req: Request, res: Response, next: NextFunction) {
 export async function exportReports(req: Request, res: Response, next: NextFunction) {
   try {
     const { from, to } = matchedData(req, { locations: ["query"] }) as {
-      from?: string
-      to?: string
+      from: string
+      to: string
     }
     const csv = await reportsService.exportReportsCsv(from, to)
     res.setHeader("Content-Type", "text/csv; charset=utf-8")

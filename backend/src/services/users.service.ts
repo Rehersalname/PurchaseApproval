@@ -2,6 +2,11 @@ import type { Prisma, Role } from "@prisma/client"
 import { prisma } from "../db/prisma"
 import { withExclusive } from "../utils/async-lock"
 import { HttpError } from "../utils/http-error"
+import {
+  ascCursorWhere,
+  parsePageQuery,
+  slicePage,
+} from "../utils/pagination"
 import { hashPassword, verifyPassword } from "../utils/password"
 import { toPublicUser } from "../utils/public-user"
 import { deleteAvatarFile, openAvatarStream, saveAvatarFile } from "./avatar-storage"
@@ -34,9 +39,12 @@ function wouldRemoveActiveAdmin(
   return input.isActive === false || (input.role !== undefined && input.role !== "ADMIN")
 }
 
-export async function listUsers() {
+export async function listUsers(pageInput: { limit?: unknown; cursor?: unknown } = {}) {
+  const { limit, cursor } = parsePageQuery(pageInput)
   const users = await prisma.user.findMany({
-    orderBy: { createdAt: "asc" },
+    where: ascCursorWhere(cursor),
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: limit + 1,
     select: {
       id: true,
       name: true,
@@ -47,11 +55,13 @@ export async function listUsers() {
       avatarUrl: true,
     },
   })
+  const { items, nextCursor } = slicePage(users, limit)
   return {
-    items: users.map((user) => ({
+    items: items.map((user) => ({
       ...toPublicUser(user),
       createdAt: user.createdAt.toISOString(),
     })),
+    nextCursor,
   }
 }
 

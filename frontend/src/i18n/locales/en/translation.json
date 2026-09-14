@@ -26,7 +26,8 @@
     "none": "None",
     "enlargePhoto": "Enlarge photo",
     "previousPhoto": "Previous photo",
-    "nextPhoto": "Next photo"
+    "nextPhoto": "Next photo",
+    "loadMore": "Load more"
   },
   "confirm": {
     "logout": "Log out?",

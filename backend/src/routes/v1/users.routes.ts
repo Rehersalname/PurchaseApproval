@@ -10,6 +10,7 @@ import {
   avatarValidators,
   changeOwnPasswordValidators,
   createUserValidators,
+  listUserValidators,
   patchUserValidators,
   resetUserPasswordValidators,
   userIdParamValidators,
@@ -26,6 +27,8 @@ usersRouter.get(
   "/",
   authenticate,
   authorize("ADMIN", "BOSS"),
+  listUserValidators,
+  validate,
   usersController.list,
 )
 

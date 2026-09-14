@@ -13,7 +13,7 @@ CORS is locked to `CORS_ORIGIN` (local SPA: `http://localhost:5173`).
 | JSON | `Content-Type: application/json` |
 | Multipart | `multipart/form-data` for receipt (`amount` + file field `receipt` 1–5 times) and avatar (`avatar`) |
 | Files | JPEG, PNG, or WebP, max **5 MB** each. Max **5** receipt photos per request. Fetch file URLs with the same Bearer token. |
-| Lists | Unpaginated `{ items: [...] }` |
+| Lists | Cursor-paginated `{ items, nextCursor }`. `limit` default 50, max 100. Reports are a required date period, not a cursor page. |
 
 Roles: `BUYER` \| `MANAGER` \| `BOSS` \| `ADMIN`. No public register. Admin or Boss create users via `POST /users`. No email invites.
 
@@ -32,7 +32,7 @@ Roles: `BUYER` \| `MANAGER` \| `BOSS` \| `ADMIN`. No public register. Admin or B
 | 403 | `FORBIDDEN` |
 | 404 | `NOT_FOUND` |
 | 409 | `EMAIL_TAKEN`, `ILLEGAL_TRANSITION`, `LAST_ADMIN`, `USER_HAS_HISTORY` |
-| 422 | `VALIDATION_ERROR` |
+| 422 | `VALIDATION_ERROR`, `PERIOD_TOO_LONG`, `EXPORT_TOO_LARGE` |
 | 429 | `TOO_MANY_REQUESTS` (login burst) |
 | 500 | `INTERNAL_ERROR` |
 
@@ -59,7 +59,7 @@ Wrong or missing token → **401**. Authenticated but wrong role → **403**. Il
 
 | Method | Path | Access | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/v1/users` | `ADMIN`, `BOSS` | `{ items }` plus `createdAt` on each row |
+| GET | `/api/v1/users` | `ADMIN`, `BOSS` | `{ items, nextCursor }` plus `createdAt` on each row. `limit` default 50, max 100 |
 | POST | `/api/v1/users` | `ADMIN`, `BOSS` | `{ name, email, password, role }` → `201` `{ user }` |
 | PATCH | `/api/v1/users/:id` | `ADMIN`, `BOSS` | Optional `{ name, role, isActive }`. Cannot change own role or deactivate self. Last active Admin deactivate or role change → `409 LAST_ADMIN` |
 | DELETE | `/api/v1/users/:id` | `ADMIN`, `BOSS` | `204`. Not self. Last active Admin → `409 LAST_ADMIN`. Submitted requests or history events → `409 USER_HAS_HISTORY` |
@@ -75,11 +75,11 @@ Wrong or missing token → **401**. Authenticated but wrong role → **403**. Il
 
 Statuses: `SUBMITTED` → `PENDING_MANAGER` → `PENDING_BOSS` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`, or `VARIANCE_REVIEW` → `MANUAL_REVIEW` → `CLOSED`. Reject returns to `SUBMITTED`. There is no persisted `REJECTED`.
 
-`GET /` and `GET /export` query: `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes). Invalid `status` → `422`.
+`GET /` and `GET /export` query: `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes). List also accepts `limit` (1–100, default 50) and opaque `cursor`. Invalid `status` → `422`. Export ignores `limit`/`cursor` and returns `422 EXPORT_TOO_LARGE` if more than 5000 matching rows.
 
 | Method | Path | Access | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/v1/purchase-requests` | Any | `{ items }` (no `events`) |
+| GET | `/api/v1/purchase-requests` | Any | `{ items, nextCursor, actionableCount }` (no `events`) |
 | GET | `/api/v1/purchase-requests/export` | Any | CSV `purchase-requests.csv`, UTF-8 BOM. Same filters as list |
 | POST | `/api/v1/purchase-requests` | `BUYER` | `{ title, budgetAmount, description?, currency?, submit? }`. Currency default/`only` `MMK`. `submit: true` also runs `SUBMIT`. `201` `{ purchaseRequest }` |
 | GET | `/api/v1/purchase-requests/:id` | Any | `{ purchaseRequest }` including `events` oldest-first |
@@ -103,7 +103,7 @@ Mutations (except GET) return `{ purchaseRequest }`. Closing a request does not 
 
 ## Queues
 
-All return `{ items }` (same list shape as purchase requests).
+All return `{ items, nextCursor }` (same list shape as purchase requests, including `actionableCount`). `limit` / `cursor` as above.
 
 | Method | Path | Access | Filter |
 | --- | --- | --- | --- |
@@ -120,16 +120,16 @@ In-app only. Types: `RESUBMIT_REQUIRED`, `ACTION_REQUIRED`.
 
 | Method | Path | Access | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/v1/notifications` | Any | Current user’s `{ items }`. Each item includes `needsAction` |
+| GET | `/api/v1/notifications` | Any | Current user’s `{ items, nextCursor, needsActionCount }`. Each item includes `needsAction` |
 | POST | `/api/v1/notifications/:id/read` | Owner | `200` `{ notification }`. `404` if not yours |
 
-Item: `{ id, type, purchaseRequestId, title, body, readAt, createdAt, needsAction }`. Badge uses `needsAction` (still needs this user’s action).
+Item: `{ id, type, purchaseRequestId, title, body, readAt, createdAt, needsAction }`. Badge uses `needsActionCount` (still needs this user’s action).
 
 ---
 
 ## Reports
 
-Any authenticated role. Reports read **`CLOSED` purchase requests**. Optional `from` / `to` (ISO) filter `closedAt`. No cash / cash-equivalent / opening-balance / ledger APIs.
+Any authenticated role. Reports read **`CLOSED` purchase requests**. Required `from` / `to` (ISO) filter `closedAt`. Span longer than 366 days → `422 PERIOD_TOO_LONG`. More than 5000 closed rows in the period → `422 EXPORT_TOO_LARGE`. No cash / cash-equivalent / opening-balance / ledger APIs.
 
 | Method | Path | Notes |
 | --- | --- | --- |

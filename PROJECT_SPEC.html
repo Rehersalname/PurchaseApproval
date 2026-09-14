@@ -543,6 +543,7 @@
         <ul>
           <li>Any authenticated user can list and open all requests.</li>
           <li>Optional filters <code>status</code> / <code>submitterId</code> are UI conveniences, not permission walls.</li>
+          <li>Interactive lists are cursor-paginated: <code>limit</code> default 50, max 100, opaque <code>cursor</code>, response <code>{ items, nextCursor }</code>. Home uses <code>actionableCount</code> from the purchase-request list. The SPA shows Load more when <code>nextCursor</code> is set.</li>
           <li>Only the submitter (Buyer) may create or edit, and only while <code>SUBMITTED</code>.</li>
           <li><strong>Concerned actor:</strong> show mutation controls only for the person whose action is due now. All other viewers are read-only. <code>PENDING_MANAGER</code> → Manager Approve/Reject; <code>PENDING_BOSS</code> → Boss Approve/Reject; <code>APPROVED_READY</code> → owning Buyer receipt form; <code>MANUAL_REVIEW</code> → Manager close. System statuses and <code>CLOSED</code> are read-only for everyone. <code>ADMIN</code> is never a concerned actor.</li>
         </ul>
@@ -574,10 +575,10 @@
         <p>Only the Manager, only from <code>MANUAL_REVIEW</code>. Same role as Step 2. Required note → <code>CLOSED</code>. No reject-back to <code>SUBMITTED</code> in v1.</p>
 
         <h3>FR-9 Notifications</h3>
-        <p>In-app bell. English copy. Divider between items. Red badge = items that still need this user’s action (<code>needsAction</code>). Taking the action clears the badge. If <code>needsAction</code> is false, the row is muted, not highlighted, and Mark as read is hidden. Open request stays. Minimum: reject → <code>RESUBMIT_REQUIRED</code>. Also type <code>ACTION_REQUIRED</code> when a request needs a role’s action. <code>needsAction</code> is derived on <code>GET /notifications</code> (not a stored column).</p>
+        <p>In-app bell. English copy. Divider between items. Red badge = <code>needsActionCount</code> from <code>GET /notifications</code> (still needs this user’s action; not a count of the current page). Taking the action clears the badge. If <code>needsAction</code> is false, the row is muted, not highlighted, and Mark as read is hidden. Open request stays. Minimum: reject → <code>RESUBMIT_REQUIRED</code>. Also type <code>ACTION_REQUIRED</code> when a request needs a role’s action. <code>needsAction</code> is derived on <code>GET /notifications</code> (not a stored column).</p>
 
         <h3>FR-10 Closed-request report</h3>
-        <p><code>/reports</code> lists <code>CLOSED</code> purchase requests for a period with budget vs actual on each row. Title opens the request. Variance uses the same Within / Over budget labels and colors as History. Cards: closed count, ongoing (open now), over-budget closes, within-budget closes. <code>GET /api/v1/reports</code> returns <code>{ items, totals }</code> (including <code>ongoingCount</code>). UI default period: current Myanmar-time month through now.</p>
+        <p><code>/reports</code> lists <code>CLOSED</code> purchase requests for a required <code>from</code>/<code>to</code> period (max 366 days; longer → <code>422 PERIOD_TOO_LONG</code>) with budget vs actual on each row. Title opens the request. Variance uses the same Within / Over budget labels and colors as History. Cards: closed count, ongoing (open now), over-budget closes, within-budget closes. More than 5000 closed rows in the period → <code>422 EXPORT_TOO_LARGE</code>. Under the cap, return every closed row (no report-table pagination). <code>GET /api/v1/reports</code> returns <code>{ items, totals }</code> (including <code>ongoingCount</code>). UI default period: current Myanmar-time month through now.</p>
 
         <h3>FR-11 FSM engine</h3>
         <p><code>src/domain/purchase-fsm.ts</code>: <code>canTransition</code> / <code>applyTransition</code>. Services never assign <code>status</code> except through this module. The UI never offers a skip/jump control. <code>409 ILLEGAL_TRANSITION</code> is the API safety net (stale page or crafted request).</p>
@@ -589,7 +590,7 @@
         <p>Per-request timeline on <code>/requests/[id]</code> only. <code>GET :id</code> includes <code>events</code> (oldest first): action, from/to status, note, actor name + role, date and time. Read-only for anyone who can open the request. No company-wide activity page.</p>
 
         <h3>FR-14 CSV export</h3>
-        <p>Any authenticated user. <code>GET /purchase-requests/export</code> (same filters as list) and <code>GET /reports/export</code> (same period as reports). UTF-8 BOM. Amounts in <code>MMK</code>. Timestamps use the Yangon display string. No Excel or PDF in v1. UI: Export CSV on <code>/requests</code> and <code>/reports</code>.</p>
+        <p>Any authenticated user. <code>GET /purchase-requests/export</code> (same filters as list; ignore page params) and <code>GET /reports/export</code> (required period). UTF-8 BOM. Amounts in <code>MMK</code>. Timestamps use the Yangon display string. More than 5000 matching or closed rows → <code>422 EXPORT_TOO_LARGE</code>. No Excel or PDF in v1. UI: Export CSV on <code>/requests</code> and <code>/reports</code>.</p>
 
         <h3>FR-15 User administration</h3>
         <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). <strong>Only</strong> way to add users in v1, including Buyers. No public register. No email invite. Correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code> (duplicate email → <code>409 EMAIL_TAKEN</code>), <code>PATCH /users/:id</code> (<code>isActive</code>), <code>DELETE /users/:id</code> (204; <code>409 USER_HAS_HISTORY</code> if they have purchase history), <code>POST /users/:id/password</code> (not self). Cannot change own role, deactivate or delete self, or remove the last active Admin by deactivating, deleting, or changing that Admin's role (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>. User JSON includes <code>avatarUrl</code>.</p>
@@ -614,7 +615,7 @@
               <tr><td>NFR-2</td><td>Money as <code>Decimal(12,2)</code>. Variance in integer cents. Unit tests for Within and Over Budget.</td></tr>
               <tr><td>NFR-3</td><td><code>/api/v1</code> versioning. Breaking changes → <code>/api/v2</code>.</td></tr>
               <tr><td>NFR-4</td><td>HTTPS in production. Helmet on Express. CORS locked to the Vite origin. JWT secret ≥ 32 chars. Login rate-limited. Deactivated JWTs rejected on every authenticated request. CSV cells neutralize spreadsheet formulas.</td></tr>
-              <tr><td>NFR-5</td><td>List/detail p95 &lt; 300 ms on &lt; 10k rows (excluding cold start).</td></tr>
+              <tr><td>NFR-5</td><td>List/detail p95 &lt; 300 ms on &lt; 10k rows (excluding cold start). Interactive lists use cursor pages (limit ≤ 100). Reports/CSV cap at 5000 rows.</td></tr>
               <tr><td>NFR-6</td><td>Audit event per successful transition.</td></tr>
               <tr><td>NFR-7</td><td>Labeled forms, loading <code>role="status"</code>, keyboard-operable header.</td></tr>
               <tr><td>NFR-8</td><td>Unit + integration tests (FSM, auth, reject loop, variance, manual close).</td></tr>
@@ -686,7 +687,7 @@
             <tbody>
               <tr><td>POST</td><td><code>/auth/login</code></td><td>Public</td><td>Rate-limited. No public register</td></tr>
               <tr><td>GET</td><td><code>/auth/me</code></td><td>JWT</td><td>Any. <code>{ user }</code> includes <code>avatarUrl</code></td></tr>
-              <tr><td>GET</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
+              <tr><td>GET</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS. <code>{ items, nextCursor }</code></td></tr>
               <tr><td>POST</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS. Duplicate email → 409 EMAIL_TAKEN</td></tr>
               <tr><td>PATCH</td><td><code>/users/:id</code></td><td>JWT</td><td>ADMIN or BOSS. Last Admin role/deactivate → 409 LAST_ADMIN</td></tr>
               <tr><td>DELETE</td><td><code>/users/:id</code></td><td>JWT</td><td>ADMIN or BOSS → 204. Not self. Last Admin → 409 LAST_ADMIN. History → 409 USER_HAS_HISTORY</td></tr>
@@ -695,8 +696,8 @@
               <tr><td>POST</td><td><code>/users/me/avatar</code></td><td>JWT</td><td>Any role. Multipart file <code>avatar</code> → <code>{ user }</code></td></tr>
               <tr><td>DELETE</td><td><code>/users/me/avatar</code></td><td>JWT</td><td>Any role. 204</td></tr>
               <tr><td>GET</td><td><code>/users/:id/avatar-file</code></td><td>JWT</td><td>Any authenticated role; streams image; 404 if none</td></tr>
-              <tr><td>GET</td><td><code>/purchase-requests</code></td><td>JWT</td><td>Any (list). Optional status, submitter, created/updated/closed from–to. Each item includes <code>receipts[]</code></td></tr>
-              <tr><td>GET</td><td><code>/purchase-requests/export</code></td><td>JWT</td><td>Any. Same filters. CSV</td></tr>
+              <tr><td>GET</td><td><code>/purchase-requests</code></td><td>JWT</td><td>Any (list). Optional status, submitter, created/updated/closed from–to, <code>limit</code>, <code>cursor</code>. <code>{ items, nextCursor, actionableCount }</code>. Each item includes <code>receipts[]</code></td></tr>
+              <tr><td>GET</td><td><code>/purchase-requests/export</code></td><td>JWT</td><td>Any. Same filters. CSV. Over 5000 rows → <code>422 EXPORT_TOO_LARGE</code></td></tr>
               <tr><td>GET</td><td><code>/purchase-requests/:id</code></td><td>JWT</td><td>Any (read). Includes <code>events</code> timeline and <code>receipts[]</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests</code></td><td>JWT</td><td>BUYER create <code>SUBMITTED</code>. Optional <code>submit: true</code> also runs <code>SUBMIT</code></td></tr>
               <tr><td>PATCH</td><td><code>/purchase-requests/:id</code></td><td>JWT</td><td>BUYER + owner + <code>SUBMITTED</code></td></tr>
@@ -710,15 +711,15 @@
               <tr><td>GET</td><td><code>/queues/boss</code></td><td>JWT</td><td>BOSS. Convenience list of <code>PENDING_BOSS</code></td></tr>
               <tr><td>GET</td><td><code>/queues/buyer</code></td><td>JWT</td><td>BUYER. Own <code>APPROVED_READY</code> only</td></tr>
               <tr><td>GET</td><td><code>/queues/manual</code></td><td>JWT</td><td>MANAGER. Convenience list of <code>MANUAL_REVIEW</code></td></tr>
-              <tr><td>GET</td><td><code>/notifications</code></td><td>JWT</td><td>Current user. Items include <code>needsAction</code></td></tr>
+              <tr><td>GET</td><td><code>/notifications</code></td><td>JWT</td><td>Current user. <code>{ items, nextCursor, needsActionCount }</code>. Items include <code>needsAction</code></td></tr>
               <tr><td>POST</td><td><code>/notifications/:id/read</code></td><td>JWT</td><td>Owner</td></tr>
-              <tr><td>GET</td><td><code>/reports</code></td><td>JWT</td><td>Any (<code>from</code>, <code>to</code> datetimes). <code>{ items, totals }</code> — closed rows plus totals including <code>ongoingCount</code></td></tr>
+              <tr><td>GET</td><td><code>/reports</code></td><td>JWT</td><td>Any. Required <code>from</code>, <code>to</code> (max 366 days). <code>{ items, totals }</code> — closed rows plus totals including <code>ongoingCount</code>. Over 5000 rows → <code>422 EXPORT_TOO_LARGE</code></td></tr>
               <tr><td>GET</td><td><code>/reports/export</code></td><td>JWT</td><td>Any. Same period. CSV</td></tr>
               <tr><td>GET</td><td><code>/health</code></td><td>Public</td><td>Express root, not under <code>/api/v1</code></td></tr>
             </tbody>
           </table>
         </div>
-        <p>Lists return <code>{ items }</code>. Mutations return <code>{ purchaseRequest }</code>. Queue endpoints are optional convenience filters; the SPA does not mount <code>/queues/:name</code> pages.</p>
+        <p>Interactive lists return <code>{ items, nextCursor }</code>. Mutations return <code>{ purchaseRequest }</code>. Queue endpoints are optional convenience filters; the SPA does not mount <code>/queues/:name</code> pages.</p>
       </section>
 
       <section id="ui">

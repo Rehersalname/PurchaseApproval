@@ -2,6 +2,11 @@ import type { Prisma, Role } from "@prisma/client"
 import { notificationNeedsAction } from "../domain/notification-needs-action"
 import { prisma } from "../db/prisma"
 import { HttpError } from "../utils/http-error"
+import {
+  descCursorWhere,
+  parsePageQuery,
+  slicePage,
+} from "../utils/pagination"
 
 export type NotificationType = "RESUBMIT_REQUIRED" | "ACTION_REQUIRED"
 
@@ -49,16 +54,56 @@ export async function notifyRole(
   })
 }
 
-export async function listMyNotifications(userId: string, role: Role) {
-  const items = await prisma.notification.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    include: {
-      purchaseRequest: {
-        select: { status: true, submitterId: true },
-      },
+function needsActionWhere(userId: string, role: Role): Prisma.NotificationWhereInput {
+  const branches: Prisma.NotificationWhereInput[] = [
+    {
+      type: "RESUBMIT_REQUIRED",
+      purchaseRequest: { status: "SUBMITTED", submitterId: userId },
     },
-  })
+  ]
+  if (role === "MANAGER") {
+    branches.push({
+      type: "ACTION_REQUIRED",
+      purchaseRequest: { status: { in: ["PENDING_MANAGER", "MANUAL_REVIEW"] } },
+    })
+  }
+  if (role === "BOSS") {
+    branches.push({
+      type: "ACTION_REQUIRED",
+      purchaseRequest: { status: "PENDING_BOSS" },
+    })
+  }
+  if (role === "BUYER") {
+    branches.push({
+      type: "ACTION_REQUIRED",
+      purchaseRequest: { status: "APPROVED_READY", submitterId: userId },
+    })
+  }
+  return { userId, OR: branches }
+}
+
+export async function listMyNotifications(
+  userId: string,
+  role: Role,
+  pageInput: { limit?: unknown; cursor?: unknown } = {},
+) {
+  const { limit, cursor } = parsePageQuery(pageInput)
+  const [rows, needsActionCount] = await Promise.all([
+    prisma.notification.findMany({
+      where: {
+        AND: [{ userId }, descCursorWhere(cursor)],
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+      include: {
+        purchaseRequest: {
+          select: { status: true, submitterId: true },
+        },
+      },
+    }),
+    prisma.notification.count({ where: needsActionWhere(userId, role) }),
+  ])
+  const { items, nextCursor } = slicePage(rows, limit)
   return {
     items: items.map((item) => ({
       id: item.id,
@@ -74,6 +119,8 @@ export async function listMyNotifications(userId: string, role: Role) {
         user: { id: userId, role },
       }),
     })),
+    nextCursor,
+    needsActionCount,
   }
 }
 

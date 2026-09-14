@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router"
 import { useTranslation } from "react-i18next"
 import { PageHeader } from "@/components/page-header"
 import { QueryStatus } from "@/components/query-status"
+import { LoadMore } from "@/components/load-more"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -13,7 +14,7 @@ import { isConcernedActor } from "@/features/requests/concerned-actor"
 import { RequestsTable } from "@/features/requests/requests-table"
 import { downloadCsv } from "@/lib/download"
 import { yangonLocalToIso } from "@/lib/datetime"
-import { buildQuery } from "@/lib/api-client"
+import { ApiError, buildQuery } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
 import type { PurchaseRequestListFilters, PurchaseRequestStatus } from "@/types/api"
 
@@ -80,12 +81,14 @@ export function RequestsPage() {
         })}`,
         "purchase-requests.csv",
       )
-    } catch {
-      setExportError(t("requests.exportFailed"))
+    } catch (error) {
+      setExportError(
+        error instanceof ApiError ? error.message : t("requests.exportFailed"),
+      )
     }
   }
 
-  const items = listQuery.data?.items ?? []
+  const items = listQuery.items
 
   return (
     <div className="space-y-6">
@@ -164,7 +167,7 @@ export function RequestsPage() {
       <QueryStatus
         isPending={listQuery.isPending}
         isError={listQuery.isError}
-        isFetching={listQuery.isFetching}
+        isFetching={listQuery.isFetching && !listQuery.isFetchingNextPage}
         errorMessage={listQuery.error?.message}
         isEmpty={items.length === 0}
         emptyLabel={t("query.emptyRequests")}
@@ -193,6 +196,13 @@ export function RequestsPage() {
           <div className="hidden md:block">
             <RequestsTable items={items} user={user} />
           </div>
+          <LoadMore
+            hasNextPage={Boolean(listQuery.hasNextPage)}
+            isFetchingNextPage={listQuery.isFetchingNextPage}
+            onLoadMore={() => {
+              void listQuery.fetchNextPage()
+            }}
+          />
         </div>
       </QueryStatus>
     </div>

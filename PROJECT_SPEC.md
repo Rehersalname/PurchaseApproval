@@ -135,6 +135,8 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 - Any authenticated user can **list and open** all purchase requests (no secret queues).
 - Optional query `status` / `submitterId` for filtering. UI may offer tabs; they are filters, not permission boundaries.
+- Interactive lists (`GET /purchase-requests`, queues, users, notifications) are cursor-paginated: `limit` default **50**, max **100**, opaque `cursor`. Response `{ items, nextCursor }`. Order is `createdAt` + `id` (requests/queues/notifications newest first; users oldest first). The SPA shows **Load more** when `nextCursor` is set.
+- `GET /purchase-requests` also returns `actionableCount` (role-wide: Buyer own `SUBMITTED` + `APPROVED_READY`; Manager `PENDING_MANAGER` + `MANUAL_REVIEW`; Boss `PENDING_BOSS`; Admin 0). Home uses this count, not the current page.
 - Only the **submitter** (Buyer) may create or edit fields, and only while `status = SUBMITTED`.
 - **Concerned actor (UI):** show mutation controls only for the role (and owner, when required) whose action is due **now**. All other viewers of that request are read-only.
 
@@ -200,14 +202,14 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 ### FR-9 Notifications
 
 - In-app `Notification` rows. Bell in the header. Mark read. Titles and bodies are **English**. Separate each item with a divider.
-- Red badge count is notifications that **still need this user’s action** (`needsAction`). Taking the action (approve, reject, log receipt, close, resubmit) clears that item from the badge. If `needsAction` is false, the row is muted, not highlighted, and **Mark as read** is hidden. Open request stays. Mark-as-read on an outstanding item does not hide the action.
+- Red badge count is notifications that **still need this user’s action** (`needsAction`). `GET /notifications` also returns `needsActionCount` for the badge (not a count of the current page). Taking the action (approve, reject, log receipt, close, resubmit) clears that item from the badge. If `needsAction` is false, the row is muted, not highlighted, and **Mark as read** is hidden. Open request stays. Mark-as-read on an outstanding item does not hide the action.
 - At minimum: on reject → submitter, type `RESUBMIT_REQUIRED`.
 - Also: type `ACTION_REQUIRED` when a request enters a state that needs a role’s action (`PENDING_MANAGER` → Managers, `PENDING_BOSS` → Bosses, `APPROVED_READY` → that Buyer, `MANUAL_REVIEW` → Managers — same `MANAGER` users).
 - `needsAction` is **derived** on `GET /notifications` from type + current request status + viewer (not a stored column).
 
 ### FR-10 Closed-request report (Phase 5)
 
-- `/reports` lists `CLOSED` purchase requests for a period (`closedAt`), with budget vs actual on each row. The title is a link to the request. Variance uses the same Within / Over budget labels and colors as History. Cards: closed count (period), ongoing count (not `CLOSED`, now), over-budget closes, within-budget closes. Any authenticated role may read and export CSV. `GET /api/v1/reports` returns `{ items, totals }` (`totals` includes `ongoingCount`, `overBudgetCount`, `withinBudgetCount`, `totalActual`, `totalBudget`). The UI default period is the current Myanmar-time month through now.
+- `/reports` lists `CLOSED` purchase requests for a period (`closedAt`), with budget vs actual on each row. The title is a link to the request. Variance uses the same Within / Over budget labels and colors as History. Cards: closed count (period), ongoing count (not `CLOSED`, now), over-budget closes, within-budget closes. Any authenticated role may read and export CSV. `GET /api/v1/reports` **requires** `from` and `to` (ISO). Max span **366 days**; longer → `422 PERIOD_TOO_LONG`. If closed rows in the period exceed **5000** → `422 EXPORT_TOO_LARGE` (same for the JSON report and both CSVs). Under the cap, return every closed row in the period (no report-table pagination). `{ items, totals }` (`totals` includes `ongoingCount`, `overBudgetCount`, `withinBudgetCount`, `totalActual`, `totalBudget`). The UI default period is the current Myanmar-time month through now.
 
 ### FR-11 FSM engine
 
@@ -236,8 +238,8 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 ### FR-14 CSV export
 
 - Any authenticated user. Same visibility as list/read.
-- `GET /api/v1/purchase-requests/export` — same query filters as the list. UTF-8 with BOM. `Content-Disposition: attachment; filename="purchase-requests.csv"`.
-- `GET /api/v1/reports/export?from=&to=` — closed purchases for the report period (closed-at in Asia/Yangon). Filename `reports.csv`.
+- `GET /api/v1/purchase-requests/export` — same query filters as the list (ignore `limit`/`cursor`). Count matching rows first; more than **5000** → `422 EXPORT_TOO_LARGE`. UTF-8 with BOM. `Content-Disposition: attachment; filename="purchase-requests.csv"`.
+- `GET /api/v1/reports/export?from=&to=` — required period, max 366 days. Closed purchases for the report period (closed-at). Same **5000**-row cap. Filename `reports.csv`.
 - Columns include amounts in `MMK` and **date+time** for created, updated, and closed (empty closed if still open). No `.xlsx` or PDF in v1.
 - UI: **Export CSV** on `/requests` (current filters) and on `/reports` (current period). Datetimes in CSV use the same Yangon string as the UI.
 
@@ -245,7 +247,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 - Who: **`ADMIN` or `BOSS`** (Boss may perform every Admin identity action). `MANAGER` and `BUYER` cannot.
 - Purpose: **only** way to add users in v1 (any role, including Buyer). Also **correct a Boss mistake** (wrong role, wrong person) without letting Admin approve purchases. No public register. No email invite.
-- `GET /api/v1/users` — list users (`id`, `name`, `email`, `role`, `isActive`, `createdAt`, `avatarUrl`). Never `passwordHash`.
+- `GET /api/v1/users` — list users (`id`, `name`, `email`, `role`, `isActive`, `createdAt`, `avatarUrl`) as `{ items, nextCursor }`. Never `passwordHash`.
 - `POST /api/v1/users` — `{ name, email, password, role }` where `role` is `BUYER | MANAGER | BOSS | ADMIN`. Duplicate email → `409 EMAIL_TAKEN`.
 - `PATCH /api/v1/users/:id` — `{ name?, role?, isActive? }`. Deactivate to keep purchase history.
 - `DELETE /api/v1/users/:id` — **204**. Only when the user has **no** submitted requests and **no** history events. Otherwise `409 USER_HAS_HISTORY` (deactivate instead).
@@ -278,7 +280,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 | NFR-2 | All money stored as `Decimal(12,2)`. Variance uses integer cents; unit tests cover Within Budget and Over Budget. |
 | NFR-3 | `/api/v1` versioning. Breaking changes go to `/api/v2`. |
 | NFR-4 | HTTPS in production. Helmet on Express. CORS locked to the Vite origin. JWT secret ≥ 32 chars. Login rate-limited. Deactivated JWTs rejected on every authenticated request. CSV cells neutralize spreadsheet formulas (`=` `+` `-` `@`). |
-| NFR-5 | List/detail p95 < 300 ms on typical dataset (< 10k requests) excluding cold start. |
+| NFR-5 | List/detail p95 < 300 ms on typical dataset (< 10k requests) excluding cold start. Interactive lists use cursor pages (`limit` ≤ 100). Reports/CSV refuse more than 5000 closed or matching rows (`422 EXPORT_TOO_LARGE`). |
 | NFR-6 | Audit: `PurchaseRequestEvent` row per successful transition (`fromStatus`, `toStatus`, `actorId`, `at`). |
 | NFR-7 | Accessibility: forms labeled, queue/list loading via `role="status"`, keyboard operable header. |
 | NFR-8 | Tests: unit (FSM + variance), integration (auth, illegal transitions, reject loop, variance routing, manual close). |
@@ -377,7 +379,7 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | --- | --- | --- | --- |
 | POST | `/auth/login` | Public | Rate-limited |
 | GET | `/auth/me` | JWT | Any. `{ user }` includes `avatarUrl` |
-| GET | `/users` | JWT | `ADMIN` or `BOSS` |
+| GET | `/users` | JWT | `ADMIN` or `BOSS`. `{ items, nextCursor }`; `limit` default 50, max 100 |
 | POST | `/users` | JWT | `ADMIN` or `BOSS` `{ name, email, password, role }`. Duplicate email → `409 EMAIL_TAKEN` |
 | PATCH | `/users/:id` | JWT | `ADMIN` or `BOSS` `{ name?, role?, isActive? }`. Last active Admin role/deactivate → `409 LAST_ADMIN` |
 | DELETE | `/users/:id` | JWT | `ADMIN` or `BOSS` → **204**. Not self. Last active Admin → `409 LAST_ADMIN`. Purchase history → `409 USER_HAS_HISTORY` |
@@ -386,8 +388,8 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | POST | `/users/me/avatar` | JWT | Any role. Multipart file `avatar` → `{ user }` |
 | DELETE | `/users/me/avatar` | JWT | Any role. **204** |
 | GET | `/users/:id/avatar-file` | JWT | Any authenticated role; streams image; **404** if none |
-| GET | `/purchase-requests` | JWT | Any (list). Optional `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes). Each item includes `receipts[]` |
-| GET | `/purchase-requests/export` | JWT | Any. Same filters as list. CSV (UTF-8 BOM) |
+| GET | `/purchase-requests` | JWT | Any (list). Optional `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes), `limit`, `cursor`. `{ items, nextCursor, actionableCount }`. Each item includes `receipts[]` |
+| GET | `/purchase-requests/export` | JWT | Any. Same filters as list (not paginated). CSV (UTF-8 BOM). Over 5000 rows → `422 EXPORT_TOO_LARGE` |
 | GET | `/purchase-requests/:id` | JWT | Any (read). Includes `events` timeline and `receipts[]` |
 | POST | `/purchase-requests` | JWT | `BUYER` create as `SUBMITTED`. Optional `{ submit: true }` also runs `SUBMIT` |
 | PATCH | `/purchase-requests/:id` | JWT | `BUYER` + `SUBMITTED` + owner |
@@ -397,17 +399,17 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | POST | `/purchase-requests/:id/receipt` | JWT | `BUYER` owner, **multipart** `amount` + file field `receipt` **1–5** times → store photos, log, variance chain |
 | GET | `/purchase-requests/:id/receipts/:receiptId/file` | JWT | Any who can read the request; streams that image; **404** if missing |
 | POST | `/purchase-requests/:id/manual-review` | JWT | `MANAGER` `{ note }` → `CLOSED` |
-| GET | `/queues/manager` | JWT | `MANAGER`. Convenience list of `PENDING_MANAGER` (`{ items }`). Not a permission wall. |
+| GET | `/queues/manager` | JWT | `MANAGER`. Convenience list of `PENDING_MANAGER` (`{ items, nextCursor }`). Not a permission wall. |
 | GET | `/queues/boss` | JWT | `BOSS`. Convenience list of `PENDING_BOSS`. |
 | GET | `/queues/buyer` | JWT | `BUYER`. Own `APPROVED_READY` only. |
 | GET | `/queues/manual` | JWT | `MANAGER`. Convenience list of `MANUAL_REVIEW`. |
-| GET | `/notifications` | JWT | Current user. Each item includes `needsAction` |
+| GET | `/notifications` | JWT | Current user. `{ items, nextCursor, needsActionCount }`. Each item includes `needsAction` |
 | POST | `/notifications/:id/read` | JWT | Owner |
-| GET | `/reports` | JWT | Any (`from`, `to` ISO datetimes, Asia/Yangon bounds). `{ items, totals }` — closed rows plus totals including `ongoingCount` |
-| GET | `/reports/export` | JWT | Any. Same `from` / `to`. CSV |
+| GET | `/reports` | JWT | Any. Required `from` and `to` (ISO, max 366 days). `{ items, totals }` — closed rows plus totals including `ongoingCount`. Over 5000 closed rows → `422 EXPORT_TOO_LARGE` |
+| GET | `/reports/export` | JWT | Any. Same required `from` / `to`. CSV |
 | GET | `/health` | Public | `{ status: "ok" }` on the **Express root** (`http://localhost:3000/health`), not under `/api/v1` |
 
-Review bodies and list shapes: `purchaseRequest` object; lists `{ items }`. `user` never includes `passwordHash`. Queue endpoints are optional convenience filters over the same list; the SPA does not mount `/queues/:name` pages (Home / Requests use list + status filters).
+Review bodies and list shapes: `purchaseRequest` object; interactive lists `{ items, nextCursor }`. `user` never includes `passwordHash`. Queue endpoints are optional convenience filters over the same list; the SPA does not mount `/queues/:name` pages (Home / Requests use list + status filters).
 
 ---
 

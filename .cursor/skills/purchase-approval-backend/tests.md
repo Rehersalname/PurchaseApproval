@@ -76,7 +76,7 @@ Create test users with the helper (`ADMIN`/`BOSS` `POST /users` or Prisma insert
 
 - Manager queue without token → 401
 - Buyer token on `/queues/manager` → 403
-- Manager token → 200 `{ items }`
+- Manager token → 200 `{ items, nextCursor }`
 - Manager token on `/queues/manual` → 200
 - Buyer cannot call manager-review or manual-review → 403
 - Audit: every `/api/v1` route is public-allow-listed (`/auth/login` only) or has `authenticate` + `authorize` (inspect the Express layer stack)
@@ -92,7 +92,8 @@ Create test users with the helper (`ADMIN`/`BOSS` `POST /users` or Prisma insert
 ### `reports.test.ts`
 
 - Unauthenticated `GET /reports/export` → 401
-- After a close, `GET /reports` returns that `CLOSED` row (budget vs actual)
+- Missing `from`/`to` on `GET /reports` → 422
+- After a close, `GET /reports?from&to` returns that `CLOSED` row (budget vs actual)
 - `GET /summary` and `GET /accounts` → 404
 - Reports stay readable by any authenticated role
 

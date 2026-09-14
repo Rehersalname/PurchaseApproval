@@ -92,7 +92,7 @@ function jsonResponse(data: unknown, status = 200) {
 - Logged in as `MANAGER`: **no** Users
 - Logged in as `BOSS` or `ADMIN`: Users link
 - Logout opens Yes/No (`Log out?`) and does not sign out on No
-- Notification badge counts `needsAction` only; a done item has Open request and no Mark as read
+- Notification badge uses `needsActionCount`; a done item has Open request and no Mark as read
 
 ### `src/components/query-status.test.tsx`
 

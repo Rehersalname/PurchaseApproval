@@ -2,24 +2,27 @@ import { prisma } from "../db/prisma"
 import { checkVariance } from "../domain/variance"
 import { toCsv } from "../utils/csv"
 import { formatYangon, formatYangonOrEmpty } from "../utils/datetime"
+import { assertExportSize, assertReportPeriod } from "../utils/pagination"
 
-function closedAtWhere(from?: string, to?: string) {
+function closedAtWhere(from: Date, to: Date) {
   return {
     status: "CLOSED" as const,
-    ...((from || to) && {
-      closedAt: {
-        ...(from ? { gte: new Date(from) } : {}),
-        ...(to ? { lte: new Date(to) } : {}),
-      },
-    }),
+    closedAt: {
+      gte: from,
+      lte: to,
+    },
   }
 }
 
-export async function getReports(from?: string, to?: string) {
+export async function getReports(from: string, to: string) {
+  const period = assertReportPeriod(from, to)
+  const where = closedAtWhere(period.from, period.to)
+  const count = await prisma.purchaseRequest.count({ where })
+  assertExportSize(count)
   const items = await prisma.purchaseRequest.findMany({
-    where: closedAtWhere(from, to),
+    where,
     include: { submitter: { select: { name: true } } },
-    orderBy: { closedAt: "desc" },
+    orderBy: [{ closedAt: "desc" }, { id: "desc" }],
   })
   const rows = items.map((request) => {
     const budgetAmount = Number(request.budgetAmount)
@@ -57,7 +60,7 @@ export async function getReports(from?: string, to?: string) {
   }
 }
 
-export async function exportReportsCsv(from?: string, to?: string): Promise<string> {
+export async function exportReportsCsv(from: string, to: string): Promise<string> {
   const { items } = await getReports(from, to)
   return toCsv(
     [

@@ -10,6 +10,12 @@ import {
 import { HttpError } from "../utils/http-error"
 import { toCsv } from "../utils/csv"
 import { formatYangon, formatYangonOrEmpty } from "../utils/datetime"
+import {
+  assertExportSize,
+  descCursorWhere,
+  parsePageQuery,
+  slicePage,
+} from "../utils/pagination"
 import { publicAvatarUrl } from "../utils/public-user"
 import { receiptDownloadName } from "../utils/receipt-download-name"
 import { notifyRole, notifyUsers } from "./notifications.service"
@@ -269,17 +275,59 @@ async function afterStatusNotifications(
   }
 }
 
-export async function listPurchaseRequests(filters: PurchaseRequestFilters) {
-  const items = await prisma.purchaseRequest.findMany({
-    where: buildWhere(filters),
-    include: requestInclude,
-    orderBy: { createdAt: "desc" },
-  })
-  return { items: items.map((row) => toPublicPurchaseRequest(row)) }
+function actionableWhere(actor: { userId: string; role: string }): Prisma.PurchaseRequestWhereInput | null {
+  if (actor.role === "BUYER") {
+    return {
+      submitterId: actor.userId,
+      status: { in: ["SUBMITTED", "APPROVED_READY"] },
+    }
+  }
+  if (actor.role === "MANAGER") {
+    return { status: { in: ["PENDING_MANAGER", "MANUAL_REVIEW"] } }
+  }
+  if (actor.role === "BOSS") {
+    return { status: "PENDING_BOSS" }
+  }
+  return null
+}
+
+export async function listPurchaseRequests(
+  filters: PurchaseRequestFilters,
+  actor: { userId: string; role: string },
+  pageInput: { limit?: unknown; cursor?: unknown } = {},
+) {
+  const { limit, cursor } = parsePageQuery(pageInput)
+  const where: Prisma.PurchaseRequestWhereInput = {
+    AND: [buildWhere(filters), descCursorWhere(cursor)],
+  }
+  const roleWhere = actionableWhere(actor)
+  const [rows, actionableCount] = await Promise.all([
+    prisma.purchaseRequest.findMany({
+      where,
+      include: requestInclude,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+    }),
+    roleWhere ? prisma.purchaseRequest.count({ where: roleWhere }) : Promise.resolve(0),
+  ])
+  const { items, nextCursor } = slicePage(rows, limit)
+  return {
+    items: items.map((row) => toPublicPurchaseRequest(row)),
+    nextCursor,
+    actionableCount,
+  }
 }
 
 export async function exportPurchaseRequestsCsv(filters: PurchaseRequestFilters): Promise<string> {
-  const { items } = await listPurchaseRequests(filters)
+  const where = buildWhere(filters)
+  const count = await prisma.purchaseRequest.count({ where })
+  assertExportSize(count)
+  const rows = await prisma.purchaseRequest.findMany({
+    where,
+    include: requestInclude,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  })
+  const items = rows.map((row) => toPublicPurchaseRequest(row))
   return toCsv(
     [
       "id",
@@ -608,18 +656,23 @@ export async function manualReview(
 export async function listQueue(
   name: "manager" | "boss" | "buyer" | "manual",
   actor: { userId: string; role: string },
+  pageInput: { limit?: unknown; cursor?: unknown } = {},
 ) {
   if (name === "manager") {
-    return listPurchaseRequests({ status: "PENDING_MANAGER" })
+    return listPurchaseRequests({ status: "PENDING_MANAGER" }, actor, pageInput)
   }
   if (name === "boss") {
-    return listPurchaseRequests({ status: "PENDING_BOSS" })
+    return listPurchaseRequests({ status: "PENDING_BOSS" }, actor, pageInput)
   }
   if (name === "manual") {
-    return listPurchaseRequests({ status: "MANUAL_REVIEW" })
+    return listPurchaseRequests({ status: "MANUAL_REVIEW" }, actor, pageInput)
   }
-  return listPurchaseRequests({
-    status: "APPROVED_READY",
-    submitterId: actor.userId,
-  })
+  return listPurchaseRequests(
+    {
+      status: "APPROVED_READY",
+      submitterId: actor.userId,
+    },
+    actor,
+    pageInput,
+  )
 }

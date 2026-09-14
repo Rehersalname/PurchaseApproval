@@ -1,6 +1,6 @@
 import { query } from "express-validator"
 
 export const reportsPeriodValidators = [
-  query("from").optional().isISO8601(),
-  query("to").optional().isISO8601(),
+  query("from").notEmpty().isISO8601(),
+  query("to").notEmpty().isISO8601(),
 ]

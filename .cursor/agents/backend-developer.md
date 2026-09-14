@@ -71,7 +71,7 @@ Receipts: `multer` on Express (file field `receipt` **1–5** times + one `amoun
 - **Ledger:** do not post cash or ledger rows on close.
 - **Notifications:** in-app rows only (reject → Buyer; action-required for Manager/Boss/Buyer as in FR-9). No email invites.
 
-Reuse existing `HttpError` codes, query shapes `{ items }` / `{ purchaseRequest }` / `{ user, accessToken }`, and test setup (`createApp()` or Route Handler test helpers). Do not duplicate variance `if (amount > budget)` in the service.
+Reuse existing `HttpError` codes, query shapes `{ items, nextCursor }` / `{ purchaseRequest }` / `{ user, accessToken }`, and test setup (`createApp()` or Route Handler test helpers). Do not duplicate variance `if (amount > budget)` in the service.
 
 ## Tests
 

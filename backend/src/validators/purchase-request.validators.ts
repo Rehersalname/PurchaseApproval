@@ -2,6 +2,7 @@ import type { Request } from "express"
 import { body, param, query } from "express-validator"
 import { imageMatchesDeclaredMime } from "../utils/image-bytes"
 import { HttpError } from "../utils/http-error"
+import { pageQueryValidators } from "./pagination.validators"
 
 const RECEIPT_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024
@@ -74,6 +75,7 @@ export const listPurchaseRequestValidators = [
   query("updatedTo").optional().isISO8601(),
   query("closedFrom").optional().isISO8601(),
   query("closedTo").optional().isISO8601(),
+  ...pageQueryValidators,
 ]
 
 export const receiptValidators = [
