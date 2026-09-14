@@ -314,7 +314,7 @@ export async function getPurchaseRequest(id: string) {
     include: {
       ...requestInclude,
       events: {
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         include: { actor: { select: { name: true, role: true, avatarUrl: true } } },
       },
     },

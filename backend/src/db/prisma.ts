@@ -15,6 +15,10 @@ function createPrisma(): PrismaClient {
     globalForPrisma.pool ??
     new Pool({
       connectionString: env.DATABASE_URL,
+      connectionTimeoutMillis: 10_000,
+      idleTimeoutMillis: 30_000,
+      statement_timeout: 20_000,
+      query_timeout: 20_000,
       ...(ssl ? { ssl } : {}),
     })
   if (env.NODE_ENV !== "production") {

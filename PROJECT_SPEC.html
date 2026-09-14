@@ -592,7 +592,7 @@
         <p>Any authenticated user. <code>GET /purchase-requests/export</code> (same filters as list) and <code>GET /reports/export</code> (same period as reports). UTF-8 BOM. Amounts in <code>MMK</code>. Timestamps use the Yangon display string. No Excel or PDF in v1. UI: Export CSV on <code>/requests</code> and <code>/reports</code>.</p>
 
         <h3>FR-15 User administration</h3>
-        <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). <strong>Only</strong> way to add users in v1, including Buyers. No public register. No email invite. Correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code> (duplicate email → <code>409 EMAIL_TAKEN</code>), <code>PATCH /users/:id</code> (<code>isActive</code>), <code>DELETE /users/:id</code> (204; <code>409 USER_HAS_HISTORY</code> if they have purchase history), <code>POST /users/:id/password</code> (not self). Cannot change own role, deactivate or delete self, or remove the last active Admin (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>. User JSON includes <code>avatarUrl</code>.</p>
+        <p><code>ADMIN</code> or <code>BOSS</code> (Boss may do every Admin identity action). <strong>Only</strong> way to add users in v1, including Buyers. No public register. No email invite. Correct a Boss mistake (wrong role) without letting Admin approve purchases. <code>GET/POST /users</code> (duplicate email → <code>409 EMAIL_TAKEN</code>), <code>PATCH /users/:id</code> (<code>isActive</code>), <code>DELETE /users/:id</code> (204; <code>409 USER_HAS_HISTORY</code> if they have purchase history), <code>POST /users/:id/password</code> (not self). Cannot change own role, deactivate or delete self, or remove the last active Admin by deactivating, deleting, or changing that Admin's role (<code>409 LAST_ADMIN</code>). UI: <code>/users</code>. User JSON includes <code>avatarUrl</code>.</p>
 
         <h3>FR-16 Profile pictures</h3>
         <ul>
@@ -688,7 +688,7 @@
               <tr><td>GET</td><td><code>/auth/me</code></td><td>JWT</td><td>Any. <code>{ user }</code> includes <code>avatarUrl</code></td></tr>
               <tr><td>GET</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
               <tr><td>POST</td><td><code>/users</code></td><td>JWT</td><td>ADMIN or BOSS. Duplicate email → 409 EMAIL_TAKEN</td></tr>
-              <tr><td>PATCH</td><td><code>/users/:id</code></td><td>JWT</td><td>ADMIN or BOSS</td></tr>
+              <tr><td>PATCH</td><td><code>/users/:id</code></td><td>JWT</td><td>ADMIN or BOSS. Last Admin role/deactivate → 409 LAST_ADMIN</td></tr>
               <tr><td>DELETE</td><td><code>/users/:id</code></td><td>JWT</td><td>ADMIN or BOSS → 204. Not self. Last Admin → 409 LAST_ADMIN. History → 409 USER_HAS_HISTORY</td></tr>
               <tr><td>POST</td><td><code>/users/me/password</code></td><td>JWT</td><td>Any. Change own password → 204</td></tr>
               <tr><td>POST</td><td><code>/users/:id/password</code></td><td>JWT</td><td>ADMIN or BOSS. Not self → 204</td></tr>

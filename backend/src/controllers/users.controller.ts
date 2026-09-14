@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express"
 import type { Role } from "@prisma/client"
 import { matchedData } from "express-validator"
 import * as usersService from "../services/users.service"
+import { inlineContentDisposition } from "../utils/content-disposition"
 
 export async function list(req: Request, res: Response, next: NextFunction) {
   try {
@@ -102,7 +103,7 @@ export async function avatarFile(req: Request, res: Response, next: NextFunction
     const { id } = matchedData(req) as { id: string }
     const { stream, mimeType, originalName } = await usersService.streamAvatarFile(id)
     res.setHeader("Content-Type", mimeType)
-    res.setHeader("Content-Disposition", `inline; filename="${originalName}"`)
+    res.setHeader("Content-Disposition", inlineContentDisposition(originalName))
     stream.on("error", next)
     stream.pipe(res)
   } catch (error) {

@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express"
 import { matchedData } from "express-validator"
 import * as purchaseRequestsService from "../services/purchase-requests.service"
+import { inlineContentDisposition } from "../utils/content-disposition"
 
 function actor(req: Request) {
   return { userId: req.userId as string, role: req.role as string }
@@ -153,7 +154,7 @@ export async function receiptFile(req: Request, res: Response, next: NextFunctio
     const { stream, mimeType, downloadName } =
       await purchaseRequestsService.streamReceiptFile(id, receiptId)
     res.setHeader("Content-Type", mimeType)
-    res.setHeader("Content-Disposition", `inline; filename="${downloadName}"`)
+    res.setHeader("Content-Disposition", inlineContentDisposition(downloadName))
     stream.on("error", next)
     stream.pipe(res)
   } catch (error) {

@@ -22,7 +22,7 @@ export function UserAvatar({
   name,
   size = "default",
   className,
-  enlargeable = false,
+  enlargeable = true,
 }: {
   avatarUrl: string | null
   name: string

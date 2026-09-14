@@ -86,7 +86,7 @@ Create test users with the helper (`ADMIN`/`BOSS` `POST /users` or Prisma insert
 - Manager token on `POST /users` and `DELETE /users/:id` → 403
 - Admin deletes a user with no history → 204; login for that email → 401
 - Cannot delete self → 403
-- Deleting the last active Admin → 409 `LAST_ADMIN`
+- Deleting or demoting the last active Admin → 409 `LAST_ADMIN`
 - User who submitted a request → 409 `USER_HAS_HISTORY`
 
 ### `reports.test.ts`

@@ -79,6 +79,17 @@ describe("users admin", () => {
     expect(response.body.error.code).toBe("LAST_ADMIN")
   })
 
+  it("returns 409 LAST_ADMIN when changing the last Admin role", async () => {
+    const admin = await createTestUser("ADMIN")
+    const boss = await createTestUser("BOSS")
+    const response = await request(app)
+      .patch(`/api/v1/users/${admin.user.id}`)
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+      .send({ role: "MANAGER" })
+    expect(response.status).toBe(409)
+    expect(response.body.error.code).toBe("LAST_ADMIN")
+  })
+
   it("lets a signed-in user change their own password", async () => {
     const buyer = await createTestUser("BUYER")
     const changed = await request(app)

@@ -1,10 +1,38 @@
-import type { Role } from "@prisma/client"
+import type { Prisma, Role } from "@prisma/client"
 import { prisma } from "../db/prisma"
 import { withExclusive } from "../utils/async-lock"
 import { HttpError } from "../utils/http-error"
 import { hashPassword, verifyPassword } from "../utils/password"
 import { toPublicUser } from "../utils/public-user"
 import { deleteAvatarFile, openAvatarStream, saveAvatarFile } from "./avatar-storage"
+
+const LAST_ADMIN_LOCK_KEY = 87_201_401
+
+async function assertNotRemovingLastActiveAdmin(
+  tx: Prisma.TransactionClient,
+  target: { role: Role; isActive: boolean },
+) {
+  if (target.role !== "ADMIN" || !target.isActive) {
+    return
+  }
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LAST_ADMIN_LOCK_KEY})`
+  const activeAdmins = await tx.user.count({
+    where: { role: "ADMIN", isActive: true },
+  })
+  if (activeAdmins <= 1) {
+    throw new HttpError(409, "LAST_ADMIN")
+  }
+}
+
+function wouldRemoveActiveAdmin(
+  target: { role: Role; isActive: boolean },
+  input: { role?: Role; isActive?: boolean },
+) {
+  if (target.role !== "ADMIN" || !target.isActive) {
+    return false
+  }
+  return input.isActive === false || (input.role !== undefined && input.role !== "ADMIN")
+}
 
 export async function listUsers() {
   const users = await prisma.user.findMany({
@@ -55,34 +83,31 @@ export async function patchUser(
   id: string,
   input: { name?: string; role?: Role; isActive?: boolean },
 ) {
-  const target = await prisma.user.findUnique({ where: { id } })
-  if (!target) {
-    throw new HttpError(404, "NOT_FOUND")
-  }
-
-  if (input.role !== undefined && actorId === id) {
-    throw new HttpError(403, "FORBIDDEN")
-  }
-  if (input.isActive === false && actorId === id) {
-    throw new HttpError(403, "FORBIDDEN")
-  }
-
-  if (input.isActive === false && target.role === "ADMIN" && target.isActive) {
-    const activeAdmins = await prisma.user.count({
-      where: { role: "ADMIN", isActive: true },
-    })
-    if (activeAdmins <= 1) {
-      throw new HttpError(409, "LAST_ADMIN")
+  const user = await prisma.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({ where: { id } })
+    if (!target) {
+      throw new HttpError(404, "NOT_FOUND")
     }
-  }
 
-  const user = await prisma.user.update({
-    where: { id },
-    data: {
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.role !== undefined ? { role: input.role } : {}),
-      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-    },
+    if (input.role !== undefined && actorId === id) {
+      throw new HttpError(403, "FORBIDDEN")
+    }
+    if (input.isActive === false && actorId === id) {
+      throw new HttpError(403, "FORBIDDEN")
+    }
+
+    if (wouldRemoveActiveAdmin(target, input)) {
+      await assertNotRemovingLastActiveAdmin(tx, target)
+    }
+
+    return tx.user.update({
+      where: { id },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.role !== undefined ? { role: input.role } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      },
+    })
   })
   return { user: toPublicUser(user) }
 }
@@ -91,31 +116,27 @@ export async function deleteUser(actorId: string, id: string) {
   if (actorId === id) {
     throw new HttpError(403, "FORBIDDEN")
   }
-  const target = await prisma.user.findUnique({ where: { id } })
-  if (!target) {
-    throw new HttpError(404, "NOT_FOUND")
-  }
-  if (target.role === "ADMIN" && target.isActive) {
-    const activeAdmins = await prisma.user.count({
-      where: { role: "ADMIN", isActive: true },
-    })
-    if (activeAdmins <= 1) {
-      throw new HttpError(409, "LAST_ADMIN")
+  const avatarUrl = await prisma.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({ where: { id } })
+    if (!target) {
+      throw new HttpError(404, "NOT_FOUND")
     }
-  }
-  const submittedCount = await prisma.purchaseRequest.count({
-    where: { submitterId: id },
+    await assertNotRemovingLastActiveAdmin(tx, target)
+    const submittedCount = await tx.purchaseRequest.count({
+      where: { submitterId: id },
+    })
+    const actedCount = await tx.purchaseRequestEvent.count({
+      where: { actorId: id },
+    })
+    if (submittedCount > 0 || actedCount > 0) {
+      throw new HttpError(409, "USER_HAS_HISTORY")
+    }
+    await tx.user.delete({ where: { id } })
+    return target.avatarUrl
   })
-  const actedCount = await prisma.purchaseRequestEvent.count({
-    where: { actorId: id },
-  })
-  if (submittedCount > 0 || actedCount > 0) {
-    throw new HttpError(409, "USER_HAS_HISTORY")
-  }
-  await prisma.user.delete({ where: { id } })
-  if (target.avatarUrl) {
+  if (avatarUrl) {
     try {
-      await deleteAvatarFile(target.avatarUrl)
+      await deleteAvatarFile(avatarUrl)
     } catch (error) {
       console.error("Failed to delete avatar for removed user", error)
     }

@@ -37,7 +37,7 @@ describe("Header", () => {
     const header = screen.getByRole("banner")
     expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument()
-    expect(within(header).getByRole("link", { name: buyerUser.name })).toBeInTheDocument()
+    expect(within(header).getByLabelText(buyerUser.name)).toBeInTheDocument()
     expect(within(header).getByText("BO")).toBeInTheDocument()
   })
 

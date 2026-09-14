@@ -179,7 +179,7 @@ POST /api/v1/notifications/:id/read
 
 `POST .../receipt` is **multipart/form-data**, not JSON: one `amount` and file field `receipt` **1–5** times. Do not accept a typed `receiptUrl`. Align with the sibling frontend (`api.postForm` / `LogReceiptFormFields`).
 
-`user` is `{ id, name, email, role, isActive }` — never `passwordHash`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. **`ADMIN`** manages users only (not Approve/Reject). **`BOSS`** may also manage users. There is no fifth role. There is **no** public register and **no** email invite. Create users via `POST /users` (`ADMIN` or `BOSS`). Local seed has the first Admin; hosted first-Admin is deferred. Deactivated login or a deactivated JWT → `401 ACCOUNT_DISABLED`. Last Admin cannot be deactivated or deleted (`409 LAST_ADMIN`).
+`user` is `{ id, name, email, role, isActive }` — never `passwordHash`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. **`ADMIN`** manages users only (not Approve/Reject). **`BOSS`** may also manage users. There is no fifth role. There is **no** public register and **no** email invite. Create users via `POST /users` (`ADMIN` or `BOSS`). Local seed has the first Admin; hosted first-Admin is deferred. Deactivated login or a deactivated JWT → `401 ACCOUNT_DISABLED`. Last Admin cannot be deactivated, deleted, or demoted (`409 LAST_ADMIN`).
 
 List responses: `{ items }`. Mutations: `{ purchaseRequest }`.
 

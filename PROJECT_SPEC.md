@@ -250,7 +250,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - `PATCH /api/v1/users/:id` — `{ name?, role?, isActive? }`. Deactivate to keep purchase history.
 - `DELETE /api/v1/users/:id` — **204**. Only when the user has **no** submitted requests and **no** history events. Otherwise `409 USER_HAS_HISTORY` (deactivate instead).
 - `POST /api/v1/users/:id/password` — `{ password }` min 8. Admin/Boss set a new password for someone who is locked out. **403** if the target is self (use Settings).
-- Forbidden: change **own** role; deactivate **self**; delete **self**; deactivate or delete the **last remaining active ADMIN** (`409 LAST_ADMIN`).
+- Forbidden: change **own** role; deactivate **self**; delete **self**; deactivate, delete, or change the role of the **last remaining active ADMIN** (`409 LAST_ADMIN`).
 - Admin is **never** a concerned actor. Wrong-role review endpoints → 403.
 - UI: `/users` for Admin and Boss only. Header link “Users”.
 - User JSON includes `avatarUrl` (authenticated GET path or `null`). List/create/patch never accept a typed avatar URL.
@@ -379,7 +379,7 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | GET | `/auth/me` | JWT | Any. `{ user }` includes `avatarUrl` |
 | GET | `/users` | JWT | `ADMIN` or `BOSS` |
 | POST | `/users` | JWT | `ADMIN` or `BOSS` `{ name, email, password, role }`. Duplicate email → `409 EMAIL_TAKEN` |
-| PATCH | `/users/:id` | JWT | `ADMIN` or `BOSS` `{ name?, role?, isActive? }` |
+| PATCH | `/users/:id` | JWT | `ADMIN` or `BOSS` `{ name?, role?, isActive? }`. Last active Admin role/deactivate → `409 LAST_ADMIN` |
 | DELETE | `/users/:id` | JWT | `ADMIN` or `BOSS` → **204**. Not self. Last active Admin → `409 LAST_ADMIN`. Purchase history → `409 USER_HAS_HISTORY` |
 | POST | `/users/me/password` | JWT | Any role. `{ currentPassword, newPassword }` → **204** |
 | POST | `/users/:id/password` | JWT | `ADMIN` or `BOSS` `{ password }` → **204**. Not self |
@@ -620,7 +620,7 @@ The same domain names (`checkVariance`, status enums, `/api/v1` shapes) must mat
 - RBAC helpers on every mutating route.
 - Requests list/detail for all roles; **Approve / Reject only for the concerned actor**; everyone else read-only.
 - List/detail show created, updated, closed as **date and time** (`Asia/Yangon`). Detail **History** timeline from `events`.
-- `/users` for Admin and Boss; tests: Manager 403 on user create; cannot deactivate or delete last Admin; cannot change own role; cannot delete a user who has purchase history.
+- `/users` for Admin and Boss; tests: Manager 403 on user create; cannot deactivate, delete, or demote last Admin; cannot change own role; cannot delete a user who has purchase history.
 - Unit tests: one role per user; Buyer cannot manager-review; Admin cannot boss-review.
 
 ### Phase 3 — Approval logic and rejection loops

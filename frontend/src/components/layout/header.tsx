@@ -81,17 +81,11 @@ export function Header() {
           <ModeToggle />
           {isAuthenticated && user ? (
             <>
-              <NavLink
-                to="/profile"
-                aria-label={user.name}
-                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <UserAvatar
-                  avatarUrl={user.avatarUrl}
-                  name={user.name}
-                  size="default"
-                />
-              </NavLink>
+              <UserAvatar
+                avatarUrl={user.avatarUrl}
+                name={user.name}
+                size="default"
+              />
               <Button
                 type="button"
                 variant="outline"
