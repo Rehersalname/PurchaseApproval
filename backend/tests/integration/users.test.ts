@@ -35,6 +35,21 @@ describe("users admin", () => {
     expect(created.body.user).not.toHaveProperty("passwordHash")
   })
 
+  it("lets Boss create users", async () => {
+    const boss = await createTestUser("BOSS")
+    const created = await request(app)
+      .post("/api/v1/users")
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+      .send({
+        name: "Buyer",
+        email: "boss-created@example.com",
+        password: "Password123!",
+        role: "BUYER",
+      })
+    expect(created.status).toBe(201)
+    expect(created.body.user.role).toBe("BUYER")
+  })
+
   it("cannot change own role", async () => {
     const admin = await createTestUser("ADMIN")
     const response = await request(app)

@@ -18,7 +18,7 @@ describe("ReceiptForm", () => {
       },
     })
     expect(await screen.findByLabelText("Actual amount")).toBeInTheDocument()
-    expect(screen.getByLabelText("Receipt photo")).toBeInTheDocument()
+    expect(screen.getByLabelText("Receipt photos")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Log receipt" })).toBeInTheDocument()
   })
 })

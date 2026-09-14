@@ -128,6 +128,29 @@ describe("purchase flow", () => {
     expect(close.body.purchaseRequest.amount).toBe(150)
   })
 
+  it("requires a note before closing MANUAL_REVIEW", async () => {
+    const buyer = await createTestUser("BUYER")
+    const manager = await createTestUser("MANAGER")
+    const boss = await createTestUser("BOSS")
+    const id = await readyToBuy(buyer.accessToken, manager.accessToken, boss.accessToken)
+
+    await request(app)
+      .post(`/api/v1/purchase-requests/${id}/receipt`)
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .field("amount", "150")
+      .attach("receipt", jpeg, { filename: "r.jpg", contentType: "image/jpeg" })
+
+    const close = await request(app)
+      .post(`/api/v1/purchase-requests/${id}/manual-review`)
+      .set("Authorization", `Bearer ${manager.accessToken}`)
+      .send({ note: "   " })
+    expect(close.status).toBe(422)
+    expect(close.body.error.code).toBe("VALIDATION_ERROR")
+
+    const stored = await prisma.purchaseRequest.findUniqueOrThrow({ where: { id } })
+    expect(stored.status).toBe("MANUAL_REVIEW")
+  })
+
   it("rejects back to SUBMITTED and notifies the Buyer", async () => {
     const buyer = await createTestUser("BUYER")
     const manager = await createTestUser("MANAGER")

@@ -7,7 +7,7 @@
 | Status | Approved for implementation |
 | Stack | Independent Vite (React) SPA + Express 5 API (not a monorepo). Tailwind CSS, React Hook Form, PostgreSQL, Prisma ORM, JWT |
 
-This document is the source of truth for the purchase-approval workflow. It supersedes earlier starter-skill status names where they conflict. A future agent should implement against this file, not against chat history.
+This document is the source of truth for the purchase-approval workflow. It supersedes earlier starter-skill status names where they conflict. A future agent should implement against this file, not against chat history. The shipped SPA header displays **Nara**; Purchase Approval is the workflow this file specifies.
 
 Scaffolding skills for this product live in this repo: `.cursor/skills/purchase-approval-frontend/` and `.cursor/skills/purchase-approval-backend/`. Do not keep copies under the personal `~/.cursor/skills/` folder.
 
@@ -35,6 +35,8 @@ Clarifications locked with the product owner (2026-09-09):
 - **Settings and reports (2026-09-12):** Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports cards: closed in period, ongoing (open now), over-budget closes, within-budget closes. Variance is an **approval routing** check (within budget → close; over budget → Manager manual review).
 - **UI polish (2026-09-13):** Click a receipt or profile photo to enlarge (overlay; Esc or click outside; next/prev when several receipts). Color only variance lines — green **Within budget**, amber **Over budget** — with the text label so color is not the only cue. Yes/No confirm only for account changes (logout, create user, change role, activate/deactivate, delete user, change or set password). Not for Approve / Reject, receipt log, close, theme, or save draft. Reports title opens the request. After you act, a notification with `needsAction` false is muted, not highlighted, and hides Mark as read. Open request stays.
 - **No public register (2026-09-12):** there is no `/register` page and no `POST /auth/register`. Only **Admin or Boss** create users on `/users` (`POST /api/v1/users`), including Buyers. No email invites. Local seed creates the first Admin. Hosted first-Admin bootstrap is deferred until deploy (see §14).
+- **Approval only:** v1 does not calculate cash, cash equivalents, opening balances, liquidity, or a general ledger. Variance is approval routing, not a cash posting.
+- **Product name (UI):** the header mark and title are **Nara**. Role tables, enums, and API rows still use `MANAGER` (display name Manager).
 
 ---
 
@@ -90,6 +92,7 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 - External ERP/accounting push (QuickBooks, Xero, SAP).
 - Refresh tokens, SSO, MFA.
 - Next.js (including static export and fullstack Route Handlers), NestJS, FastAPI, and monorepo tooling (npm/pnpm workspaces, Turborepo, Nx).
+- Cash / Cash Equivalents, opening balances, liquidity dashboards, or a general ledger.
 
 ### 3.3 Explicit non-goals
 
@@ -113,7 +116,7 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 
 Every user (including `BUYER`) is created by **`ADMIN` or `BOSS`** on `/users`, or by local seed. There is **no** public register and **no** email invite. A user cannot change **their own** role. One role per user.
 
-Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@local.test` (**BOSS**), `manager@local.test` (**MANAGER** / Manager), `buyer@local.test` (**BUYER**). All `isActive`. Shared local password is in `backend/.env.example` (not for production).
+Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@local.test` (**BOSS**), `manager@local.test` (**MANAGER**), `buyer@local.test` (**BUYER**). All `isActive`. Shared local password is in `backend/.env.example` (not for production).
 
 ---
 
@@ -125,7 +128,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - Login: `{ email, password }` → `{ user, accessToken }`. Deactivated user → `401 ACCOUNT_DISABLED`. Login is rate-limited (`429 TOO_MANY_REQUESTS`).
 - `GET /me` verifies the Bearer token and returns `{ user }` (`id`, `name`, `email`, `role`, `isActive`, `avatarUrl`).
 - Every authenticated request re-checks `isActive`. A deactivated account’s existing JWT is rejected with `401 ACCOUNT_DISABLED`. Role still comes from the token; re-login is required after a role change.
-- Passwords hashed with bcrypt. JWT payload: `{ sub, role }`.
+- Passwords hashed with bcrypt. JWT payload: `{ sub, role }`. Default lifetime `1d` (`JWT_EXPIRES_IN`).
 - Change own password on Settings: `POST /api/v1/users/me/password` `{ currentPassword, newPassword }` → **204**. Wrong current password → `401 INVALID_CREDENTIALS`. New password min 8.
 
 ### FR-2 Request CRUD and list
@@ -151,6 +154,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 - Submit from `SUBMITTED` → `PENDING_MANAGER`.
 - Required on submit: title, `budgetAmount` ≥ 0, currency (default `MMK` — Myanmar Kyat). Omit or send `MMK`. Do not default to `USD`.
+- `POST /purchase-requests` may include `submit: true` to create as `SUBMITTED` and run `SUBMIT` in the same call. The SPA may instead create, then `POST .../submit`.
 - After reject, the same Buyer edits and resubmits; that is Step 5. Resubmit uses the same transition as submit.
 
 ### FR-4 Manager review (Step 2)
@@ -189,7 +193,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 ### FR-8 Manual review (Step 9)
 
-- Only the Manager (`MANAGER`), only from `MANUAL_REVIEW`. Same role as Step 2.
+- Only the Manager, only from `MANUAL_REVIEW`. Same role as Step 2.
 - Completing review (required note) → `CLOSED`.
 - Flowchart has no reject from Step 9; v1 does **not** send the item back to `SUBMITTED` from here.
 
@@ -198,11 +202,12 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - In-app `Notification` rows. Bell in the header. Mark read. Titles and bodies are **English**. Separate each item with a divider.
 - Red badge count is notifications that **still need this user’s action** (`needsAction`). Taking the action (approve, reject, log receipt, close, resubmit) clears that item from the badge. If `needsAction` is false, the row is muted, not highlighted, and **Mark as read** is hidden. Open request stays. Mark-as-read on an outstanding item does not hide the action.
 - At minimum: on reject → submitter, type `RESUBMIT_REQUIRED`.
-- Also: when a request enters a state that needs a role’s action (`PENDING_MANAGER` → Managers, `PENDING_BOSS` → Bosses, `APPROVED_READY` → that Buyer, `MANUAL_REVIEW` → Managers — same `MANAGER` users).
+- Also: type `ACTION_REQUIRED` when a request enters a state that needs a role’s action (`PENDING_MANAGER` → Managers, `PENDING_BOSS` → Bosses, `APPROVED_READY` → that Buyer, `MANUAL_REVIEW` → Managers — same `MANAGER` users).
+- `needsAction` is **derived** on `GET /notifications` from type + current request status + viewer (not a stored column).
 
 ### FR-10 Closed-request report (Phase 5)
 
-- `/reports` lists `CLOSED` purchase requests for a period (`closedAt`), with budget vs actual on each row. The title is a link to the request. Variance uses the same Within / Over budget labels and colors as History. Cards: closed count (period), ongoing count (not `CLOSED`, now), over-budget closes, within-budget closes. Any authenticated role may read and export CSV.
+- `/reports` lists `CLOSED` purchase requests for a period (`closedAt`), with budget vs actual on each row. The title is a link to the request. Variance uses the same Within / Over budget labels and colors as History. Cards: closed count (period), ongoing count (not `CLOSED`, now), over-budget closes, within-budget closes. Any authenticated role may read and export CSV. `GET /api/v1/reports` returns `{ items, totals }` (`totals` includes `ongoingCount`, `overBudgetCount`, `withinBudgetCount`, `totalActual`, `totalBudget`). The UI default period is the current Myanmar-time month through now.
 
 ### FR-11 FSM engine
 
@@ -241,7 +246,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - Who: **`ADMIN` or `BOSS`** (Boss may perform every Admin identity action). `MANAGER` and `BUYER` cannot.
 - Purpose: **only** way to add users in v1 (any role, including Buyer). Also **correct a Boss mistake** (wrong role, wrong person) without letting Admin approve purchases. No public register. No email invite.
 - `GET /api/v1/users` — list users (`id`, `name`, `email`, `role`, `isActive`, `createdAt`, `avatarUrl`). Never `passwordHash`.
-- `POST /api/v1/users` — `{ name, email, password, role }` where `role` is `BUYER | MANAGER | BOSS | ADMIN`.
+- `POST /api/v1/users` — `{ name, email, password, role }` where `role` is `BUYER | MANAGER | BOSS | ADMIN`. Duplicate email → `409 EMAIL_TAKEN`.
 - `PATCH /api/v1/users/:id` — `{ name?, role?, isActive? }`. Deactivate to keep purchase history.
 - `DELETE /api/v1/users/:id` — **204**. Only when the user has **no** submitted requests and **no** history events. Otherwise `409 USER_HAS_HISTORY` (deactivate instead).
 - `POST /api/v1/users/:id/password` — `{ password }` min 8. Admin/Boss set a new password for someone who is locked out. **403** if the target is self (use Settings).
@@ -276,7 +281,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 | NFR-5 | List/detail p95 < 300 ms on typical dataset (< 10k requests) excluding cold start. |
 | NFR-6 | Audit: `PurchaseRequestEvent` row per successful transition (`fromStatus`, `toStatus`, `actorId`, `at`). |
 | NFR-7 | Accessibility: forms labeled, queue/list loading via `role="status"`, keyboard operable header. |
-| NFR-8 | Tests: unit (FSM + variance), integration (auth, illegal transitions, reject loop, variance routing, close posting). |
+| NFR-8 | Tests: unit (FSM + variance), integration (auth, illegal transitions, reject loop, variance routing, manual close). |
 | NFR-9 | PostgreSQL 15+; Prisma Migrate committed. No SQLite in v1. |
 | NFR-10 | Modular layers: Express routes stay thin; domain stays pure; the Vite app does not import Prisma. |
 | NFR-11 | Receipt photos: **1–5** JPEG/PNG/WebP files per request, max 5 MB each on the server. Client compresses each to ≤ 1 MB / 1920px when `browser-image-compression` loads. Bytes live in `uploads/receipts/` when `FILE_STORAGE=local`, or the private Supabase `receipts` bucket when `FILE_STORAGE=supabase`. |
@@ -373,7 +378,7 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | POST | `/auth/login` | Public | Rate-limited |
 | GET | `/auth/me` | JWT | Any. `{ user }` includes `avatarUrl` |
 | GET | `/users` | JWT | `ADMIN` or `BOSS` |
-| POST | `/users` | JWT | `ADMIN` or `BOSS` `{ name, email, password, role }` |
+| POST | `/users` | JWT | `ADMIN` or `BOSS` `{ name, email, password, role }`. Duplicate email → `409 EMAIL_TAKEN` |
 | PATCH | `/users/:id` | JWT | `ADMIN` or `BOSS` `{ name?, role?, isActive? }` |
 | DELETE | `/users/:id` | JWT | `ADMIN` or `BOSS` → **204**. Not self. Last active Admin → `409 LAST_ADMIN`. Purchase history → `409 USER_HAS_HISTORY` |
 | POST | `/users/me/password` | JWT | Any role. `{ currentPassword, newPassword }` → **204** |
@@ -384,21 +389,21 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | GET | `/purchase-requests` | JWT | Any (list). Optional `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes). Each item includes `receipts[]` |
 | GET | `/purchase-requests/export` | JWT | Any. Same filters as list. CSV (UTF-8 BOM) |
 | GET | `/purchase-requests/:id` | JWT | Any (read). Includes `events` timeline and `receipts[]` |
-| POST | `/purchase-requests` | JWT | `BUYER` create as `SUBMITTED` (or create+submit) |
+| POST | `/purchase-requests` | JWT | `BUYER` create as `SUBMITTED`. Optional `{ submit: true }` also runs `SUBMIT` |
 | PATCH | `/purchase-requests/:id` | JWT | `BUYER` + `SUBMITTED` + owner |
 | POST | `/purchase-requests/:id/submit` | JWT | `BUYER` owner: `SUBMITTED` → `PENDING_MANAGER` |
-| POST | `/purchase-requests/:id/manager-review` | JWT | `MANAGER` (Manager) `{ decision: APPROVE\|REJECT, note? }` |
+| POST | `/purchase-requests/:id/manager-review` | JWT | `MANAGER` `{ decision: APPROVE\|REJECT, note? }` |
 | POST | `/purchase-requests/:id/boss-review` | JWT | `BOSS` `{ decision: APPROVE\|REJECT, note? }` |
 | POST | `/purchase-requests/:id/receipt` | JWT | `BUYER` owner, **multipart** `amount` + file field `receipt` **1–5** times → store photos, log, variance chain |
 | GET | `/purchase-requests/:id/receipts/:receiptId/file` | JWT | Any who can read the request; streams that image; **404** if missing |
-| POST | `/purchase-requests/:id/manual-review` | JWT | `MANAGER` (Manager) `{ note }` → `CLOSED` |
+| POST | `/purchase-requests/:id/manual-review` | JWT | `MANAGER` `{ note }` → `CLOSED` |
 | GET | `/queues/manager` | JWT | `MANAGER`. Convenience list of `PENDING_MANAGER` (`{ items }`). Not a permission wall. |
 | GET | `/queues/boss` | JWT | `BOSS`. Convenience list of `PENDING_BOSS`. |
 | GET | `/queues/buyer` | JWT | `BUYER`. Own `APPROVED_READY` only. |
 | GET | `/queues/manual` | JWT | `MANAGER`. Convenience list of `MANUAL_REVIEW`. |
 | GET | `/notifications` | JWT | Current user. Each item includes `needsAction` |
 | POST | `/notifications/:id/read` | JWT | Owner |
-| GET | `/reports` | JWT | Any (`from`, `to` ISO datetimes, Asia/Yangon bounds). Closed rows plus totals including `ongoingCount` |
+| GET | `/reports` | JWT | Any (`from`, `to` ISO datetimes, Asia/Yangon bounds). `{ items, totals }` — closed rows plus totals including `ongoingCount` |
 | GET | `/reports/export` | JWT | Any. Same `from` / `to`. CSV |
 | GET | `/health` | Public | `{ status: "ok" }` on the **Express root** (`http://localhost:3000/health`), not under `/api/v1` |
 
@@ -412,7 +417,7 @@ Stack: Vite + React 19 SPA (`frontend/`), Tailwind CSS v4, shadcn/ui, React Hook
 
 ### 9.1 Shell
 
-- Header: app name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, current-user avatar (initials fallback), Login or Logout. No Register.
+- Header: **Nara** mark and name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, theme toggle, current-user avatar (initials fallback), Login or Logout. No Register.
 - `AppLayout` = Header + `<main>`. No sidebar required in v1.
 - Responsive: stacked header on small screens; request table becomes cards.
 
@@ -443,7 +448,7 @@ Yes/No confirm (accessible dialog, not `window.confirm`) only for **account chan
 ### 9.4 Reports UI
 
 - **Closed purchases:** table of `CLOSED` requests with `budgetAmount`, `amount`, variance (actual − budget), within/over flag, **closed at** (date and time). Title is a link to `/requests/:id`. Color only the variance label (green Within budget, amber Over budget); keep the amount as normal text.
-- **Period report:** `from` / `to` in Asia/Yangon (include time). Cards: closed count, ongoing (open now), over-budget closes, within-budget closes.
+- **Period report:** `from` / `to` in Asia/Yangon (include time). Default: current Myanmar-time month start through now. Cards: closed count, ongoing (open now), over-budget closes, within-budget closes.
 - **Export CSV** for the current period.
 
 ### 9.5 History UI

@@ -110,6 +110,15 @@ describe("RBAC", () => {
     expect(response.status).toBe(403)
   })
 
+  it("returns 403 when an Admin calls boss-review", async () => {
+    const admin = await createTestUser("ADMIN")
+    const response = await request(app)
+      .post("/api/v1/purchase-requests/any-id/boss-review")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ decision: "APPROVE" })
+    expect(response.status).toBe(403)
+  })
+
   it("lets any authenticated role list purchase requests", async () => {
     const admin = await createTestUser("ADMIN")
     const response = await request(app)
