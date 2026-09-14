@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nara — Terms and Conditions</title>
+    <style>
+      :root {
+        --ink: #14201c;
+        --muted: #5b6661;
+        --paper: #f7f4ee;
+        --card: #fffdf8;
+        --line: #d9d3c7;
+        --forest: #0f3d34;
+        --cream: #f4f1ea;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--paper);
+        font: 16px/1.55 "Segoe UI", system-ui, sans-serif;
+      }
+
+      main {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem 4rem;
+      }
+
+      header {
+        display: flex;
+        gap: 0.85rem;
+        align-items: center;
+        margin-bottom: 1.75rem;
+      }
+
+      .mark {
+        width: 2.25rem;
+        height: 2.25rem;
+        flex: 0 0 auto;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 1.65rem;
+        letter-spacing: -0.02em;
+      }
+
+      .sub {
+        margin: 0.15rem 0 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      h2 {
+        margin: 2rem 0 0.65rem;
+        font-size: 1.1rem;
+      }
+
+      p,
+      li {
+        margin: 0 0 0.85rem;
+      }
+
+      ul {
+        margin: 0 0 0.85rem;
+        padding-left: 1.2rem;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0 0 1rem;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        overflow: hidden;
+      }
+
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 0.7rem 0.8rem;
+        border-top: 1px solid var(--line);
+      }
+
+      th {
+        border-top: 0;
+        background: var(--cream);
+        font-size: 0.82rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+
+      .note {
+        padding: 0.85rem 1rem;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      a {
+        color: var(--forest);
+      }
+
+      .chart-wrap {
+        margin: 0 0 1.1rem;
+        padding: 1rem 0.5rem 0.25rem;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        overflow-x: auto;
+      }
+
+      .chart-wrap svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        min-width: 22rem;
+      }
+
+      .chart-caption {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      @media print {
+        body {
+          background: white;
+        }
+
+        main {
+          padding: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg class="mark" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0F3D34" />
+          <rect x="8" y="8" width="3.2" height="16" rx="1" fill="#F4F1EA" />
+          <rect x="20.8" y="8" width="3.2" height="16" rx="1" fill="#F4F1EA" />
+          <rect x="8" y="11.5" width="9.5" height="3" rx="1" fill="#F4F1EA" />
+        </svg>
+        <div>
+          <h1>Terms and Conditions</h1>
+          <p class="sub">Nara · Last updated 13 September 2026</p>
+        </div>
+      </header>
+
+      <p class="note">
+        This is template copy to show users. It is not legal advice. Have counsel
+        review it before you treat it as a contract.
+      </p>
+
+      <p>
+        These terms govern use of <strong>Nara</strong>, a purchase-approval application.
+        By signing in, you agree to them.
+      </p>
+      <p>
+        Nara records and routes purchase requests for approval. It is
+        <strong>not</strong> a bank, payment service, cash book, or accounting system.
+        It does not move money, hold funds, or keep a general ledger.
+      </p>
+      <p>
+        The <strong>app creator</strong> built and hosts the software. The app
+        creator is not a Buyer, Manager, or Boss for real-world purchases and is
+        not responsible for those purchases or for money.
+        <strong>Buyer</strong>, <strong>Manager</strong> (Finance Manager), and
+        <strong>Boss</strong> — and the organization they act for — are responsible
+        for real-world purchasing and money. <strong>Admin</strong> only manages
+        accounts in the app.
+      </p>
+
+      <h2>1. Demo and limitations</h2>
+      <p>
+        This hosted copy is a <strong>demonstration</strong>. It is for trying the
+        approval workflow. It is not a production service, not a system of record
+        unless the organization later adopts it, and not a promise of uptime or support.
+      </p>
+      <p>Known limits of this demo:</p>
+      <ul>
+        <li>
+          The API may sleep after about 15 minutes idle. The next sign-in or click
+          can take 30–60 seconds. That is the free host waking up, not a failed login.
+        </li>
+        <li>
+          The database may pause after about a week unused. Someone with host
+          access must wake it before anyone can sign in.
+        </li>
+        <li>
+          There is no public sign-up and no email invite. Only Admin or Boss can
+          create users.
+        </li>
+        <li>
+          Admin manages users only and cannot approve or reject purchases.
+        </li>
+        <li>
+          The product is English only. Amounts are MMK. Times are Myanmar time
+          (Asia/Yangon).
+        </li>
+        <li>
+          Nara does not pay vendors, hold cash, or keep a general ledger. Closed
+          means the approval path finished, not that money left a bank.
+        </li>
+        <li>
+          Reports and “within budget / over budget” labels are workflow aids, not
+          audit or tax output.
+        </li>
+      </ul>
+      <p>
+        The app creator may later keep the API always on. Until then, treat delays
+        and pauses as normal for this demo.
+      </p>
+
+      <h2>2. Who may use Nara</h2>
+      <p>Nara is for people Admin or Boss invite. There is no public sign-up.</p>
+      <p>
+        Only an <strong>Admin</strong> or <strong>Boss</strong> may create an account.
+        You must use the email and password they give you, keep the password secret,
+        and tell an Admin if you think it was shared or stolen.
+      </p>
+      <p>
+        An Admin or Boss may deactivate your account at any time. A deactivated
+        account cannot sign in.
+      </p>
+
+      <h2>3. Roles</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>What you may do</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Buyer</td>
+            <td>
+              Submit requests, upload receipt photos after approval, and see your
+              own work as the product allows
+            </td>
+          </tr>
+          <tr>
+            <td>Manager (Finance Manager)</td>
+            <td>
+              Review requests at the manager step and close over-budget items sent
+              to manual review
+            </td>
+          </tr>
+          <tr>
+            <td>Boss</td>
+            <td>Review requests at the boss step, and create or manage users</td>
+          </tr>
+          <tr>
+            <td>Admin</td>
+            <td>
+              Create and manage users only. Admin does not approve or reject
+              purchases
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        You may use only the actions your role allows. Do not try to skip approval
+        steps or use another person’s account.
+      </p>
+
+      <h2>4. Approval workflow</h2>
+      <p>
+        Every purchase request follows this path. Rejected requests return to the
+        Buyer to edit and resubmit. After resubmit they start again at Manager
+        review. Variance is automatic. Over-budget items go to the Finance Manager
+        for manual close. Admin is not on this path.
+      </p>
+      <div
+        class="chart-wrap"
+        role="img"
+        aria-label="Purchase approval workflow from Buyer submit through Manager and Boss review, receipt, variance, and Closed"
+      >
+        <svg viewBox="0 0 640 980" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <style>
+              .box {
+                fill: #fffdf8;
+                stroke: #0f3d34;
+                stroke-width: 1.4;
+              }
+              .title {
+                fill: #14201c;
+                font: 700 15px "Segoe UI", system-ui, sans-serif;
+                text-anchor: middle;
+              }
+              .edge {
+                fill: #5b6661;
+                font: 600 12px "Segoe UI", system-ui, sans-serif;
+                text-anchor: middle;
+              }
+              .line {
+                fill: none;
+                stroke: #7d877f;
+                stroke-width: 1.4;
+              }
+            </style>
+            <marker
+              id="arrow"
+              markerWidth="8"
+              markerHeight="8"
+              refX="7"
+              refY="4"
+              orient="auto"
+            >
+              <path d="M0,0 L8,4 L0,8 Z" fill="#7d877f" />
+            </marker>
+          </defs>
+
+          <text x="320" y="28" class="title">Purchase approval workflow</text>
+
+          <rect class="box" x="190" y="48" width="260" height="54" rx="6" />
+          <text x="320" y="81" class="title">1 / 5. Buyer submits or resubmits</text>
+
+          <line class="line" x1="320" y1="102" x2="320" y2="148" marker-end="url(#arrow)" />
+
+          <polygon class="box" points="320,158 430,208 320,258 210,208" />
+          <text x="320" y="204" class="title">2. Manager review</text>
+          <text x="320" y="222" class="edge">Finance Manager</text>
+
+          <text x="455" y="176" class="edge">Rejected</text>
+          <path
+            class="line"
+            d="M410,188 C520,150 520,70 450,75"
+            marker-end="url(#arrow)"
+          />
+          <text x="430" y="268" class="edge">Approved</text>
+          <line class="line" x1="320" y1="258" x2="320" y2="308" marker-end="url(#arrow)" />
+
+          <polygon class="box" points="320,318 430,368 320,418 210,368" />
+          <text x="320" y="364" class="title">3. Boss review</text>
+          <text x="320" y="382" class="edge">Approve or reject</text>
+
+          <text x="188" y="340" class="edge">Rejected</text>
+          <path
+            class="line"
+            d="M220,348 C90,280 90,70 190,75"
+            marker-end="url(#arrow)"
+          />
+          <text x="430" y="428" class="edge">Approved</text>
+          <line class="line" x1="320" y1="418" x2="320" y2="468" marker-end="url(#arrow)" />
+
+          <rect class="box" x="190" y="478" width="260" height="54" rx="6" />
+          <text x="320" y="511" class="title">4. Approved / Ready to buy</text>
+
+          <line class="line" x1="320" y1="532" x2="320" y2="572" marker-end="url(#arrow)" />
+
+          <rect class="box" x="170" y="582" width="300" height="54" rx="6" />
+          <text x="320" y="615" class="title">6. Buyer logs purchase and receipt</text>
+
+          <line class="line" x1="320" y1="636" x2="320" y2="676" marker-end="url(#arrow)" />
+
+          <polygon class="box" points="320,686 450,746 320,806 190,746" />
+          <text x="320" y="742" class="title">7. Finance variance check</text>
+          <text x="320" y="760" class="edge">System: amount vs budget</text>
+
+          <text x="148" y="820" class="edge">Within budget</text>
+          <path
+            class="line"
+            d="M220,780 C140,820 140,900 250,918"
+            marker-end="url(#arrow)"
+          />
+          <text x="500" y="820" class="edge">Over budget</text>
+          <path
+            class="line"
+            d="M420,780 C500,820 500,848 440,848"
+            marker-end="url(#arrow)"
+          />
+
+          <rect class="box" x="360" y="848" width="220" height="48" rx="6" />
+          <text x="470" y="878" class="title">9. Manual finance review</text>
+
+          <line class="line" x1="360" y1="872" x2="320" y2="910" marker-end="url(#arrow)" />
+
+          <rect class="box" x="190" y="918" width="260" height="48" rx="6" />
+          <text x="320" y="948" class="title">8. Closed</text>
+        </svg>
+      </div>
+      <p class="chart-caption">
+        Same numbered steps as the original chart. Buyer submits (not a separate
+        Employee). Step 7 is automatic. Step 9 is the Finance Manager — there is
+        no separate Finance role. Closed is the end of approval, not a cash
+        reconcile.
+      </p>
+
+      <h2>5. What you submit</h2>
+      <p>
+        You are responsible for titles, amounts, notes, and receipt photos you
+        submit. Enter amounts in <strong>Myanmar Kyat (MMK)</strong>. Times in Nara
+        are shown in <strong>Myanmar time (Asia/Yangon)</strong>. The product
+        language is <strong>English</strong>.
+      </p>
+      <p>
+        Receipt photos (up to five per request) and optional profile pictures are
+        stored so reviewers can check the purchase. Do not upload files you have no
+        right to share, or anything unlawful, misleading, or unrelated to the
+        request.
+      </p>
+      <p>
+        A request is a record of an approval decision. It is not a payment,
+        invoice, tax filing, or proof that cash left a bank account.
+      </p>
+
+      <h2>6. Data we store</h2>
+      <p>Nara stores:</p>
+      <ul>
+        <li>Name, email, role, account status, and a hashed password</li>
+        <li>Purchase requests, amounts, status history, notes, and notifications</li>
+        <li>Receipt photos and optional profile pictures</li>
+      </ul>
+      <p>
+        Data is stored so the organization can run approvals. The app creator hosts
+        the demo on Render and private Supabase storage. File links in the product
+        are authenticated. They are not public album URLs.
+      </p>
+      <p>
+        Do not put secrets, card numbers, or unrelated personal data in titles,
+        notes, or photos.
+      </p>
+      <p>
+        The organization decides how long records are kept and who inside it may
+        see them.
+      </p>
+
+      <h2>7. Acceptable use</h2>
+      <p>You must not:</p>
+      <ul>
+        <li>Share your password or let others use your login</li>
+        <li>Probe, scrape, or attack the service</li>
+        <li>
+          Upload malware or try to reach other users’ files except as the product
+          allows
+        </li>
+        <li>
+          Use Nara for anything other than the organization’s purchase-approval
+          process
+        </li>
+      </ul>
+      <p>An Admin or Boss may suspend access if these terms are broken.</p>
+
+      <h2>8. No professional advice</h2>
+      <p>
+        Approvals, variance labels (within budget / over budget), and reports are
+        workflow aids only. They are not financial, legal, tax, or audit advice.
+        <strong>Buyer</strong>, <strong>Manager</strong>, and <strong>Boss</strong>
+        — and the organization they act for — are responsible for real-world
+        purchasing and money. The app creator is not a party to those purchases
+        and is not responsible for them.
+      </p>
+
+      <h2>9. Changes</h2>
+      <p>
+        The app creator may change these terms or the product. Continued use after
+        a change means you accept the new terms. If you do not agree, stop using
+        Nara and ask an Admin to deactivate your account.
+      </p>
+
+      <h2>10. Contact</h2>
+      <p>
+        Questions about your account or a purchase: the Admin who created your
+        account, or the Buyer, Manager, or Boss who owns that request.
+      </p>
+      <p>
+        Questions about the software or this demo:
+        <a href="mailto:rehersalname@gmail.com">rehersalname@gmail.com</a>
+        (app creator only — not the party responsible for purchases or payments).
+      </p>
+    </main>
+  </body>
+</html>
