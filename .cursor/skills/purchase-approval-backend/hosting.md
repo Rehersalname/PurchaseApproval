@@ -37,6 +37,8 @@ Never persist a public bucket URL. Never put files under `public/`. Stream throu
 
 Enable TLS when `NODE_ENV=production`, the host is Supabase, or the URL has `sslmode=require`.
 
+Supabase still exposes PostgREST on the project URL with the public `anon` key. Enable **RLS on every public table and add no policies** for `anon` / `authenticated`. Prisma (table owner / superuser) bypasses RLS. Do **not** `FORCE ROW LEVEL SECURITY` and do **not** put the anon key in the SPA. Private Storage buckets stay private; photos still stream through the Express API.
+
 ## Render (`render.yaml` at repo root)
 
 - Static site: `frontend/` build, `VITE_API_BASE_URL` = API origin (build-time).

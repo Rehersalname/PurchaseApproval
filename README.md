@@ -132,7 +132,8 @@ Use this to try the app at $0. The API **sleeps after ~15 minutes idle** (next c
 1. Create a free project.
 2. **SQL Editor** is not required; Prisma will create tables on first API start (`migrate deploy`).
 3. **Storage → New bucket** (private, not public): `receipts` and `avatars`.
-4. Copy:
+4. Prisma enables **row-level security** on public tables with **no** `anon` policies. Do not turn RLS off to “fix” the Advisor email, and do not paste the `anon` key into the SPA.
+5. Copy:
    - **Settings → API:** Project URL → `SUPABASE_URL`
    - **Settings → API:** `service_role` secret → `SUPABASE_SERVICE_ROLE_KEY` (server only, never the frontend)
    - **Settings → Database:** URI (pooler, port **6543**, add `?sslmode=require` if missing) → `DATABASE_URL`
