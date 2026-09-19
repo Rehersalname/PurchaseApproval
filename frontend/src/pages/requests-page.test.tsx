@@ -1,12 +1,12 @@
 import { jsonResponse, requestPath, requestUrl } from "@/test/fetch"
-import { buyerUser, makeRequest, managerUser } from "@/test/fixtures"
+import { buyerUser, bossUser, makeRequest } from "@/test/fixtures"
 import { renderApp, screen, userEvent } from "@/test/render"
 
 describe("RequestsPage", () => {
   it("shows the heading and items for an authenticated manager", async () => {
     await renderApp(null, {
       route: "/requests",
-      user: managerUser,
+      user: bossUser,
       fetchHandler: (url) => {
         if (requestPath(url).endsWith("/api/v1/purchase-requests")) {
           return jsonResponse({
@@ -49,7 +49,7 @@ describe("RequestsPage", () => {
     const user = userEvent.setup()
     await renderApp(null, {
       route: "/requests",
-      user: managerUser,
+      user: bossUser,
       fetchHandler: (url) => {
         if (!requestPath(url).endsWith("/api/v1/purchase-requests")) {
           return

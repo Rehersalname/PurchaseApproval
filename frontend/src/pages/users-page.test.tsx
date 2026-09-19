@@ -21,7 +21,7 @@ describe("UsersPage", () => {
     })
     expect(await screen.findByText(buyerUser.email)).toBeInTheDocument()
     expect(screen.getByText(buyerUser.name)).toBeInTheDocument()
-    expect(screen.getByText("BO")).toBeInTheDocument()
+    expect(screen.getByText("OO")).toBeInTheDocument()
   })
 
   it("redirects a Buyer away from users", async () => {
@@ -54,7 +54,7 @@ describe("UsersPage", () => {
     await user.click(screen.getByRole("button", { name: "Create user" }))
 
     expect(
-      await screen.findByRole("alertdialog", { name: "Create this Buyer account?" }),
+      await screen.findByRole("alertdialog", { name: "Create this Operation Manager account?" }),
     ).toBeInTheDocument()
     expect(posts).toEqual([])
   })

@@ -8,7 +8,7 @@ Jest + ts-jest + Supertest on Express. Do not skip required files. `npm test` is
 
 - Load `.env.test`
 - Apply migrations to `purchase_approval_test` (`prisma migrate deploy`)
-- `afterEach`: delete `PurchaseRequest` then `User`
+- `beforeEach`: delete events, notifications, receipts, proposal photos, purchase requests, outlets, users (order matters for FKs)
 - `afterAll`: `disconnectPrisma()`
 
 Integration tests import `createApp()` — never `listen()`.
@@ -38,7 +38,7 @@ See [variance.md](variance.md). Must include both **Within Budget** and **Over B
 - Missing or short `JWT_SECRET` throws
 - Non-postgres `DATABASE_URL` throws
 - Default `FILE_STORAGE` is `local`; `supabase` without `SUPABASE_URL` / service role throws
-- Integration receipt/avatar tests stay on `FILE_STORAGE=local` (no live Supabase)
+- Integration receipt/avatar/proposal tests stay on `FILE_STORAGE=local` (no live Supabase)
 
 ### `auth.service.test.ts`
 
@@ -54,6 +54,15 @@ Mock Prisma user delegate.
 - Missing `req.role` → 401
 - Role not allowed → 403
 - Allowed role calls `next()`
+
+### `purchase-fsm.test.ts`
+
+- Legal transitions for Boss / Finance / Purchasing refuse / variance
+- Illegal jumps throw / return false
+
+### `report-snapshot.test.ts`
+
+- Last `SUBMIT` cycle cells for Finance reject → OM `REVISE`, Boss `APPROVED`, Finance `REJECTED`, Purchasing `null`
 
 ## Integration (`tests/integration/`)
 
@@ -74,16 +83,15 @@ Create test users with the helper (`ADMIN`/`BOSS` `POST /users` or Prisma insert
 
 ### `rbac.test.ts`
 
-- Manager queue without token → 401
-- Buyer token on `/queues/manager` → 403
-- Manager token → 200 `{ items, nextCursor }`
-- Manager token on `/queues/manual` → 200
-- Buyer cannot call manager-review or manual-review → 403
+- Boss queue without token → 401
+- Operation Manager token on `/queues/boss` → 403
+- Boss token → 200 `{ items, nextCursor }`
+- Wrong role on finance-review / receipt / refuse → 403
 - Audit: every `/api/v1` route is public-allow-listed (`/auth/login` only) or has `authenticate` + `authorize` (inspect the Express layer stack)
 
 ### `users.test.ts`
 
-- Manager token on `POST /users` and `DELETE /users/:id` → 403
+- Finance / Purchasing / Operation Manager on `POST /users` and `DELETE /users/:id` → 403
 - Admin deletes a user with no history → 204; login for that email → 401
 - Cannot delete self → 403
 - Deleting or demoting the last active Admin → 409 `LAST_ADMIN`
@@ -93,22 +101,26 @@ Create test users with the helper (`ADMIN`/`BOSS` `POST /users` or Prisma insert
 
 - Unauthenticated `GET /reports/export` → 401
 - Missing `from`/`to` on `GET /reports` → 422
-- After a close, `GET /reports?from&to` returns that `CLOSED` row (budget vs actual)
+- After a close, `GET /reports?from&to` returns that `CLOSED` row with snapshot cells and `createdAt`
+- Finance reject appears as OM `REVISE`, Boss `APPROVED`, Finance `REJECTED`, Purchasing `null`
+- CSV header starts with `date,description,outlet,...`
 - `GET /summary` and `GET /accounts` → 404
 - Reports stay readable by any authenticated role
 
 ### `purchase-flow.test.ts`
 
-Seed users: `BUYER`, `MANAGER`, `BOSS`. Happy path:
+Seed users: `OPERATION_MANAGER`, `BOSS`, `FINANCE_MANAGER`, `PURCHASING`. Happy path:
 
-1. Buyer creates request → `PENDING_MANAGER`
-2. Manager approve → `PENDING_BOSS`
-3. Boss approve → `APPROVED_READY`
-4. Same Buyer **receipt** (multipart, **1–5** JPEGs + one `amount`) **within budget** → `CLOSED`
-5. Repeat 1–3; buyer receipt **over budget** → `MANUAL_REVIEW`
-6. **Same Manager** `manual-review` → `CLOSED`
+1. Operation Manager creates (with `outletId`) and submits → `PENDING_BOSS`
+2. Boss approve → `PENDING_FINANCE`
+3. Finance approve → `APPROVED_READY`
+4. Purchasing **receipt** (multipart, **1–5** JPEGs + one `amount`) **within budget** → `CLOSED`
+5. Repeat 1–3; Purchasing receipt **over budget** → `SUBMITTED` (amount and receipts cleared)
+6. Purchasing **refuse** with note → `SUBMITTED`
 
-Also: reject at manager → `SUBMITTED`; wrong-status approve → 409; receipt without file or with a non-image → 422. No ledger row on close.
+Also: Boss/Finance reject → `SUBMITTED`; wrong-status approve → 409; receipt without file or with a non-image → 422; missing `outletId` → 422. No ledger row on close.
+
+Proposal photos: empty POST → 422; Purchasing → 403; Operation Manager owner while `SUBMITTED` → 200; unauth GET file → 401; Boss GET file → 200; over-budget keeps `proposalPhotos` and clears receipts.
 
 ## Rules
 

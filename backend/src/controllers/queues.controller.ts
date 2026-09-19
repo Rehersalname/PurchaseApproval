@@ -13,9 +13,9 @@ function pageQuery(req: Request) {
   }
 }
 
-export async function manager(req: Request, res: Response, next: NextFunction) {
+export async function finance(req: Request, res: Response, next: NextFunction) {
   try {
-    const result = await purchaseRequestsService.listQueue("manager", actor(req), pageQuery(req))
+    const result = await purchaseRequestsService.listQueue("finance", actor(req), pageQuery(req))
     res.status(200).json(result)
   } catch (error) {
     next(error)
@@ -31,18 +31,18 @@ export async function boss(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function buyer(req: Request, res: Response, next: NextFunction) {
+export async function purchasing(req: Request, res: Response, next: NextFunction) {
   try {
-    const result = await purchaseRequestsService.listQueue("buyer", actor(req), pageQuery(req))
+    const result = await purchaseRequestsService.listQueue("purchasing", actor(req), pageQuery(req))
     res.status(200).json(result)
   } catch (error) {
     next(error)
   }
 }
 
-export async function manual(req: Request, res: Response, next: NextFunction) {
+export async function operations(req: Request, res: Response, next: NextFunction) {
   try {
-    const result = await purchaseRequestsService.listQueue("manual", actor(req), pageQuery(req))
+    const result = await purchaseRequestsService.listQueue("operations", actor(req), pageQuery(req))
     res.status(200).json(result)
   } catch (error) {
     next(error)

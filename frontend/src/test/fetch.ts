@@ -79,6 +79,14 @@ export function installFetchMock(options: {
     if (path.endsWith("/api/v1/users")) {
       return jsonResponse({ items: [], nextCursor: null })
     }
+    if (path.endsWith("/api/v1/outlets")) {
+      return jsonResponse({
+        items: [
+          { id: "outlet_main", name: "Main Shop", isActive: true },
+          { id: "outlet_downtown", name: "Downtown", isActive: true },
+        ],
+      })
+    }
 
     return jsonResponse(
       { error: { code: "NOT_FOUND", message: "Not found" } },

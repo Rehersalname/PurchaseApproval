@@ -8,15 +8,6 @@ import { pageQueryValidators } from "../../validators/pagination.validators"
 export const queuesRouter = Router()
 
 queuesRouter.get(
-  "/manager",
-  authenticate,
-  authorize("MANAGER"),
-  pageQueryValidators,
-  validate,
-  queuesController.manager,
-)
-
-queuesRouter.get(
   "/boss",
   authenticate,
   authorize("BOSS"),
@@ -26,19 +17,28 @@ queuesRouter.get(
 )
 
 queuesRouter.get(
-  "/buyer",
+  "/finance",
   authenticate,
-  authorize("BUYER"),
+  authorize("FINANCE_MANAGER"),
   pageQueryValidators,
   validate,
-  queuesController.buyer,
+  queuesController.finance,
 )
 
 queuesRouter.get(
-  "/manual",
+  "/purchasing",
   authenticate,
-  authorize("MANAGER"),
+  authorize("PURCHASING"),
   pageQueryValidators,
   validate,
-  queuesController.manual,
+  queuesController.purchasing,
+)
+
+queuesRouter.get(
+  "/operations",
+  authenticate,
+  authorize("OPERATION_MANAGER"),
+  pageQueryValidators,
+  validate,
+  queuesController.operations,
 )

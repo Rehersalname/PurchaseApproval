@@ -156,17 +156,20 @@ GET  /api/v1/auth/me        Authorization: Bearer <jwt> → 200 { user }
 POST /api/v1/purchase-requests
 GET  /api/v1/purchase-requests/:id
 GET  /api/v1/purchase-requests/export              CSV; any authenticated; same filters as list; over 5000 rows → 422 EXPORT_TOO_LARGE
-GET  /api/v1/reports                               closed requests; any authenticated; required from/to (max 366 days)
-GET  /api/v1/reports/export                        CSV; any authenticated; required from/to
-GET  /api/v1/queues/manager
+GET  /api/v1/outlets                               active shops; any authenticated
+GET  /api/v1/reports                               snapshot (open + closed in period); any authenticated; required from/to (max 366 days)
+GET  /api/v1/reports/export                        CSV snapshot columns; any authenticated; required from/to
 GET  /api/v1/queues/boss
-GET  /api/v1/queues/buyer
-GET  /api/v1/queues/manual
-POST /api/v1/purchase-requests/:id/manager-review
+GET  /api/v1/queues/finance
+GET  /api/v1/queues/purchasing
+GET  /api/v1/queues/operations
 POST /api/v1/purchase-requests/:id/boss-review
+POST /api/v1/purchase-requests/:id/finance-review
+POST /api/v1/purchase-requests/:id/refuse           PURCHASING; `{ note }` required
 POST /api/v1/purchase-requests/:id/receipt          multipart: amount + file receipt 1–5 times
 GET  /api/v1/purchase-requests/:id/receipts/:receiptId/file
-POST /api/v1/purchase-requests/:id/manual-review
+POST /api/v1/purchase-requests/:id/proposal-photos   OPERATION_MANAGER owner + SUBMITTED; multipart photo 1–5 times
+GET  /api/v1/purchase-requests/:id/proposal-photos/:photoId/file
 GET  /api/v1/users
 POST /api/v1/users                                 ADMIN or BOSS; only way to add users
 PATCH /api/v1/users/:id
@@ -179,7 +182,7 @@ POST /api/v1/notifications/:id/read
 
 `POST .../receipt` is **multipart/form-data**, not JSON: one `amount` and file field `receipt` **1–5** times. Do not accept a typed `receiptUrl`. Align with the sibling frontend (`api.postForm` / `LogReceiptFormFields`).
 
-`user` is `{ id, name, email, role, isActive }` — never `passwordHash`. Roles: `BUYER` | `MANAGER` | `BOSS` | `ADMIN`. **`ADMIN`** manages users only (not Approve/Reject). **`BOSS`** may also manage users. There is no fifth role. There is **no** public register and **no** email invite. Create users via `POST /users` (`ADMIN` or `BOSS`). Local seed has the first Admin; hosted first-Admin is deferred. Deactivated login or a deactivated JWT → `401 ACCOUNT_DISABLED`. Last Admin cannot be deactivated, deleted, or demoted (`409 LAST_ADMIN`).
+`user` is `{ id, name, email, role, isActive, avatarUrl }` — never `passwordHash`. Roles: `OPERATION_MANAGER` | `BOSS` | `FINANCE_MANAGER` | `PURCHASING` | `ADMIN`. **`ADMIN`** manages users only (not Approve/Reject). **`BOSS`** may also manage users. There is **no** public register and **no** email invite. Create users via `POST /users` (`ADMIN` or `BOSS`). Local seed has the first Admin; hosted first-Admin is deferred. Deactivated login or a deactivated JWT → `401 ACCOUNT_DISABLED`. Last Admin cannot be deactivated, deleted, or demoted (`409 LAST_ADMIN`).
 
 List responses: `{ items, nextCursor }` (`limit` default 50, max 100). Mutations: `{ purchaseRequest }`. `GET /purchase-requests` also returns `actionableCount`. Reports require `from`/`to` (max 366 days) and cap at 5000 rows (`422 EXPORT_TOO_LARGE`).
 
@@ -202,7 +205,7 @@ Error body (all failures):
 - Every non-public route returns 401 without a token and 403 for the wrong role
 - Invalid bodies return 422
 - Passwords are bcrypt-hashed; JWT is verified on protected routes
-- Buyer receipt upload calls `checkVariance`; equal/under → `CLOSED`, over → `MANUAL_REVIEW`
+- Purchasing receipt upload calls `checkVariance`; equal/under → `CLOSED`, over → `SUBMITTED` (keeps proposal photos)
 - Missing/non-image/oversized/0-or-over-5 receipts → 422; photos stored via `FILE_STORAGE` (`local` → `uploads/receipts/`; `supabase` → private bucket). Public JSON uses authenticated `GET .../receipts/:receiptId/file` only.
 - `GET :id` returns `events`; CSV export endpoints require auth and return `text/csv`
 - Error `message` strings are English only

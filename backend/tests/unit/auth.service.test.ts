@@ -39,7 +39,7 @@ describe("auth.service", () => {
       email: "ada@example.com",
       passwordHash: "hashed",
       isActive: true,
-      role: "BUYER",
+      role: "OPERATION_MANAGER",
       name: "Ada",
     })
     await expect(

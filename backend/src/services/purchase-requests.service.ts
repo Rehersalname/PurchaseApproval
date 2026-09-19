@@ -17,18 +17,18 @@ import {
   slicePage,
 } from "../utils/pagination"
 import { publicAvatarUrl } from "../utils/public-user"
-import { receiptDownloadName } from "../utils/receipt-download-name"
+import { receiptDownloadName, proposalDownloadName } from "../utils/receipt-download-name"
 import { notifyRole, notifyUsers } from "./notifications.service"
 import { deleteReceiptFile, openReceiptStream, saveReceiptFile } from "./receipt-storage"
+import { deleteStoredFile, openStoredFileStream, saveStoredFile } from "./file-store"
 
 const STATUSES: PurchaseRequestStatus[] = [
   "SUBMITTED",
-  "PENDING_MANAGER",
   "PENDING_BOSS",
+  "PENDING_FINANCE",
   "APPROVED_READY",
   "RECEIPT_LOGGED",
   "VARIANCE_REVIEW",
-  "MANUAL_REVIEW",
   "CLOSED",
 ]
 
@@ -44,12 +44,16 @@ type ReceiptRow = {
 
 const requestInclude = {
   submitter: { select: submitterSelect },
+  outlet: { select: { id: true, name: true } },
   receipts: { orderBy: { sortOrder: "asc" as const } },
+  proposalPhotos: { orderBy: { sortOrder: "asc" as const } },
 }
 
 type RequestWithSubmitter = PurchaseRequest & {
   submitter: { id: string; name: string; role: string }
+  outlet: { id: string; name: string }
   receipts: ReceiptRow[]
+  proposalPhotos: ReceiptRow[]
 }
 
 type EventWithActor = {
@@ -85,6 +89,16 @@ function isStatus(value: string): value is PurchaseRequestStatus {
   return STATUSES.includes(value as PurchaseRequestStatus)
 }
 
+async function requireActiveOutlet(outletId: string) {
+  const outlet = await prisma.outlet.findUnique({ where: { id: outletId } })
+  if (!outlet || !outlet.isActive) {
+    throw new HttpError(422, "VALIDATION_ERROR", [
+      { path: "outletId", msg: "Choose an outlet" },
+    ])
+  }
+  return outlet
+}
+
 function publicReceipt(requestId: string, receipt: ReceiptRow) {
   return {
     id: receipt.id,
@@ -92,6 +106,16 @@ function publicReceipt(requestId: string, receipt: ReceiptRow) {
     mimeType: receipt.mimeType,
     downloadName: receipt.downloadName,
     sortOrder: receipt.sortOrder,
+  }
+}
+
+function publicProposalPhoto(requestId: string, photo: ReceiptRow) {
+  return {
+    id: photo.id,
+    url: `/api/v1/purchase-requests/${requestId}/proposal-photos/${photo.id}/file`,
+    mimeType: photo.mimeType,
+    downloadName: photo.downloadName,
+    sortOrder: photo.sortOrder,
   }
 }
 
@@ -103,12 +127,15 @@ function toPublicPurchaseRequest(
     id: row.id,
     submitterId: row.submitterId,
     submitterName: row.submitter.name,
+    outletId: row.outletId,
+    outletName: row.outlet.name,
     title: row.title,
     description: row.description,
     budgetAmount: Number(row.budgetAmount),
     amount: row.amount === null ? null : Number(row.amount),
     currency: row.currency,
     receipts: row.receipts.map((item) => publicReceipt(row.id, item)),
+    proposalPhotos: row.proposalPhotos.map((item) => publicProposalPhoto(row.id, item)),
     status: row.status,
     reviewerNote: row.reviewerNote,
     createdAt: row.createdAt.toISOString(),
@@ -230,7 +257,7 @@ async function afterStatusNotifications(
   request: PurchaseRequest,
   event: FsmEvent,
 ): Promise<void> {
-  if (event === "MANAGER_REJECT" || event === "BOSS_REJECT") {
+  if (event === "BOSS_REJECT" || event === "FINANCE_REJECT") {
     await notifyUsers(tx, {
       userIds: [request.submitterId],
       type: "RESUBMIT_REQUIRED",
@@ -240,13 +267,25 @@ async function afterStatusNotifications(
     })
     return
   }
-  if (request.status === "PENDING_MANAGER") {
-    await notifyRole(tx, "MANAGER", {
-      type: "ACTION_REQUIRED",
+  if (event === "PURCHASING_REFUSE") {
+    await notifyUsers(tx, {
+      userIds: [request.submitterId],
+      type: "RESUBMIT_REQUIRED",
       purchaseRequestId: request.id,
-      title: "Manager review required",
-      body: `Purchase request "${request.title}" is waiting for Manager review.`,
+      title: "Resubmit required",
+      body: `Purchasing cannot buy "${request.title}" within the approved budget. Please revise and resubmit.`,
     })
+    return
+  }
+  if (event === "VARIANCE_OVER") {
+    await notifyUsers(tx, {
+      userIds: [request.submitterId],
+      type: "RESUBMIT_REQUIRED",
+      purchaseRequestId: request.id,
+      title: "Resubmit required",
+      body: `Purchase request "${request.title}" was over budget. Please revise and resubmit.`,
+    })
+    return
   }
   if (request.status === "PENDING_BOSS") {
     await notifyRole(tx, "BOSS", {
@@ -256,37 +295,36 @@ async function afterStatusNotifications(
       body: `Purchase request "${request.title}" is waiting for Boss review.`,
     })
   }
+  if (request.status === "PENDING_FINANCE") {
+    await notifyRole(tx, "FINANCE_MANAGER", {
+      type: "ACTION_REQUIRED",
+      purchaseRequestId: request.id,
+      title: "Finance review required",
+      body: `Purchase request "${request.title}" is waiting for Finance Manager review.`,
+    })
+  }
   if (request.status === "APPROVED_READY") {
-    await notifyUsers(tx, {
-      userIds: [request.submitterId],
+    await notifyRole(tx, "PURCHASING", {
       type: "ACTION_REQUIRED",
       purchaseRequestId: request.id,
       title: "Ready to buy",
       body: `Purchase request "${request.title}" is approved. Log the receipt when purchased.`,
     })
   }
-  if (request.status === "MANUAL_REVIEW") {
-    await notifyRole(tx, "MANAGER", {
-      type: "ACTION_REQUIRED",
-      purchaseRequestId: request.id,
-      title: "Manual review required",
-      body: `Purchase request "${request.title}" is over budget and needs a close note.`,
-    })
-  }
 }
 
 function actionableWhere(actor: { userId: string; role: string }): Prisma.PurchaseRequestWhereInput | null {
-  if (actor.role === "BUYER") {
-    return {
-      submitterId: actor.userId,
-      status: { in: ["SUBMITTED", "APPROVED_READY"] },
-    }
-  }
-  if (actor.role === "MANAGER") {
-    return { status: { in: ["PENDING_MANAGER", "MANUAL_REVIEW"] } }
+  if (actor.role === "OPERATION_MANAGER") {
+    return { submitterId: actor.userId, status: "SUBMITTED" }
   }
   if (actor.role === "BOSS") {
     return { status: "PENDING_BOSS" }
+  }
+  if (actor.role === "FINANCE_MANAGER") {
+    return { status: "PENDING_FINANCE" }
+  }
+  if (actor.role === "PURCHASING") {
+    return { status: "APPROVED_READY" }
   }
   return null
 }
@@ -334,6 +372,7 @@ export async function exportPurchaseRequestsCsv(filters: PurchaseRequestFilters)
       "title",
       "status",
       "submitterName",
+      "outletName",
       "budgetAmountMMK",
       "amountMMK",
       "currency",
@@ -346,6 +385,7 @@ export async function exportPurchaseRequestsCsv(filters: PurchaseRequestFilters)
       item.title,
       item.status,
       item.submitterName,
+      item.outletName,
       item.budgetAmount,
       item.amount ?? "",
       item.currency,
@@ -380,16 +420,19 @@ export async function createPurchaseRequest(
     description?: string | null
     budgetAmount: number
     currency?: string
+    outletId: string
     submit?: boolean
   },
 ) {
-  if (actor.role !== "BUYER") {
+  if (actor.role !== "OPERATION_MANAGER") {
     throw new HttpError(403, "FORBIDDEN")
   }
+  await requireActiveOutlet(input.outletId)
   const created = await prisma.$transaction(async (tx) => {
     let row = await tx.purchaseRequest.create({
       data: {
         submitterId: actor.userId,
+        outletId: input.outletId,
         title: input.title,
         description: input.description ?? null,
         budgetAmount: input.budgetAmount,
@@ -419,14 +462,18 @@ export async function patchPurchaseRequest(
     description?: string | null
     budgetAmount?: number
     currency?: string
+    outletId?: string
   },
 ) {
   const row = await loadRequest(id)
-  if (actor.role !== "BUYER" || row.submitterId !== actor.userId) {
+  if (actor.role !== "OPERATION_MANAGER" || row.submitterId !== actor.userId) {
     throw new HttpError(403, "FORBIDDEN")
   }
   if (row.status !== "SUBMITTED") {
     throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+  if (input.outletId) {
+    await requireActiveOutlet(input.outletId)
   }
   const result = await prisma.purchaseRequest.updateMany({
     where: { id, submitterId: actor.userId, status: "SUBMITTED" },
@@ -435,6 +482,7 @@ export async function patchPurchaseRequest(
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.budgetAmount !== undefined ? { budgetAmount: input.budgetAmount } : {}),
       ...(input.currency !== undefined ? { currency: input.currency } : {}),
+      ...(input.outletId !== undefined ? { outletId: input.outletId } : {}),
     },
   })
   if (result.count !== 1) {
@@ -449,10 +497,10 @@ export async function submitPurchaseRequest(
   id: string,
 ) {
   const row = await loadRequest(id)
-  if (actor.role !== "BUYER" || row.submitterId !== actor.userId) {
+  if (actor.role !== "OPERATION_MANAGER" || row.submitterId !== actor.userId) {
     throw new HttpError(403, "FORBIDDEN")
   }
-  if (!row.title || Number(row.budgetAmount) < 0) {
+  if (!row.title || Number(row.budgetAmount) < 0 || !row.outletId) {
     throw new HttpError(422, "VALIDATION_ERROR")
   }
   const updated = await prisma.$transaction(async (tx) => {
@@ -468,17 +516,17 @@ export async function submitPurchaseRequest(
   return { purchaseRequest: toPublicPurchaseRequest(loaded) }
 }
 
-export async function managerReview(
+export async function financeReview(
   actor: { userId: string; role: string },
   id: string,
   input: { decision: "APPROVE" | "REJECT"; note?: string | null },
 ) {
-  if (actor.role !== "MANAGER") {
+  if (actor.role !== "FINANCE_MANAGER") {
     throw new HttpError(403, "FORBIDDEN")
   }
   const row = await loadRequest(id)
   const event: FsmEvent =
-    input.decision === "APPROVE" ? "MANAGER_APPROVE" : "MANAGER_REJECT"
+    input.decision === "APPROVE" ? "FINANCE_APPROVE" : "FINANCE_REJECT"
   const updated = await prisma.$transaction(async (tx) => {
     const next = await recordTransition(tx, {
       request: row,
@@ -518,13 +566,36 @@ export async function bossReview(
   return { purchaseRequest: toPublicPurchaseRequest(loaded) }
 }
 
+export async function purchasingRefuse(
+  actor: { userId: string; role: string },
+  id: string,
+  input: { note: string },
+) {
+  if (actor.role !== "PURCHASING") {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  const row = await loadRequest(id)
+  const updated = await prisma.$transaction(async (tx) => {
+    const next = await recordTransition(tx, {
+      request: row,
+      event: "PURCHASING_REFUSE",
+      actorId: actor.userId,
+      note: input.note,
+    })
+    await afterStatusNotifications(tx, next, "PURCHASING_REFUSE")
+    return next
+  })
+  const loaded = await loadRequest(updated.id)
+  return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+}
+
 export async function logReceipt(
   actor: { userId: string; role: string },
   id: string,
   input: { amount: number; files: Express.Multer.File[] },
 ) {
   const row = await loadRequest(id)
-  if (actor.role !== "BUYER" || row.submitterId !== actor.userId) {
+  if (actor.role !== "PURCHASING") {
     throw new HttpError(403, "FORBIDDEN")
   }
   if (!canTransition(row.status as PurchaseRequestStatus, "LOG_RECEIPT")) {
@@ -590,10 +661,28 @@ export async function logReceipt(
         request: current,
         event: varianceEvent,
         actorId: actor.userId,
+        extraData:
+          varianceEvent === "VARIANCE_OVER"
+            ? { amount: null }
+            : undefined,
       })
+      if (varianceEvent === "VARIANCE_OVER") {
+        await tx.receipt.deleteMany({ where: { purchaseRequestId: row.id } })
+      }
       await afterStatusNotifications(tx, current, varianceEvent)
       return current
     })
+    if (varianceEvent === "VARIANCE_OVER") {
+      await Promise.all(
+        stored.map(async (item) => {
+          try {
+            await deleteReceiptFile(item.storedName)
+          } catch (cleanupError) {
+            console.error("Failed to remove over-budget receipt upload", cleanupError)
+          }
+        }),
+      )
+    }
     const loaded = await loadRequest(updated.id)
     return { purchaseRequest: toPublicPurchaseRequest(loaded) }
   } catch (error) {
@@ -630,49 +719,119 @@ export async function streamReceiptFile(
   }
 }
 
-export async function manualReview(
+export async function replaceProposalPhotos(
   actor: { userId: string; role: string },
   id: string,
-  input: { note: string },
+  files: Express.Multer.File[],
 ) {
-  if (actor.role !== "MANAGER") {
+  const row = await loadRequest(id)
+  if (actor.role !== "OPERATION_MANAGER" || row.submitterId !== actor.userId) {
     throw new HttpError(403, "FORBIDDEN")
   }
-  const row = await loadRequest(id)
-  const updated = await prisma.$transaction(async (tx) => {
-    const next = await recordTransition(tx, {
-      request: row,
-      event: "MANUAL_CLOSE",
-      actorId: actor.userId,
-      note: input.note,
+  if (row.status !== "SUBMITTED") {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+
+  const previous = row.proposalPhotos
+  const stored: {
+    storedName: string
+    mimeType: string
+    sortOrder: number
+    downloadName: string
+  }[] = []
+  try {
+    for (const [index, file] of files.entries()) {
+      const sortOrder = index + 1
+      stored.push({
+        storedName: await saveStoredFile("proposal", file),
+        mimeType: file.mimetype,
+        sortOrder,
+        downloadName: proposalDownloadName({
+          title: row.title,
+          purchaseRequestId: row.id,
+          sortOrder,
+          mimeType: file.mimetype,
+        }),
+      })
+    }
+    await prisma.$transaction(async (tx) => {
+      const current = await tx.purchaseRequest.findUnique({ where: { id: row.id } })
+      if (!current || current.status !== "SUBMITTED") {
+        throw new HttpError(409, "ILLEGAL_TRANSITION")
+      }
+      await tx.proposalPhoto.deleteMany({ where: { purchaseRequestId: row.id } })
+      await tx.proposalPhoto.createMany({
+        data: stored.map((item) => ({
+          purchaseRequestId: row.id,
+          storedName: item.storedName,
+          mimeType: item.mimeType,
+          sortOrder: item.sortOrder,
+          downloadName: item.downloadName,
+        })),
+      })
     })
-    await afterStatusNotifications(tx, next, "MANUAL_CLOSE")
-    return next
-  })
-  const loaded = await loadRequest(updated.id)
-  return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+    await Promise.all(
+      previous.map(async (item) => {
+        try {
+          await deleteStoredFile("proposal", item.storedName)
+        } catch (cleanupError) {
+          console.error("Failed to remove replaced proposal photo", cleanupError)
+        }
+      }),
+    )
+    const loaded = await loadRequest(id)
+    return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+  } catch (error) {
+    await Promise.all(
+      stored.map(async (item) => {
+        try {
+          await deleteStoredFile("proposal", item.storedName)
+        } catch (cleanupError) {
+          console.error("Failed to roll back proposal photo upload", cleanupError)
+        }
+      }),
+    )
+    throw error
+  }
+}
+
+export async function streamProposalPhotoFile(
+  id: string,
+  photoId: string,
+): Promise<{
+  stream: Awaited<ReturnType<typeof openStoredFileStream>>
+  mimeType: string
+  downloadName: string
+}> {
+  const row = await loadRequest(id)
+  const photo = row.proposalPhotos.find((item) => item.id === photoId)
+  if (!photo) {
+    throw new HttpError(404, "NOT_FOUND")
+  }
+  return {
+    stream: await openStoredFileStream("proposal", photo.storedName),
+    mimeType: photo.mimeType,
+    downloadName: photo.downloadName,
+  }
 }
 
 export async function listQueue(
-  name: "manager" | "boss" | "buyer" | "manual",
+  name: "finance" | "boss" | "purchasing" | "operations",
   actor: { userId: string; role: string },
   pageInput: { limit?: unknown; cursor?: unknown } = {},
 ) {
-  if (name === "manager") {
-    return listPurchaseRequests({ status: "PENDING_MANAGER" }, actor, pageInput)
+  if (name === "finance") {
+    return listPurchaseRequests({ status: "PENDING_FINANCE" }, actor, pageInput)
   }
   if (name === "boss") {
     return listPurchaseRequests({ status: "PENDING_BOSS" }, actor, pageInput)
   }
-  if (name === "manual") {
-    return listPurchaseRequests({ status: "MANUAL_REVIEW" }, actor, pageInput)
+  if (name === "operations") {
+    return listPurchaseRequests(
+      { status: "SUBMITTED", submitterId: actor.userId },
+      actor,
+      pageInput,
+    )
   }
-  return listPurchaseRequests(
-    {
-      status: "APPROVED_READY",
-      submitterId: actor.userId,
-    },
-    actor,
-    pageInput,
-  )
+  return listPurchaseRequests({ status: "APPROVED_READY" }, actor, pageInput)
 }

@@ -11,17 +11,19 @@ This document is the source of truth for the purchase-approval workflow. It supe
 
 Scaffolding skills for this product live in this repo: `.cursor/skills/purchase-approval-frontend/` and `.cursor/skills/purchase-approval-backend/`. Do not keep copies under the personal `~/.cursor/skills/` folder.
 
-Clarifications locked with the product owner (2026-09-09):
+Clarifications locked with the product owner (2026-09-19):
 
-- v1 roles are **Buyer, Manager, Boss, Admin**. One `MANAGER` role owns first review and over-budget close. Employee may be added later as a submitter; do not add a fifth role.
-- **ADMIN** manages users (create, set one role, deactivate, delete) so a Boss user-admin mistake can be fixed. **BOSS can do the same user-admin actions.** Admin is **not** a super-approver: Admin never Approve/Reject, never logs receipts, never closes over-budget.
-- The persisted FSM uses the **full flowchart** status set (including `SUBMITTED`, `VARIANCE_REVIEW`, `MANUAL_REVIEW`).
-- `budgetAmount` is the approved budget; `amount` is actual spend, set when the Buyer logs the receipt.
+- v1 roles are **Operation Manager, Boss, Finance Manager, Purchasing, Admin**. Purchasing is a separate person. Admin stays user-admin only. Over-budget returns to Operation Manager to start again.
+- **ADMIN** manages users (create, set one role, deactivate, delete) so a Boss user-admin mistake can be fixed. **BOSS can do the same user-admin actions.** Admin is **not** a super-approver: Admin never Approve/Reject and never logs receipts.
+- The persisted FSM uses: `SUBMITTED`, `PENDING_BOSS`, `PENDING_FINANCE`, `APPROVED_READY`, `RECEIPT_LOGGED`, `VARIANCE_REVIEW`, `CLOSED`. There is no `PENDING_MANAGER`, `MANUAL_REVIEW`, or `MANUAL_CLOSE`.
+- `budgetAmount` is the approved budget; `amount` is actual spend, set when Purchasing logs the receipt. Over-budget restarts at Operation Manager and clears `amount` plus receipt files.
 - Architecture: **two independent apps** — `frontend/` (Vite + React SPA) and `backend/` (Express 5 + Prisma + PostgreSQL). Separate `package.json` and dependencies. No npm/pnpm/yarn workspaces, Turborepo, or Nx. The SPA calls `/api/v1` on the API origin (`VITE_API_BASE_URL`).
-- Phase 5 is a **closed-request report** (budget vs actual).
+- Phase 5 is a **snapshot report**: all open requests plus `CLOSED` rows in the period, with one cell per step (Operation Manager, Boss, Finance Manager, Purchasing) and Status. Cards stay closed / ongoing / over-budget closes / within-budget closes.
+- **Outlet (2026-09-19):** Operation Manager picks the shop the purchase is for from a seeded outlet list (`Main Shop`, `Downtown`, `North Branch`, `South Branch`). Required on create and submit. `GET /api/v1/outlets` returns active shops. There is no outlets admin page in v1.
+- **Proposal photos (2026-09-19):** Operation Manager may attach optional **1–5** quote/item photos on create/revise (`POST .../proposal-photos`), same picker/compress/enlarge as Purchasing receipts. Not receipts. Over-budget keeps them.
 - Notifications are **in-app only**.
-- **Manager** owns Step 2 (`PENDING_MANAGER`) **and** Step 9 (`MANUAL_REVIEW`). Same person, same role.
-- Everyone may **list and open** requests. **Only the concerned actor** for the current status sees action buttons (Approve / Reject, or the Buyer’s receipt form). Everyone else is **read-only** on that request.
+- **Boss** reviews first (`PENDING_BOSS`). **Finance Manager** reviews second (`PENDING_FINANCE`). **Purchasing** logs the receipt (`APPROVED_READY`) or **refuses to buy** if the approved budget is not enough. Operation Manager owns submit/resubmit (`SUBMITTED`).
+- Everyone may **list and open** requests. **Only the concerned actor** for the current status sees action buttons (Approve / Reject, the Purchasing receipt form, or Refuse to buy). Everyone else is **read-only** on that request.
 - Each user has **exactly one role**, so self-approval cannot occur.
 - Step 6 stores **1–5 uploaded receipt photos** (browser auto-compress with `browser-image-compression` when available), not a typed URL. One `amount` for the purchase; extra files are extra slips, not extra spends.
 - **Receipts (2026-09-12):** max **5** photos per request, all in the same Ready-to-buy submit. Cannot add more after the request leaves `APPROVED_READY`. On-disk names stay unguessable. Download / `Content-Disposition` uses a safe ASCII name from the title (`Local_smoke_Paper_001.jpg`) or `receipt_<requestId>_001.jpg` when the title has no Latin letters. Never put the device filename in the header.
@@ -31,12 +33,12 @@ Clarifications locked with the product owner (2026-09-09):
 - **CSV export** is available to every authenticated user (same as list/read). No Excel/PDF in v1.
 - **UI language is English only.** Notifications, buttons, validation, API `message` text, and CSV headers are English. No language toggle and no extra locales.
 - **Profile pictures (2026-09-11):** every role may upload, replace, and remove **their own** profile photo. Nobody sets another user’s picture (not even Admin/Boss). Optional; initials fallback when missing. Same MIME/size rules as receipts.
-- **Hosting and file storage (2026-09-12):** demo host is **Render** (static SPA + Express web service) + **Supabase** (Postgres + private Storage). `FILE_STORAGE=local` writes `uploads/receipts/` and `uploads/avatars/` (gitignored) for local/test. Hosted demo sets `FILE_STORAGE=supabase` (private buckets `receipts` / `avatars`). Public JSON still exposes authenticated GET paths only — never a public bucket URL, never `public/`. Do not attach a Render persistent disk. Planned paid step: Render API **Starter (~$7/mo)** so the API does not sleep; keep Supabase for Postgres and photos. Optional `.do/app.yaml` is an alternate host, not the demo default.
-- **Settings and reports (2026-09-12):** Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports cards: closed in period, ongoing (open now), over-budget closes, within-budget closes. Variance is an **approval routing** check (within budget → close; over budget → Manager manual review).
-- **UI polish (2026-09-13):** Click a receipt or profile photo to enlarge (overlay; Esc or click outside; next/prev when several receipts). Color only variance lines — green **Within budget**, amber **Over budget** — with the text label so color is not the only cue. Yes/No confirm only for account changes (logout, create user, change role, activate/deactivate, delete user, change or set password). Not for Approve / Reject, receipt log, close, theme, or save draft. Reports title opens the request. After you act, a notification with `needsAction` false is muted, not highlighted, and hides Mark as read. Open request stays.
-- **No public register (2026-09-12):** there is no `/register` page and no `POST /auth/register`. Only **Admin or Boss** create users on `/users` (`POST /api/v1/users`), including Buyers. No email invites. Local seed creates the first Admin. Hosted first-Admin bootstrap is deferred until deploy (see §14).
+- **Hosting and file storage (2026-09-12):** demo host is **Render** (static SPA + Express web service) + **Supabase** (Postgres + private Storage). `FILE_STORAGE=local` writes `uploads/receipts/` and `uploads/avatars/` (gitignored) for local/test. Hosted demo sets `FILE_STORAGE=supabase` (private buckets `receipts` / `avatars`). Public JSON still exposes authenticated GET paths only — never a public bucket URL, never `public/`. On Supabase, **RLS is enabled on every public table with no policies** for PostgREST `anon` / `authenticated`; Prisma (table owner) bypasses RLS. Do not put the anon key in the SPA. Do not attach a Render persistent disk. Planned paid step: Render API **Starter (~$7/mo)** so the API does not sleep; keep Supabase for Postgres and photos. Optional `.do/app.yaml` is an alternate host, not the demo default.
+- **Settings and reports (2026-09-19):** Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports table is a **snapshot** of each request’s latest cycle (Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status). Rows: every open request plus `CLOSED` in the selected period. Cards: closed in period, ongoing (open now), over-budget closes, within-budget closes. Variance is an **approval routing** check (within budget → close; over budget → Operation Manager resubmit). The over-budget-closes card stays **0** unless a later change closes over budget.
+- **UI polish (2026-09-13):** Click a receipt, proposal, or profile photo to enlarge (overlay; Esc or click outside; next/prev when several). Color only variance lines — green **Within budget**, amber **Over budget** — with the text label so color is not the only cue. Yes/No confirm only for account changes (logout, create user, change role, activate/deactivate, delete user, change or set password). Not for Approve / Reject, receipt log, refuse to buy, theme, or save draft. Reports title opens the request. After you act, a notification with `needsAction` false is muted, not highlighted, and hides Mark as read. Open request stays.
+- **No public register (2026-09-12):** there is no `/register` page and no `POST /auth/register`. Only **Admin or Boss** create users on `/users` (`POST /api/v1/users`). No email invites. Local seed creates the first Admin. Hosted first-Admin bootstrap is deferred until deploy (see §14).
 - **Approval only:** v1 does not calculate cash, cash equivalents, opening balances, liquidity, or a general ledger. Variance is approval routing, not a cash posting.
-- **Product name (UI):** the header mark and title are **Nara**. Role tables, enums, and API rows still use `MANAGER` (display name Manager).
+- **Product name (UI):** the header mark and title are **Nara**.
 
 ---
 
@@ -44,15 +46,15 @@ Clarifications locked with the product owner (2026-09-09):
 
 Purchase Approval is a web application that runs a rigid purchase-to-close workflow:
 
-1. A **Buyer** submits (or resubmits) a purchase request with a budget.
-2. A **Manager** reviews (approve → Boss, reject → Buyer resubmit).
-3. A **Boss** reviews (approve → ready to buy, reject → Buyer resubmit).
-4. The **Buyer** logs the real purchase and receipt.
+1. An **Operation Manager** submits (or resubmits) a purchase request with a budget.
+2. A **Boss** reviews first (approve → Finance, reject → Operation Manager resubmit).
+3. A **Finance Manager** reviews second (approve → ready to buy, reject → Operation Manager resubmit).
+4. **Purchasing** logs the real purchase and receipt, or **refuses to buy** if the approved budget is not enough.
 5. The system runs a **Variance check** (receipt total vs approved budget).
-6. **Within budget** → auto-close. **Over budget** → the same Manager does manual review, then close.
+6. **Within budget** → auto-close. **Over budget** → back to Operation Manager (`SUBMITTED`) to revise and restart.
 7. Every **CLOSED** request appears on the closed-request report (budget vs actual).
 
-The workflow is a finite state machine. Each status has **one concerned actor**. That person sees only **Approve / Reject** (or the Buyer receipt form). Anyone who is not concerned is **read-only** — there is no “skip to Ready to Buy” button. The API still returns `409 ILLEGAL_TRANSITION` if a stale or crafted request tries an illegal jump.
+The workflow is a finite state machine. Each status has **one concerned actor**. That person sees only **Approve / Reject** (or the Purchasing receipt form / refuse to buy). Anyone who is not concerned is **read-only** — there is no “skip to Ready to Buy” button. The API still returns `409 ILLEGAL_TRANSITION` if a stale or crafted request tries an illegal jump.
 
 ---
 
@@ -60,8 +62,8 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 
 - Encode the flowchart as an explicit FSM with one legal transition table.
 - Enforce RBAC so only the correct role can perform the action for a given state.
-- Keep rejection loops explicit: Manager or Boss reject returns the request to `SUBMITTED` and notifies the Buyer to resubmit.
-- Isolate variance math in a pure function; route over-budget work to `MANUAL_REVIEW`.
+- Keep rejection loops explicit: Boss, Finance, or Purchasing refuse returns the request to `SUBMITTED` and notifies the Operation Manager to resubmit.
+- Isolate variance math in a pure function; route over-budget work back to `SUBMITTED`.
 - Show closed requests on a simple report (budget vs actual).
 - Ship independent frontend and backend projects that share `/api/v1` contracts and the same FSM table, so extra roles can land later without rewriting transitions.
 
@@ -76,15 +78,15 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 - Purchase request lifecycle for the statuses in §7.1.
 - In-app notifications (rejection to resubmit, plus “your action is required”).
 - Receipt logging: actual `amount` plus **1–5 photo uploads** (auto-compress in the browser when the library is available).
-- Automatic variance check and Manager-owned manual over-budget review.
-- Closed-request report (period picker, budget vs actual, CSV).
+- Automatic variance check; over-budget returns to Operation Manager to revise and restart.
+- Snapshot report (period picker; Date / Description / Outlet / Operation Manager / Boss / Finance Manager / Purchasing / Status; CSV).
 - Request **history timeline** (date and time, Asia/Yangon) and **CSV export** for everyone who can list.
 - Empty chrome: header, Home, Profile, Settings, plus the approval and reporting screens below.
 - **Profile pictures** for every role: own upload/replace/remove on `/profile`; shown in the header, `/users`, and request History.
 
 ### 3.2 Out of scope (v1)
 
-- Separate Employee submitter role (schema comment / enum extension only). Never a fifth role.
+- Extra submitter roles beyond Operation Manager. Five roles are locked: Operation Manager, Boss, Finance Manager, Purchasing, Admin.
 - Email, SMS, or Slack notifications. No email invites or self-serve signup.
 - Excel (`.xlsx`), PDF export, or a company-wide activity log. CSV + per-request timeline only.
 - Non-English UI copy, a language toggle, extra locales, or `Accept-Language` switching. English only.
@@ -97,7 +99,7 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 ### 3.3 Explicit non-goals
 
 - Client-supplied `status` is never trusted. Only the FSM applies transitions.
-- Boss Review cannot be skipped: Manager approve always goes to `PENDING_BOSS`. The UI never offers a skip action.
+- Finance review cannot be skipped: Boss approve always goes to `PENDING_FINANCE`. The UI never offers a skip action.
 - No self-approval (one role per user).
 
 ---
@@ -106,17 +108,15 @@ The workflow is a finite state machine. Each status has **one concerned actor**.
 
 | Role | v1 | Display name | Primary actions |
 | --- | --- | --- | --- |
-| `BUYER` | Yes | Buyer | Create/edit/submit only in `SUBMITTED`; receipt only in `APPROVED_READY`. Otherwise read-only. |
-| `MANAGER` | Yes | **Manager** | Approve/reject only in `PENDING_MANAGER`; close only in `MANUAL_REVIEW`. Otherwise read-only. **Cannot** manage users. |
+| `OPERATION_MANAGER` | Yes | Operation Manager | Create/edit/submit only in `SUBMITTED`. Otherwise read-only. |
 | `BOSS` | Yes | Boss | Approve/reject only in `PENDING_BOSS`. **Also** user-admin (same as Admin): create users, set role, deactivate, delete. |
+| `FINANCE_MANAGER` | Yes | Finance Manager | Approve/reject only in `PENDING_FINANCE`. Otherwise read-only. **Cannot** manage users. |
+| `PURCHASING` | Yes | Purchasing | Receipt **or refuse to buy** only in `APPROVED_READY`. Separate person from Operation Manager. Otherwise read-only. |
 | `ADMIN` | Yes | Admin | User-admin only: create users, set one role, deactivate, delete (fallback if Boss assigned the wrong person/role). **Read-only** on purchase requests. Never a concerned actor. |
-| `EMPLOYEE` | No (later) | Employee | Would take over submit/resubmit from Buyer |
 
-`MANAGER` in the database **is** Manager. There is no extra role.
+Every user is created by **`ADMIN` or `BOSS`** on `/users`, or by local seed. There is **no** public register and **no** email invite. A user cannot change **their own** role. One role per user.
 
-Every user (including `BUYER`) is created by **`ADMIN` or `BOSS`** on `/users`, or by local seed. There is **no** public register and **no** email invite. A user cannot change **their own** role. One role per user.
-
-Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@local.test` (**BOSS**), `manager@local.test` (**MANAGER**), `buyer@local.test` (**BUYER**). All `isActive`. Shared local password is in `backend/.env.example` (not for production).
+Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@local.test` (**BOSS**), `finance@local.test` (**FINANCE_MANAGER**), `operations@local.test` (**OPERATION_MANAGER**), `purchasing@local.test` (**PURCHASING**). All `isActive`. Shared local password is in `backend/.env.example` (not for production).
 
 ---
 
@@ -136,52 +136,53 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - Any authenticated user can **list and open** all purchase requests (no secret queues).
 - Optional query `status` / `submitterId` for filtering. UI may offer tabs; they are filters, not permission boundaries.
 - Interactive lists (`GET /purchase-requests`, queues, users, notifications) are cursor-paginated: `limit` default **50**, max **100**, opaque `cursor`. Response `{ items, nextCursor }`. Order is `createdAt` + `id` (requests/queues/notifications newest first; users oldest first). The SPA shows **Load more** when `nextCursor` is set.
-- `GET /purchase-requests` also returns `actionableCount` (role-wide: Buyer own `SUBMITTED` + `APPROVED_READY`; Manager `PENDING_MANAGER` + `MANUAL_REVIEW`; Boss `PENDING_BOSS`; Admin 0). Home uses this count, not the current page.
-- Only the **submitter** (Buyer) may create or edit fields, and only while `status = SUBMITTED`.
+- `GET /purchase-requests` also returns `actionableCount` (role-wide: Operation Manager own `SUBMITTED`; Boss `PENDING_BOSS`; Finance Manager `PENDING_FINANCE`; Purchasing `APPROVED_READY`; Admin 0). Home uses this count, not the current page.
+- Only the **submitter** (Operation Manager owner) may create or edit fields, and only while `status = SUBMITTED`. Create/edit includes a required **Outlet** (shop) from `GET /api/v1/outlets`.
 - **Concerned actor (UI):** show mutation controls only for the role (and owner, when required) whose action is due **now**. All other viewers of that request are read-only.
 
 | Status | Concerned actor | Buttons / form |
 | --- | --- | --- |
-| `SUBMITTED` | Owning Buyer | Edit, submit |
-| `PENDING_MANAGER` | `MANAGER` | Approve, Reject |
+| `SUBMITTED` | Owning Operation Manager | Edit, submit |
 | `PENDING_BOSS` | `BOSS` | Approve, Reject |
-| `APPROVED_READY` | Owning Buyer | Log receipt (amount + 1–5 photos) |
+| `PENDING_FINANCE` | `FINANCE_MANAGER` | Approve, Reject |
+| `APPROVED_READY` | `PURCHASING` | Log receipt (amount + 1–5 photos), or refuse to buy (required note) |
 | `RECEIPT_LOGGED`, `VARIANCE_REVIEW` | None (system) | Read-only |
-| `MANUAL_REVIEW` | `MANAGER` | Close with note |
 | `CLOSED` | None | Read-only |
 
 `ADMIN` is never a concerned actor. They may open any request (read-only).
 
 ### FR-3 Submit / resubmit (Steps 1 and 5)
 
-- Submit from `SUBMITTED` → `PENDING_MANAGER`.
-- Required on submit: title, `budgetAmount` ≥ 0, currency (default `MMK` — Myanmar Kyat). Omit or send `MMK`. Do not default to `USD`.
+- Submit from `SUBMITTED` → `PENDING_BOSS`.
+- Required on submit: title, `budgetAmount` ≥ 0, currency (default `MMK` — Myanmar Kyat), and `outletId` (active shop). Omit currency or send `MMK`. Do not default to `USD`. Missing outlet → `422 VALIDATION_ERROR`.
+- Optional **proposal photos** (0–5): same image rules as receipts (JPEG/PNG/WebP, 5 MB, client compress). `POST /api/v1/purchase-requests/:id/proposal-photos` multipart file field `photo` **1–5** times, Operation Manager owner, only while `SUBMITTED`. Replaces the previous set. Public JSON `proposalPhotos[]` uses authenticated GET `/api/v1/purchase-requests/:id/proposal-photos/:photoId/file`. These are quote/item photos, not receipts. Over-budget restart **keeps** them.
 - `POST /purchase-requests` may include `submit: true` to create as `SUBMITTED` and run `SUBMIT` in the same call. The SPA may instead create, then `POST .../submit`.
-- After reject, the same Buyer edits and resubmits; that is Step 5. Resubmit uses the same transition as submit.
+- After reject, purchasing refuse, or over-budget, the same Operation Manager edits and resubmits. Resubmit uses the same transition as submit.
 
-### FR-4 Manager review (Step 2)
+### FR-4 Boss review (first)
 
-- Approve: `PENDING_MANAGER` → `PENDING_BOSS`.
-- Reject: `PENDING_MANAGER` → `SUBMITTED`, persist optional note, notify submitter (in-app) to resubmit.
-- UI: Manager sees **Approve / Reject only** in `PENDING_MANAGER`. In every other status the Manager is read-only (including `PENDING_BOSS` — they cannot jump to Ready to Buy).
+- Approve: `PENDING_BOSS` → `PENDING_FINANCE`.
+- Reject: `PENDING_BOSS` → `SUBMITTED`, persist optional note, notify submitter (in-app) to resubmit.
+- UI: Boss sees **Approve / Reject only** in `PENDING_BOSS`. In every other status the Boss is read-only.
 
-### FR-5 Boss review (Step 3)
+### FR-5 Finance review (second)
 
-- Approve: `PENDING_BOSS` → `APPROVED_READY` (Ready to Buy). Freeze `budgetAmount` (no further Buyer edits to budget unless the request returns to `SUBMITTED`).
-- Reject: `PENDING_BOSS` → `SUBMITTED`, optional note, in-app notify submitter.
-- UI: Boss sees **Approve / Reject only** in `PENDING_BOSS`. Otherwise read-only.
+- Approve: `PENDING_FINANCE` → `APPROVED_READY` (Ready to Buy). Freeze `budgetAmount` (no further Operation Manager edits to budget unless the request returns to `SUBMITTED`).
+- Reject: `PENDING_FINANCE` → `SUBMITTED`, optional note, in-app notify submitter.
+- UI: Finance Manager sees **Approve / Reject only** in `PENDING_FINANCE`. Otherwise read-only.
 
-### FR-6 Buyer logs purchase (Step 6)
+### FR-6 Purchasing logs purchase
 
-- Only from `APPROVED_READY`.
-- Buyer enters **one** `amount` (actual / receipt total ≥ 0) and uploads **1–5 receipt photos** (camera or file picker). Extra photos are extra slips for the same purchase, not extra amounts. A URL-only receipt is **not** enough. Zero files or more than 5 → `422 VALIDATION_ERROR`.
+- Only from `APPROVED_READY`. Any `PURCHASING` user, not the submitter.
+- Purchasing enters **one** `amount` (actual / receipt total ≥ 0) and uploads **1–5 receipt photos** (camera or file picker). Extra photos are extra slips for the same purchase, not extra amounts. A URL-only receipt is **not** enough. Zero files or more than 5 → `422 VALIDATION_ERROR`.
 - **Client auto-compress (required when the library loads):** `browser-image-compression` with `maxSizeMB: 1`, `maxWidthOrHeight: 1920`, `useWebWorker: true`, prefer `image/jpeg`, **per file**. Show a local preview of each compressed file. If compression fails for a file, upload that original **only if** it is ≤ 5 MB; otherwise block submit.
 - Accept `image/jpeg`, `image/png`, `image/webp`. File input: `accept="image/*"` `multiple`, and `capture="environment"` so phones can take a photo.
-- `POST /api/v1/purchase-requests/:id/receipt` as **multipart/form-data**: field `amount`, file field `receipt` repeated **1–5** times. Not JSON. This is the only upload; the Buyer cannot add photos after the request leaves `APPROVED_READY`.
+- `POST /api/v1/purchase-requests/:id/receipt` as **multipart/form-data**: field `amount`, file field `receipt` repeated **1–5** times. Not JSON. This is the only upload; Purchasing cannot add photos after the request leaves `APPROVED_READY`.
 - Server validates MIME + size (max **5 MB** each). Stores each file under an **unguessable** name via `FILE_STORAGE` (`local` → `uploads/receipts/`; `supabase` → private bucket `receipts`). Persist a `Receipt` row per file (`sortOrder` 1–5). Public JSON exposes `receipts[]` with authenticated GET paths `/api/v1/purchase-requests/:id/receipts/:receiptId/file`. Do not store files under `public/` or expose a public bucket URL.
 - **Download name** (also `Content-Disposition` `filename`): ASCII only. Slug the request title (spaces → `_`, keep `A–Z a–z 0–9 _ -`, max 40 chars) then `_{NNN}` (`001`…`005` = `sortOrder`) and the MIME extension (`.jpg` / `.png` / `.webp`). If the slug is empty (e.g. Myanmar-only title), use `receipt_<purchaseRequestId>_{NNN}.jpg`. Never put the device filename in the header or in JSON.
 - Client compression is UX only. The server still rejects non-images, oversized files, and a count outside 1–5.
 - Transition: `APPROVED_READY` → `RECEIPT_LOGGED`, then the service **must** immediately run FR-7 in the same use-case (one HTTP call applies several legal FSM steps). Variance still uses the single `amount`, not a sum of files.
+- **Refuse to buy:** if Purchasing finds the approved budget is not enough, they do **not** log a receipt. `POST /api/v1/purchase-requests/:id/refuse` `{ note }` (required, trimmed, non-empty; else `422 VALIDATION_ERROR`). Event `PURCHASING_REFUSE`: `APPROVED_READY` → `SUBMITTED`. Persist the note as `reviewerNote`. Notify the submitter `RESUBMIT_REQUIRED`. Operation Manager revises and restarts Boss → Finance → Purchasing. No Yes/No confirm.
 
 ### FR-7 Variance check (Step 7)
 
@@ -189,27 +190,27 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - Compare **logged receipt total (`amount`)** to **approved budget (`budgetAmount`)**.
 - Cents rounding: `Math.round(value * 100)`; `amount <= budgetAmount` → `WITHIN_BUDGET`; else `OVER_BUDGET`.
 - Persist `VARIANCE_REVIEW` as the state in which the check runs (audit), then:
-  - Within budget → `CLOSED` (Step 8).
-  - Over budget → `MANUAL_REVIEW` (Step 9).
+  - Within budget → `CLOSED`.
+  - Over budget → `SUBMITTED` (Operation Manager starts again). Clear `amount` and receipt files. Notify the submitter `RESUBMIT_REQUIRED`.
 - No human acts on `VARIANCE_REVIEW`. No other role may jump `RECEIPT_LOGGED` or `APPROVED_READY` directly to `CLOSED`.
 
-### FR-8 Manual review (Step 9)
+### FR-8 Over-budget restart
 
-- Only the Manager, only from `MANUAL_REVIEW`. Same role as Step 2.
-- Completing review (required note) → `CLOSED`.
-- Flowchart has no reject from Step 9; v1 does **not** send the item back to `SUBMITTED` from here.
+- There is no Manager close step. Over-budget does not stay open for a note.
+- Completing review is not required. The Operation Manager edits the proposal and submits again (Boss → Finance → Purchasing).
 
 ### FR-9 Notifications
 
 - In-app `Notification` rows. Bell in the header. Mark read. Titles and bodies are **English**. Separate each item with a divider.
-- Red badge count is notifications that **still need this user’s action** (`needsAction`). `GET /notifications` also returns `needsActionCount` for the badge (not a count of the current page). Taking the action (approve, reject, log receipt, close, resubmit) clears that item from the badge. If `needsAction` is false, the row is muted, not highlighted, and **Mark as read** is hidden. Open request stays. Mark-as-read on an outstanding item does not hide the action.
-- At minimum: on reject → submitter, type `RESUBMIT_REQUIRED`.
-- Also: type `ACTION_REQUIRED` when a request enters a state that needs a role’s action (`PENDING_MANAGER` → Managers, `PENDING_BOSS` → Bosses, `APPROVED_READY` → that Buyer, `MANUAL_REVIEW` → Managers — same `MANAGER` users).
+- Red badge count is notifications that **still need this user’s action** (`needsAction`). `GET /notifications` also returns `needsActionCount` for the badge (not a count of the current page). Taking the action (approve, reject, log receipt, refuse to buy, resubmit) clears that item from the badge. If `needsAction` is false, the row is muted, not highlighted, and **Mark as read** is hidden. Open request stays. Mark-as-read on an outstanding item does not hide the action.
+- At minimum: on reject or purchasing refuse → submitter, type `RESUBMIT_REQUIRED`.
+- Also: type `ACTION_REQUIRED` when a request enters a state that needs a role’s action (`PENDING_BOSS` → Bosses, `PENDING_FINANCE` → Finance Managers, `APPROVED_READY` → Purchasing).
 - `needsAction` is **derived** on `GET /notifications` from type + current request status + viewer (not a stored column).
 
-### FR-10 Closed-request report (Phase 5)
+### FR-10 Snapshot report (Phase 5)
 
-- `/reports` lists `CLOSED` purchase requests for a period (`closedAt`), with budget vs actual on each row. The title is a link to the request. Variance uses the same Within / Over budget labels and colors as History. Cards: closed count (period), ongoing count (not `CLOSED`, now), over-budget closes, within-budget closes. Any authenticated role may read and export CSV. `GET /api/v1/reports` **requires** `from` and `to` (ISO). Max span **366 days**; longer → `422 PERIOD_TOO_LONG`. If closed rows in the period exceed **5000** → `422 EXPORT_TOO_LARGE` (same for the JSON report and both CSVs). Under the cap, return every closed row in the period (no report-table pagination). `{ items, totals }` (`totals` includes `ongoingCount`, `overBudgetCount`, `withinBudgetCount`, `totalActual`, `totalBudget`). The UI default period is the current Myanmar-time month through now.
+- `/reports` lists **every open request** plus `CLOSED` requests whose `closedAt` falls in the period. Title is a link to the request. Columns: Date (`createdAt`, Yangon date and time), Description (title), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Each JSON item includes `createdAt`. Actor cells come from the **last `SUBMIT` cycle** (`src/domain/report-snapshot.ts`): Operation Manager `DRAFT` / `SUBMITTED` / `REVISE`; Boss and Finance `null` / `PENDING` / `APPROVED` / `REJECTED`; Purchasing `null` / `PENDING` / `LOGGED` / `REFUSED`. UI shows `—` for `null`. Purchasing `PENDING` displays as **Buy**. Example: Finance reject → OM Revise, Boss Approved, Finance Reject, Purchasing —, Status Submitted.
+- Cards: closed count (period), ongoing count (not `CLOSED`, now), over-budget closes, within-budget closes. Any authenticated role may read and export CSV. `GET /api/v1/reports` **requires** `from` and `to` (ISO). Max span **366 days**; longer → `422 PERIOD_TOO_LONG`. If snapshot rows exceed **5000** → `422 EXPORT_TOO_LARGE` (same for the JSON report and both CSVs). Under the cap, return every snapshot row (no report-table pagination). `{ items, totals }` (`totals` includes `count` = closed in period, `ongoingCount`, `overBudgetCount`, `withinBudgetCount`, `totalActual`, `totalBudget`). The UI default period is the current Myanmar-time month through now.
 
 ### FR-11 FSM engine
 
@@ -232,23 +233,23 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 - History is **only** the per-request timeline on `/requests/[id]`. No global activity page in v1.
 - `GET /purchase-requests/:id` includes `events` oldest-first: `id`, `event`, `fromStatus`, `toStatus`, `note`, `createdAt`, `actorId`, `actorName`, `actorRole`, `actorAvatarUrl`.
-- Variance / system steps still appear as rows; `actorRole` may be the Buyer who logged the receipt (same HTTP call) or `"SYSTEM"` when there is no user actor.
-- Everyone who can open the request can see History (read-only). Notes from reject / manual close show on that row.
+- Variance / system steps still appear as rows; `actorRole` may be the Purchasing user who logged the receipt (same HTTP call) or `"SYSTEM"` when there is no user actor.
+- Everyone who can open the request can see History (read-only). Notes from reject show on that row.
 
 ### FR-14 CSV export
 
 - Any authenticated user. Same visibility as list/read.
-- `GET /api/v1/purchase-requests/export` — same query filters as the list (ignore `limit`/`cursor`). Count matching rows first; more than **5000** → `422 EXPORT_TOO_LARGE`. UTF-8 with BOM. `Content-Disposition: attachment; filename="purchase-requests.csv"`.
-- `GET /api/v1/reports/export?from=&to=` — required period, max 366 days. Closed purchases for the report period (closed-at). Same **5000**-row cap. Filename `reports.csv`.
+- `GET /api/v1/purchase-requests/export` — same query filters as the list (ignore `limit`/`cursor`). Count matching rows first; more than **5000** → `422 EXPORT_TOO_LARGE`. UTF-8 with BOM. `Content-Disposition: attachment; filename="purchase-requests.csv"`. Columns include `outletName`, amounts in `MMK`, and **date+time** for created, updated, and closed (empty closed if still open).
+- `GET /api/v1/reports/export?from=&to=` — required period, max 366 days. Snapshot rows (open + closed in period). Same **5000**-row cap. Filename `reports.csv`. Columns: `date` (created, Yangon string), `description`, `outlet`, `operationManager`, `boss`, `financeManager`, `purchasing`, `status`. Empty string when that step has not started.
 - Columns include amounts in `MMK` and **date+time** for created, updated, and closed (empty closed if still open). No `.xlsx` or PDF in v1.
 - UI: **Export CSV** on `/requests` (current filters) and on `/reports` (current period). Datetimes in CSV use the same Yangon string as the UI.
 
 ### FR-15 User administration
 
-- Who: **`ADMIN` or `BOSS`** (Boss may perform every Admin identity action). `MANAGER` and `BUYER` cannot.
-- Purpose: **only** way to add users in v1 (any role, including Buyer). Also **correct a Boss mistake** (wrong role, wrong person) without letting Admin approve purchases. No public register. No email invite.
+- Who: **`ADMIN` or `BOSS`** (Boss may perform every Admin identity action). Operation Manager, Finance Manager, and Purchasing cannot.
+- Purpose: **only** way to add users in v1 (any role). Also **correct a Boss mistake** (wrong role, wrong person) without letting Admin approve purchases. No public register. No email invite.
 - `GET /api/v1/users` — list users (`id`, `name`, `email`, `role`, `isActive`, `createdAt`, `avatarUrl`) as `{ items, nextCursor }`. Never `passwordHash`.
-- `POST /api/v1/users` — `{ name, email, password, role }` where `role` is `BUYER | MANAGER | BOSS | ADMIN`. Duplicate email → `409 EMAIL_TAKEN`.
+- `POST /api/v1/users` — `{ name, email, password, role }` where `role` is `OPERATION_MANAGER | BOSS | FINANCE_MANAGER | PURCHASING | ADMIN`. Duplicate email → `409 EMAIL_TAKEN`.
 - `PATCH /api/v1/users/:id` — `{ name?, role?, isActive? }`. Deactivate to keep purchase history.
 - `DELETE /api/v1/users/:id` — **204**. Only when the user has **no** submitted requests and **no** history events. Otherwise `409 USER_HAS_HISTORY` (deactivate instead).
 - `POST /api/v1/users/:id/password` — `{ password }` min 8. Admin/Boss set a new password for someone who is locked out. **403** if the target is self (use Settings).
@@ -259,7 +260,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 ### FR-16 Profile pictures
 
-- **Every authenticated role** (`BUYER`, `MANAGER`, `BOSS`, `ADMIN`) may upload, replace, and remove **their own** profile picture. Optional — a missing picture is valid.
+- **Every authenticated role** (`OPERATION_MANAGER`, `BOSS`, `FINANCE_MANAGER`, `PURCHASING`, `ADMIN`) may upload, replace, and remove **their own** profile picture. Optional — a missing picture is valid.
 - Nobody uploads or deletes another user’s picture. Admin/Boss user-admin does **not** include avatar management for others.
 - **Client auto-compress** when `browser-image-compression` loads: `maxSizeMB: 1`, `maxWidthOrHeight: 512`, `useWebWorker: true`, prefer `image/jpeg`. Show a local preview. If compression fails, upload the original **only if** it is ≤ 5 MB.
 - Accept `image/jpeg`, `image/png`, `image/webp`. File input: `accept="image/*"` (camera capture optional).
@@ -280,17 +281,17 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 | NFR-2 | All money stored as `Decimal(12,2)`. Variance uses integer cents; unit tests cover Within Budget and Over Budget. |
 | NFR-3 | `/api/v1` versioning. Breaking changes go to `/api/v2`. |
 | NFR-4 | HTTPS in production. Helmet on Express. CORS locked to the Vite origin. JWT secret ≥ 32 chars. Login rate-limited. Deactivated JWTs rejected on every authenticated request. CSV cells neutralize spreadsheet formulas (`=` `+` `-` `@`). |
-| NFR-5 | List/detail p95 < 300 ms on typical dataset (< 10k requests) excluding cold start. Interactive lists use cursor pages (`limit` ≤ 100). Reports/CSV refuse more than 5000 closed or matching rows (`422 EXPORT_TOO_LARGE`). |
+| NFR-5 | List/detail p95 < 300 ms on typical dataset (< 10k requests) excluding cold start. Interactive lists use cursor pages (`limit` ≤ 100). Reports/CSV refuse more than 5000 snapshot or matching rows (`422 EXPORT_TOO_LARGE`). |
 | NFR-6 | Audit: `PurchaseRequestEvent` row per successful transition (`fromStatus`, `toStatus`, `actorId`, `at`). |
 | NFR-7 | Accessibility: forms labeled, queue/list loading via `role="status"`, keyboard operable header. |
-| NFR-8 | Tests: unit (FSM + variance), integration (auth, illegal transitions, reject loop, variance routing, manual close). |
+| NFR-8 | Tests: unit (FSM + variance), integration (auth, illegal transitions, reject loop, purchasing refuse, variance routing, over-budget restart). |
 | NFR-9 | PostgreSQL 15+; Prisma Migrate committed. No SQLite in v1. |
 | NFR-10 | Modular layers: Express routes stay thin; domain stays pure; the Vite app does not import Prisma. |
 | NFR-11 | Receipt photos: **1–5** JPEG/PNG/WebP files per request, max 5 MB each on the server. Client compresses each to ≤ 1 MB / 1920px when `browser-image-compression` loads. Bytes live in `uploads/receipts/` when `FILE_STORAGE=local`, or the private Supabase `receipts` bucket when `FILE_STORAGE=supabase`. |
 | NFR-12 | Display timezone `Asia/Yangon` for everyone (including abroad). UI and CSV: `9 Sep 2026, 4:12 PM`. API stores UTC. No browser-local zone in v1. Settings states that times are Myanmar time. |
 | NFR-13 | User-facing text is English only (`lang="en"`). API `error.message` is English. |
 | NFR-14 | Profile pictures: JPEG/PNG/WebP, max 5 MB on the server. Client compresses to ≤ 1 MB / 512px when `browser-image-compression` loads. Bytes live in `uploads/avatars/` when `FILE_STORAGE=local`, or the private Supabase `avatars` bucket when `FILE_STORAGE=supabase`. |
-| NFR-15 | Hosted demo: Render static site + Render web service (`render.yaml`) and Supabase Postgres (`DATABASE_URL` pooler; `DIRECT_URL` for `prisma migrate deploy`). Free API may sleep (~15 min idle). Planned upgrade: Render Starter (~$7) always-on API; same Supabase DB and Storage. Tests and local stay on Docker Postgres + `FILE_STORAGE=local`. |
+| NFR-15 | Hosted demo: Render static site + Render web service (`render.yaml`) and Supabase Postgres (`DATABASE_URL` pooler; `DIRECT_URL` for `prisma migrate deploy`). Free API may sleep (~15 min idle). Planned upgrade: Render Starter (~$7) always-on API; same Supabase DB and Storage. Enable RLS on every public table with no policies for PostgREST `anon` / `authenticated` (Prisma bypasses). Tests and local stay on Docker Postgres + `FILE_STORAGE=local`. |
 
 ---
 
@@ -300,16 +301,15 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 ```text
 SUBMITTED
-PENDING_MANAGER
 PENDING_BOSS
+PENDING_FINANCE
 APPROVED_READY
 RECEIPT_LOGGED
 VARIANCE_REVIEW
-MANUAL_REVIEW
 CLOSED
 ```
 
-Phase 1 originally listed a subset (`PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED_READY`, `RECEIPT_LOGGED`, `VARIANCE_REVIEW`, `CLOSED`). Product clarification added `SUBMITTED` (reject/resubmit) and `MANUAL_REVIEW` (Step 9). Do not persist `REJECTED` as a status; rejection **is** the transition back to `SUBMITTED`.
+Do not persist `REJECTED` as a status; rejection **is** the transition back to `SUBMITTED`. Over-budget is also a return to `SUBMITTED`.
 
 ### 7.2 Prisma models (logical)
 
@@ -317,26 +317,35 @@ Phase 1 originally listed a subset (`PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED
 
 - `id` String cuid
 - `name`, `email` (unique), `passwordHash`
-- `role` enum `BUYER | MANAGER | BOSS | ADMIN` (later optional: `EMPLOYEE` only — never a fifth role)
+- `role` enum `OPERATION_MANAGER | BOSS | FINANCE_MANAGER | PURCHASING | ADMIN`
 - `isActive` Boolean default true
 - `avatarUrl` String? — stored filename internally; API JSON is the authenticated GET path or `null`
 - `avatarMimeType` String?
 - `avatarOriginalName` String?
 - timestamps
 
+**Outlet**
+
+- `id` String cuid
+- `name` String unique
+- `isActive` Boolean default true
+- timestamps
+- Seeded shops: Main Shop, Downtown, North Branch, South Branch. No outlets admin page in v1.
+
 **PurchaseRequest**
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `id` | String cuid | PK |
-| `submitterId` | String FK → User | Buyer who owns the request |
+| `submitterId` | String FK → User | Operation Manager who owns the request |
+| `outletId` | String FK → Outlet | Shop this purchase is for. Required. |
 | `title` | String | Required |
 | `description` | String? | Optional |
-| `budgetAmount` | Decimal(12,2) | Approved / requested budget. Set on submit; Buyer may change only in `SUBMITTED`. Frozen after Boss approve until reject-back. |
-| `amount` | Decimal(12,2)? | Actual spend. Null until receipt log. Variance input. One total for the purchase, even when several photos exist. |
+| `budgetAmount` | Decimal(12,2) | Approved / requested budget. Set on submit; Operation Manager may change only in `SUBMITTED`. Frozen after Finance approve until reject-back or over-budget restart. |
+| `amount` | Decimal(12,2)? | Actual spend. Null until receipt log. Variance input. Cleared on over-budget restart. One total for the purchase, even when several photos exist. |
 | `currency` | String | Default `MMK` (Myanmar Kyat). v1 is MMK-only; no FX. |
 | `status` | PurchaseRequestStatus | FSM current state |
-| `reviewerNote` | String? | Last Manager/Boss/manual note |
+| `reviewerNote` | String? | Last Boss, Finance, or Purchasing-refuse note |
 | `createdAt` / `updatedAt` | DateTime | UTC. UI shows Asia/Yangon date **and** time. |
 | `closedAt` | DateTime? | Set on first transition into `CLOSED`. Null until then. |
 
@@ -352,18 +361,22 @@ Phase 1 originally listed a subset (`PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED
 | `downloadName` | String | Safe ASCII `Content-Disposition` name, e.g. `Local_smoke_Paper_001.jpg` |
 | `createdAt` | DateTime | UTC |
 
-Public JSON `receipts[]`: `{ id, url, mimeType, downloadName, sortOrder }` where `url` is `/api/v1/purchase-requests/:id/receipts/:receiptId/file`. Empty array until the Buyer logs. First item (`sortOrder` 1) is the list/detail preview.
+Public JSON `receipts[]`: `{ id, url, mimeType, downloadName, sortOrder }` where `url` is `/api/v1/purchase-requests/:id/receipts/:receiptId/file`. Empty array until Purchasing logs (and after over-budget restart). First item (`sortOrder` 1) is the list/detail preview.
+
+**ProposalPhoto** (0–5 optional quote/item photos on the Operation Manager proposal)
+
+Same columns as Receipt. Public JSON `proposalPhotos[]` uses `/api/v1/purchase-requests/:id/proposal-photos/:photoId/file`. Survive over-budget restart. Replaceable only while `SUBMITTED` by the owning Operation Manager. Bytes use the same `FILE_STORAGE` as receipts (`uploads/receipts/` locally, or the private Supabase `receipts` bucket).
 
 **PurchaseRequestEvent**
 
-- `id`, `purchaseRequestId`, `actorId` (nullable for pure system rows), `event` (string, e.g. `MANAGER_REJECT`), `fromStatus`, `toStatus`, `note?`, `createdAt` (UTC; UI shows Asia/Yangon date and time)
+- `id`, `purchaseRequestId`, `actorId` (nullable for pure system rows), `event` (string, e.g. `FINANCE_REJECT`), `fromStatus`, `toStatus`, `note?`, `createdAt` (UTC; UI shows Asia/Yangon date and time)
 - API also returns `actorName`, `actorRole` (join; `SYSTEM` if no actor), `actorAvatarUrl` (`null` if no actor or no picture)
 
 **Notification**
 
 - `id`, `userId`, `type`, `purchaseRequestId?`, `title`, `body`, `readAt?`, `createdAt`
 
-Seed (`backend/prisma/seed.ts`): the four local users above.
+Seed (`backend/prisma/seed.ts`): the five local users above plus the four outlet names.
 
 ---
 
@@ -388,24 +401,27 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | POST | `/users/me/avatar` | JWT | Any role. Multipart file `avatar` → `{ user }` |
 | DELETE | `/users/me/avatar` | JWT | Any role. **204** |
 | GET | `/users/:id/avatar-file` | JWT | Any authenticated role; streams image; **404** if none |
-| GET | `/purchase-requests` | JWT | Any (list). Optional `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes), `limit`, `cursor`. `{ items, nextCursor, actionableCount }`. Each item includes `receipts[]` |
+| GET | `/outlets` | JWT | Any. Active shops `{ items: [{ id, name, isActive }] }` |
+| GET | `/purchase-requests` | JWT | Any (list). Optional `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes), `limit`, `cursor`. `{ items, nextCursor, actionableCount }`. Each item includes `receipts[]`, `proposalPhotos[]`, `outletId`, `outletName` |
 | GET | `/purchase-requests/export` | JWT | Any. Same filters as list (not paginated). CSV (UTF-8 BOM). Over 5000 rows → `422 EXPORT_TOO_LARGE` |
-| GET | `/purchase-requests/:id` | JWT | Any (read). Includes `events` timeline and `receipts[]` |
-| POST | `/purchase-requests` | JWT | `BUYER` create as `SUBMITTED`. Optional `{ submit: true }` also runs `SUBMIT` |
-| PATCH | `/purchase-requests/:id` | JWT | `BUYER` + `SUBMITTED` + owner |
-| POST | `/purchase-requests/:id/submit` | JWT | `BUYER` owner: `SUBMITTED` → `PENDING_MANAGER` |
-| POST | `/purchase-requests/:id/manager-review` | JWT | `MANAGER` `{ decision: APPROVE\|REJECT, note? }` |
+| GET | `/purchase-requests/:id` | JWT | Any (read). Includes `events` timeline, `receipts[]`, `proposalPhotos[]` |
+| POST | `/purchase-requests` | JWT | `OPERATION_MANAGER` create as `SUBMITTED`. Required `outletId`. Optional `{ submit: true }` also runs `SUBMIT` |
+| PATCH | `/purchase-requests/:id` | JWT | `OPERATION_MANAGER` + `SUBMITTED` + owner. Optional `outletId` |
+| POST | `/purchase-requests/:id/submit` | JWT | `OPERATION_MANAGER` owner: `SUBMITTED` → `PENDING_BOSS` |
 | POST | `/purchase-requests/:id/boss-review` | JWT | `BOSS` `{ decision: APPROVE\|REJECT, note? }` |
-| POST | `/purchase-requests/:id/receipt` | JWT | `BUYER` owner, **multipart** `amount` + file field `receipt` **1–5** times → store photos, log, variance chain |
+| POST | `/purchase-requests/:id/finance-review` | JWT | `FINANCE_MANAGER` `{ decision: APPROVE\|REJECT, note? }` |
+| POST | `/purchase-requests/:id/refuse` | JWT | `PURCHASING` `{ note }` required. `APPROVED_READY` → `SUBMITTED` |
+| POST | `/purchase-requests/:id/receipt` | JWT | `PURCHASING`, **multipart** `amount` + file field `receipt` **1–5** times → store photos, log, variance chain |
 | GET | `/purchase-requests/:id/receipts/:receiptId/file` | JWT | Any who can read the request; streams that image; **404** if missing |
-| POST | `/purchase-requests/:id/manual-review` | JWT | `MANAGER` `{ note }` → `CLOSED` |
-| GET | `/queues/manager` | JWT | `MANAGER`. Convenience list of `PENDING_MANAGER` (`{ items, nextCursor }`). Not a permission wall. |
+| POST | `/purchase-requests/:id/proposal-photos` | JWT | `OPERATION_MANAGER` owner + `SUBMITTED`. Multipart file field `photo` **1–5** times. Replaces previous proposal photos |
+| GET | `/purchase-requests/:id/proposal-photos/:photoId/file` | JWT | Any who can read the request; streams that image; **404** if missing |
 | GET | `/queues/boss` | JWT | `BOSS`. Convenience list of `PENDING_BOSS`. |
-| GET | `/queues/buyer` | JWT | `BUYER`. Own `APPROVED_READY` only. |
-| GET | `/queues/manual` | JWT | `MANAGER`. Convenience list of `MANUAL_REVIEW`. |
+| GET | `/queues/finance` | JWT | `FINANCE_MANAGER`. Convenience list of `PENDING_FINANCE`. |
+| GET | `/queues/purchasing` | JWT | `PURCHASING`. Convenience list of `APPROVED_READY`. |
+| GET | `/queues/operations` | JWT | `OPERATION_MANAGER`. Own `SUBMITTED` only. |
 | GET | `/notifications` | JWT | Current user. `{ items, nextCursor, needsActionCount }`. Each item includes `needsAction` |
 | POST | `/notifications/:id/read` | JWT | Owner |
-| GET | `/reports` | JWT | Any. Required `from` and `to` (ISO, max 366 days). `{ items, totals }` — closed rows plus totals including `ongoingCount`. Over 5000 closed rows → `422 EXPORT_TOO_LARGE` |
+| GET | `/reports` | JWT | Any. Required `from` and `to` (ISO, max 366 days). `{ items, totals }` — open requests plus closed in period, with snapshot cells and `createdAt`. Over 5000 snapshot rows → `422 EXPORT_TOO_LARGE` |
 | GET | `/reports/export` | JWT | Any. Same required `from` / `to`. CSV |
 | GET | `/health` | Public | `{ status: "ok" }` on the **Express root** (`http://localhost:3000/health`), not under `/api/v1` |
 
@@ -432,26 +448,28 @@ Stack: Vite + React 19 SPA (`frontend/`), Tailwind CSS v4, shadcn/ui, React Hook
 | `/profile` | Name, email, role (read-only role), **own** profile picture upload/replace/remove |
 | `/settings` | Theme, change password, and display facts (Myanmar time, MMK, English). |
 | `/users` | User list (avatar + name) + create/edit role / deactivate / delete. **`ADMIN` or `BOSS` only.** |
-| `/requests` | Table/list of all requests; filters (Status + From / To on **created**); **Export CSV**; row actions **only for the concerned actor**. Columns include created, updated, closed (date and time). |
-| `/requests/new` | RHF: title, description, `budgetAmount`; currency defaults to `MMK` (Myanmar Kyat); save draft or submit |
-| `/requests/[id]` | Detail + **History timeline** (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise **read-only**. Buyer in `APPROVED_READY`: RHF amount + **1–5** photos with compress + previews. After log, a gallery of stored receipts. Click a photo to enlarge. |
-| `/reports` | Closed-request table (period picker, date and time) + **Export CSV**. Title opens the request. |
+| `/requests` | Table/list of all requests; filters (Status + From / To on **created**); **Export CSV**; row actions **only for the concerned actor**. Columns include outlet, created, updated, closed (date and time). |
+| `/requests/new` | RHF: title, **outlet** (shop dropdown), optional **proposal photos** (1–5, same picker as receipts), description, `budgetAmount`; currency defaults to `MMK` (Myanmar Kyat); save draft or submit |
+| `/requests/[id]` | Detail + **History timeline** (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise **read-only**. Operation Manager in `SUBMITTED` can change the outlet and proposal photos. Purchasing in `APPROVED_READY`: RHF amount + **1–5** photos with compress + previews, **or** refuse to buy with a required note. After log, a gallery of stored receipts. Click a photo to enlarge. |
+| `/reports` | Snapshot table (period picker) + **Export CSV**. Title opens the request. Columns: Date (`createdAt`), Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. |
 
 ### 9.3 Action panel rules (UI)
 
-Show **Approve / Reject** (or the receipt form) only when this user is the **concerned actor** for the current status. If they are not concerned, the panel is omitted — the page is read-only. Do not offer extra actions that would skip a step (there is no Manager “Ready to Buy” button).
+Show **Approve / Reject** (or the receipt form / refuse to buy) only when this user is the **concerned actor** for the current status. If they are not concerned, the panel is omitted — the page is read-only. Do not offer extra actions that would skip a step (there is no Finance “Ready to Buy” button).
 
 If the UI is stale (status changed after the page loaded), a click still hits the API and may return **409** `ILLEGAL_TRANSITION`. Treat that as the source of truth: refresh and drop the buttons.
 
-Receipt form (Buyer, `APPROVED_READY`): React Hook Form — `amount` number + **multiple** file input (1–5). Run compress in `src/lib/compress-receipt.ts` on **each** file before `FormData` submit. Show a thumbnail per file and “Compressing photo…”. Click a thumbnail (or a stored receipt / profile photo) to enlarge; Esc or click outside closes. Several receipts: next/prev. Detail view shows the gallery via `GET .../receipts/:receiptId/file`. **Locked:** fetch each file with `Authorization` and `URL.createObjectURL` for `<img src>`.
+Receipt form (Purchasing, `APPROVED_READY`): React Hook Form — `amount` number + **multiple** file input (1–5). Run compress on **each** file before `FormData` submit. Show a thumbnail per file and “Compressing photo…”. Click a thumbnail (or a stored receipt / proposal / profile photo) to enlarge; Esc or click outside closes. Several photos: next/prev. Detail view shows proposal photos and receipts via authenticated GET file paths. **Locked:** fetch each file with `Authorization` and `URL.createObjectURL` for `<img src>`. Same panel: **Refuse to buy** with a required note (`POST .../refuse`). No Yes/No confirm.
 
-Yes/No confirm (accessible dialog, not `window.confirm`) only for **account changes**: logout, create user, change role, activate/deactivate, delete user, change own password, set someone else’s password. Do **not** confirm Approve, Reject, log receipt, close, theme, or save draft.
+Operation Manager create/revise: optional proposal photos with the same picker, compress, and enlarge behavior. New files replace the current set.
+
+Yes/No confirm (accessible dialog, not `window.confirm`) only for **account changes**: logout, create user, change role, activate/deactivate, delete user, change own password, set someone else’s password. Do **not** confirm Approve, Reject, log receipt, refuse to buy, theme, or save draft.
 
 ### 9.4 Reports UI
 
-- **Closed purchases:** table of `CLOSED` requests with `budgetAmount`, `amount`, variance (actual − budget), within/over flag, **closed at** (date and time). Title is a link to `/requests/:id`. Color only the variance label (green Within budget, amber Over budget); keep the amount as normal text.
+- **Snapshot table:** Date (`createdAt`, `9 Sep 2026, 4:12 PM`), Description (title link), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Open requests always appear; `CLOSED` rows stay if they closed in the selected period. Actor cells use Draft / Submitted / Revise, Pending / Approved / Reject, Buy / Logged / Refused, or —. Status uses the same badge as the request list.
 - **Period report:** `from` / `to` in Asia/Yangon (include time). Default: current Myanmar-time month start through now. Cards: closed count, ongoing (open now), over-budget closes, within-budget closes.
-- **Export CSV** for the current period.
+- **Export CSV** for the current period (snapshot columns).
 
 ### 9.5 History UI
 
@@ -463,55 +481,55 @@ Vertical timeline on detail, oldest first (**locked: oldest first**). Each row: 
 
 ### 10.1 Finite state machine
 
-Events: `SUBMIT`, `MANAGER_APPROVE`, `MANAGER_REJECT`, `BOSS_APPROVE`, `BOSS_REJECT`, `LOG_RECEIPT`, `RUN_VARIANCE`, `VARIANCE_WITHIN`, `VARIANCE_OVER`, `MANUAL_CLOSE`.
+Events: `SUBMIT`, `BOSS_APPROVE`, `BOSS_REJECT`, `FINANCE_APPROVE`, `FINANCE_REJECT`, `LOG_RECEIPT`, `PURCHASING_REFUSE`, `RUN_VARIANCE`, `VARIANCE_WITHIN`, `VARIANCE_OVER`.
 
 ```text
-SUBMITTED --SUBMIT--> PENDING_MANAGER
-PENDING_MANAGER --MANAGER_APPROVE--> PENDING_BOSS
-PENDING_MANAGER --MANAGER_REJECT--> SUBMITTED
-PENDING_BOSS --BOSS_APPROVE--> APPROVED_READY
+SUBMITTED --SUBMIT--> PENDING_BOSS
+PENDING_BOSS --BOSS_APPROVE--> PENDING_FINANCE
 PENDING_BOSS --BOSS_REJECT--> SUBMITTED
+PENDING_FINANCE --FINANCE_APPROVE--> APPROVED_READY
+PENDING_FINANCE --FINANCE_REJECT--> SUBMITTED
 APPROVED_READY --LOG_RECEIPT--> RECEIPT_LOGGED
+APPROVED_READY --PURCHASING_REFUSE--> SUBMITTED
 RECEIPT_LOGGED --RUN_VARIANCE--> VARIANCE_REVIEW
 VARIANCE_REVIEW --VARIANCE_WITHIN--> CLOSED
-VARIANCE_REVIEW --VARIANCE_OVER--> MANUAL_REVIEW
-MANUAL_REVIEW --MANUAL_CLOSE--> CLOSED
+VARIANCE_REVIEW --VARIANCE_OVER--> SUBMITTED
 ```
 
 Illegal API calls (must 409). These are **not** UI buttons — the concerned actor only sees Approve / Reject for their own step:
 
-- `PENDING_MANAGER` + `BOSS_APPROVE` or any jump to `APPROVED_READY`
+- `PENDING_BOSS` + `FINANCE_APPROVE` or any jump to `APPROVED_READY`
 - `APPROVED_READY` → `CLOSED` without receipt + variance
-- `SUBMITTED` + `MANAGER_APPROVE`
+- `SUBMITTED` + `BOSS_APPROVE`
 - `CLOSED` + any event
 
 `LOG_RECEIPT` HTTP handler applies `LOG_RECEIPT` then `RUN_VARIANCE` then `VARIANCE_WITHIN` or `VARIANCE_OVER` in one transaction.
 
 ### 10.2 Happy path (within budget)
 
-Buyer create/submit → Manager approve → Boss approve → Buyer receipt (`amount` ≤ `budgetAmount`) → `CLOSED`.
+Operation Manager create/submit → Boss approve → Finance approve → Purchasing receipt (`amount` ≤ `budgetAmount`) → `CLOSED`.
 
 ### 10.3 Rejection loop
 
-Manager or Boss reject → `SUBMITTED` → in-app `RESUBMIT_REQUIRED` → Buyer edits `budgetAmount`/title → submit → `PENDING_MANAGER` again (Boss review does not resume mid-stream; the Manager always sees it first).
+Boss, Finance, or Purchasing refuse → `SUBMITTED` → in-app `RESUBMIT_REQUIRED` → Operation Manager edits `budgetAmount`/title → submit → `PENDING_BOSS` again (Finance review does not resume mid-stream; the Boss always sees it first).
 
 ### 10.4 Over budget
 
-After receipt, `amount` > `budgetAmount` → `MANUAL_REVIEW` → Manager note + close → `CLOSED` with **actual** `amount`.
+After receipt, `amount` > `budgetAmount` → `SUBMITTED`. Clear `amount` and receipt files. Operation Manager revises and restarts Boss → Finance → Purchasing. The request does **not** close over budget.
 
 ```mermaid
 stateDiagram-v2
   [*] --> SUBMITTED
-  SUBMITTED --> PENDING_MANAGER: SUBMIT
-  PENDING_MANAGER --> PENDING_BOSS: MANAGER_APPROVE
-  PENDING_MANAGER --> SUBMITTED: MANAGER_REJECT
-  PENDING_BOSS --> APPROVED_READY: BOSS_APPROVE
+  SUBMITTED --> PENDING_BOSS: SUBMIT
+  PENDING_BOSS --> PENDING_FINANCE: BOSS_APPROVE
   PENDING_BOSS --> SUBMITTED: BOSS_REJECT
+  PENDING_FINANCE --> APPROVED_READY: FINANCE_APPROVE
+  PENDING_FINANCE --> SUBMITTED: FINANCE_REJECT
   APPROVED_READY --> RECEIPT_LOGGED: LOG_RECEIPT
+  APPROVED_READY --> SUBMITTED: PURCHASING_REFUSE
   RECEIPT_LOGGED --> VARIANCE_REVIEW: RUN_VARIANCE
   VARIANCE_REVIEW --> CLOSED: VARIANCE_WITHIN
-  VARIANCE_REVIEW --> MANUAL_REVIEW: VARIANCE_OVER
-  MANUAL_REVIEW --> CLOSED: MANUAL_CLOSE
+  VARIANCE_REVIEW --> SUBMITTED: VARIANCE_OVER
 ```
 
 ---
@@ -520,19 +538,19 @@ stateDiagram-v2
 
 Authentication required except login and health.
 
-| Action | BUYER | MANAGER | BOSS | ADMIN |
-| --- | --- | --- | --- | --- |
-| List / read any request | Yes | Yes | Yes | Yes (read-only actions) |
-| Create / patch own `SUBMITTED` | Yes (owner) | No | No | No |
-| Submit / resubmit | Yes (owner) | No | No | No |
-| Manager approve/reject | No | Yes | No | No |
-| Boss approve/reject | No | No | Yes | No |
-| Log receipt | Yes (owner) | No | No | No |
-| Manual review close | No | Yes | No | No |
-| View closed-request reports | Yes | Yes | Yes | Yes |
-| Export CSV (list or reports) | Yes | Yes | Yes | Yes |
-| Create / list / patch / delete users | No | No | Yes | Yes |
-| Own profile picture upload / remove | Yes | Yes | Yes | Yes |
+| Action | OPERATION_MANAGER | BOSS | FINANCE_MANAGER | PURCHASING | ADMIN |
+| --- | --- | --- | --- | --- | --- |
+| List / read any request | Yes | Yes | Yes | Yes | Yes (read-only actions) |
+| Create / patch own `SUBMITTED` | Yes (owner) | No | No | No | No |
+| Submit / resubmit | Yes (owner) | No | No | No | No |
+| Boss approve/reject | No | Yes | No | No | No |
+| Finance approve/reject | No | No | Yes | No | No |
+| Log receipt | No | No | No | Yes | No |
+| Refuse to buy | No | No | No | Yes | No |
+| View closed-request reports | Yes | Yes | Yes | Yes | Yes |
+| Export CSV (list or reports) | Yes | Yes | Yes | Yes | Yes |
+| Create / list / patch / delete users | No | Yes | No | No | Yes |
+| Own profile picture upload / remove | Yes | Yes | Yes | Yes | Yes |
 
 “See all, act only when concerned” is the v1 visibility rule. On a given request, non-concerned users are **read-only**. Role checks are **server-side** on every mutating endpoint. Missing JWT → 401. Wrong role or not owner → 403. Wrong state → 409.
 
@@ -561,6 +579,7 @@ Local PostgreSQL is Docker Compose **`postgres:16`** (`backend/docker-compose.ym
 
 - Blueprint: repo-root `render.yaml`. SPA `VITE_API_BASE_URL` is the Render API origin. API `CORS_ORIGIN` is the static site origin. `JWT_SECRET` ≥ 32 chars.
 - `GET /health` stays on the Express root. Public file URLs stay the existing authenticated GET routes.
+- Supabase: **RLS enabled** on every public table (`User`, `Outlet`, `PurchaseRequest`, `Receipt`, `ProposalPhoto`, `PurchaseRequestEvent`, `Notification`) with **no policies** for `anon` / `authenticated`. Prisma bypasses RLS. Do **not** `FORCE ROW LEVEL SECURITY`. Do **not** put the anon key in the SPA.
 - Do **not** use a Render persistent disk for receipts/avatars. Do **not** use Render free Postgres (30-day expiry) for the demo.
 - `.do/app.yaml` remains an alternate DigitalOcean spec. Prefer Render + Supabase for the $0 / $7 path.
 
@@ -574,10 +593,12 @@ src/
   db/prisma.ts                 # Prisma 7 + @prisma/adapter-pg
   domain/
     purchase-fsm.ts            # pure transitions
-    variance.ts        # pure cents compare
+    variance.ts                # pure cents compare
+    report-snapshot.ts         # last-SUBMIT-cycle actor cells
+    notification-needs-action.ts
   routes/v1/                   # thin: validators + middleware + controllers
   controllers/
-  services/                    # Prisma, domain, file-store, receipt/avatar-storage
+  services/                    # Prisma, domain, file-store, receipt/avatar-storage, outlets
   middleware/                  # authenticate, authorize, validate, errors, i18n
   validators/
   utils/
@@ -610,7 +631,7 @@ The same domain names (`checkVariance`, status enums, `/api/v1` shapes) must mat
 
 - Scaffold independent `frontend/` (Vite) and `backend/` (Express) apps with their own `package.json`. Docker Compose PostgreSQL (`postgres:16`, host port **5434**) for the API.
 - JWT login/me, header layout, Home / Profile / Settings, light/dark theme. No public register.
-- `User` model and seed **Admin**, Boss, Manager, Buyer (`isActive`).
+- `User` model and seed **Admin**, Boss, Finance Manager, Operation Manager, Purchasing (`isActive`).
 
 ### Phase 1 — Schema design
 
@@ -622,36 +643,36 @@ The same domain names (`checkVariance`, status enums, `/api/v1` shapes) must mat
 - RBAC helpers on every mutating route.
 - Requests list/detail for all roles; **Approve / Reject only for the concerned actor**; everyone else read-only.
 - List/detail show created, updated, closed as **date and time** (`Asia/Yangon`). Detail **History** timeline from `events`.
-- `/users` for Admin and Boss; tests: Manager 403 on user create; cannot deactivate, delete, or demote last Admin; cannot change own role; cannot delete a user who has purchase history.
-- Unit tests: one role per user; Buyer cannot manager-review; Admin cannot boss-review.
+- `/users` for Admin and Boss; tests: Finance Manager 403 on user create; cannot deactivate, delete, or demote last Admin; cannot change own role; cannot delete a user who has purchase history.
+- Unit tests: one role per user; Operation Manager cannot finance-review; Admin cannot boss-review.
 
 ### Phase 3 — Approval logic and rejection loops
 
-- FSM module + submit, manager-review, boss-review endpoints.
-- Reject → `SUBMITTED` + in-app notification for Buyer resubmit.
-- Tests: Manager approve lands on `PENDING_BOSS` (not Ready to Buy); reject returns to submit; resubmit goes to Manager not Boss. API 409 on illegal jumps.
+- FSM module + submit, boss-review, finance-review endpoints.
+- Reject → `SUBMITTED` + in-app notification for Operation Manager resubmit.
+- Tests: Boss approve lands on `PENDING_FINANCE` (not Ready to Buy); reject returns to submit; resubmit goes to Boss not Finance. API 409 on illegal jumps.
 
 ### Phase 4 — Variance routing
 
-- Receipt **1–5 photos** (multipart + client compress each) then `checkVariance`; `VARIANCE_REVIEW` then `CLOSED` or `MANUAL_REVIEW`.
-- Manager `manual-review` → `CLOSED`.
+- Receipt **1–5 photos** (multipart + client compress each) then `checkVariance`; `VARIANCE_REVIEW` then `CLOSED` or `SUBMITTED`.
+- Over-budget clears `amount` and receipts and returns to Operation Manager. There is no `manual-review`.
 - Tests: missing / too many / non-image file → 422; Within Budget and Over Budget unit tests.
 
-### Phase 5 — Closed-request report
+### Phase 5 — Snapshot report
 
-- `/reports` and `/reports/export` from `CLOSED` purchase requests.
-- `/reports` UI: closed-request actuals vs budget (date and time).
+- `/reports` and `/reports/export` from open requests plus `CLOSED` in the period, with last-cycle actor cells.
+- `/reports` UI: Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status.
 - **Export CSV** on `/requests` and `/reports` (any authenticated user). UTF-8 BOM; timestamps include time.
-- A within-budget close and an over-budget close each appear once on the report.
+- A within-budget close appears on the report. Over-budget does not close, so the over-budget-closes card stays 0 unless a later change closes over budget.
 
 ### Definition of done (v1)
 
 - `npm run build` and unit/integration tests pass.
 - Illegal FSM transitions return 409 on the API (stale or crafted requests). The UI does not offer skip buttons.
-- Rejection notifies the Buyer in-app.
-- Over-budget never auto-closes; Manager manual close required.
-- Buyer cannot close Step 6 without **1–5** receipt photos; compressed JPEG/WebP is stored via `FILE_STORAGE` (local dir or Supabase `receipts`). Download names are safe ASCII from the title (or `receipt_<id>_NNN`); never the device filename.
-- Closed-request report lists each `CLOSED` row with budget vs actual.
+- Rejection notifies the Operation Manager in-app.
+- Over-budget never auto-closes; it returns to Operation Manager (`SUBMITTED`).
+- Purchasing cannot leave `APPROVED_READY` without **1–5** receipt photos; compressed JPEG/WebP is stored via `FILE_STORAGE` (local dir or Supabase `receipts`). Download names are safe ASCII from the title (or `receipt_<id>_NNN`); never the device filename.
+- Snapshot report lists open requests plus closed-in-period rows with one cell per workflow step.
 - Request detail shows a History timeline with date and time (`9 Sep 2026, 4:12 PM`). CSV export works for list and reports for any authenticated user.
 - Admin and Boss can create users (the only way to add accounts); Admin cannot Approve/Reject; last Admin cannot be deactivated or deleted. No public register.
 - Every role can set and remove their own profile picture; others see it (or initials) in the header, `/users`, and History. Files live via `FILE_STORAGE` (local dir or Supabase `avatars`).
@@ -661,7 +682,7 @@ The same domain names (`checkVariance`, status enums, `/api/v1` shapes) must mat
 ## 14. Open items (explicitly deferred)
 
 - Restricting report pages to Boss later.
-- Employee role for submit/resubmit (optional later). Do **not** add a fifth role; Manager already owns first review and over-budget close.
+- Extra submitter roles. Five roles are locked; do not add a sixth.
 - Email notifications and email invites.
 - Hosted first-Admin bootstrap (how the first Admin exists on Render + Supabase). Local seed already creates `admin@local.test`. Decide this at deploy; do not invent a public register to solve it.
 - Browser-local timezone toggle (v1 is Myanmar time only; Settings states that).

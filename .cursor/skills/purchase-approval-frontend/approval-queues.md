@@ -1,14 +1,14 @@
-# Approval queues and React Query loading states
+# Lists, queues, and React Query loading states
 
-Implement React Query to handle loading states for the approval queues.
+Implement React Query to handle loading states for requests, reports, and optional role queue filters.
 
 Workflow (for UI copy and status filters only — the server owns transitions):
 
-1. Buyer submits / resubmits → `PENDING_MANAGER`
-2. Manager (`MANAGER`) review → reject back to `SUBMITTED`, or `PENDING_BOSS`
-3. Boss review → reject back to `SUBMITTED`, or `APPROVED_READY`
-4. Buyer logs purchase + **receipt photo** (multipart, auto-compress)
-5. System variance: within budget → `CLOSED`; over budget → `MANUAL_REVIEW` then the **same** Manager closes → `CLOSED`
+1. Operation Manager submits / resubmits → `PENDING_BOSS`
+2. Boss review → reject back to `SUBMITTED`, or `PENDING_FINANCE`
+3. Finance review → reject back to `SUBMITTED`, or `APPROVED_READY`
+4. Purchasing logs purchase + **1–5 receipt photos** (multipart, auto-compress), **or refuses** with a required note → `SUBMITTED`
+5. System variance: within budget → `CLOSED`; over budget → `SUBMITTED` (clear amount/receipts; keep proposal photos; Operation Manager revises)
 
 ## Hooks
 
@@ -17,72 +17,59 @@ One hook, parameterized — do not copy-paste `useQuery` four times with differe
 `src/features/queues/use-queue.ts`:
 
 ```ts
+const QUEUE_STATUS = {
+  boss: "PENDING_BOSS",
+  finance: "PENDING_FINANCE",
+  purchasing: "APPROVED_READY",
+  operations: "SUBMITTED",
+} as const
+
 export function useQueue(name: QueueName) {
-  return useQuery({
+  const status = QUEUE_STATUS[name]
+  return useInfiniteQuery({
     queryKey: queryKeys.queues.byName(name),
-    queryFn: () => api.get<PurchaseRequestListResponse>(`/api/v1/queues/${name}`),
+    queryFn: ({ pageParam }) =>
+      api.get<PurchaseRequestListResponse>(
+        `/api/v1/purchase-requests${buildQuery({ status, limit: PAGE_LIMIT, cursor: pageParam })}`,
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   })
 }
 ```
 
-Pages call `useQueue("manager" | "boss" | "buyer" | "manual")` and pass the result into presentational UI.
+`QueueName` is `"boss" | "finance" | "purchasing" | "operations"`. There is **no** `manager` or `manual` queue. Shipped UI filters via list `status`, not `/queues/:name` pages.
 
-Mutations live in small hooks next to the page (`useManagerReview`, `useLogReceipt`, …). `onSuccess` invalidates `queryKeys.queues.all`.
+Mutations live next to the page. `onSuccess` invalidates `queryKeys.purchaseRequests.all`, `queryKeys.queues.all`, and notifications as needed.
 
 ## Required loading UI
 
-Every queue page uses the same `QueryStatus` wrapper. Check **`isPending` first**, then **`isError`**, then render `data` (TanStack Query v5; this narrows `data` in TypeScript). Do not use `isLoading` as the primary gate.
+Every list/report page uses the same `QueryStatus` wrapper. Check **`isPending` first**, then **`isError`**, then render `data` (TanStack Query v5). Do not use `isLoading` as the primary gate.
 
 | State | When | UI |
 | --- | --- | --- |
-| Pending | `isPending` | Accessible skeleton list (`role="status"`, text "Loading queue") — not a blank page |
+| Pending | `isPending` | Accessible skeleton (`role="status"`) — not a blank page |
 | Error | `isError` | Message from `error.message` + Retry button calling `refetch()` |
-| Empty | success and `items.length === 0` | "No items in this queue." |
-| Success | `items.length > 0` | `QueueList` of `QueueCard` |
-| Refetch | `isFetching && !isPending` | Subtle inline "Updating…" next to the heading; do not replace the list |
+| Empty | success and no items | Real empty copy |
+| Success | items present | Table / list / cards |
+| Refetch | `isFetching && !isPending` | Subtle “Updating…”; do not replace the list |
 
 `QueryStatus` is presentational: props `isPending`, `isError`, `isFetching`, `errorMessage`, `isEmpty`, `onRetry`, `children`. It does not call React Query.
 
 ## Presentational pieces
 
-`QueueCard` props: `item: PurchaseRequest`. Shows title, requester, estimated budget, actual cost (if any), `StatusBadge`, **created / updated / closed** via `formatYangon` from `src/lib/datetime.ts` (`Asia/Yangon`, date **and** time — never date-only, never USD). Format money as **Myanmar Kyat** (`MMK`) with `Intl.NumberFormat("en", { style: "currency", currency: "MMK" })`. No buttons inside the card unless the page passes `actions?: ReactNode`.
+`QueueCard` / request row props: `item: PurchaseRequest`. Shows title, submitter, outlet, budget, amount (if any), `StatusBadge`, **created / updated / closed** via `formatYangon` (`Asia/Yangon`, date **and** time). Format money as **Myanmar Kyat** (`MMK`) with `Intl.NumberFormat("en", { style: "currency", currency: "MMK" })`.
 
-Queue-specific actions stay on the **page**, and only when this user is the **concerned actor** for that item’s status. Otherwise the card/detail is **read-only** (no Approve / Reject). Manager never gets a “skip to Ready to Buy” control — they only see Approve / Reject while the item is in their queue (`PENDING_MANAGER` / over-budget close). If a stale mutation still hits the API, show the 409 message and refetch.
+Actions stay on the **detail page**, and only when this user is the **concerned actor** for that status. Otherwise read-only (no Approve / Reject / receipt / refuse).
 
-- Manager / Boss: Approve / Reject (optional note → `ReviewDecisionBody`) **only** on items in that role’s current step. Do **not** add a Yes/No confirm on Approve, Reject, receipt, or close.
-- Buyer: actual `amount` + **1–5** receipt photos (not a URL). Compress each file with `src/lib/compress-receipt.ts` (`browser-image-compression`: `maxSizeMB: 1`, `maxWidthOrHeight: 1920`, `useWebWorker: true`, prefer JPEG). Preview each compressed file. If compress fails, upload that original only if ≤ 5 MB. File input: `accept="image/*"` `multiple` `capture="environment"`. Submit `FormData` via `api.postForm` to `POST /api/v1/purchase-requests/:id/receipt` (`receipt` appended 1–5 times). Do not collect `receiptUrl` from the Buyer. Show this form only in `APPROVED_READY` for the owning Buyer.
-- Manager (`MANAGER`) on the manual queue: close over-budget items with a required note → `ManualReviewBody`
+- Boss / Finance: Approve / Reject (optional note) **only** in `PENDING_BOSS` / `PENDING_FINANCE`. No Yes/No confirm.
+- Purchasing in `APPROVED_READY`: amount + **1–5** receipt photos via compress + `api.postForm` (`receipt` field), **or** refuse with required note. No typed URL.
+- Operation Manager in `SUBMITTED`: edit title/outlet/budget, optional proposal photos (`photo` field 1–5), save draft or submit.
 
-Disable action buttons while the mutation `isPending`. On mutation error, show the API message on the card/page, not a `window.alert` or `window.confirm`.
+Disable action buttons while the mutation `isPending`. On mutation error, show the API message — not `window.alert` / `window.confirm`.
 
-**Export CSV:** any authenticated user. Trigger download of `GET /api/v1/purchase-requests/export` (current filters) with `Authorization`. Do not parse the body as JSON (`api.getBlob` / text). UTF-8 BOM. Same for reports: `GET /api/v1/reports/export`.
-
-## Pages
-
-Each `*-queue-page.tsx` is a container:
-
-```tsx
-const { isPending, isError, isFetching, data, error, refetch } = useQueue("manager")
-
-return (
-  <>
-    <h1>Manager queue</h1>
-    <QueryStatus
-      isPending={isPending}
-      isError={isError}
-      isFetching={isFetching}
-      errorMessage={error?.message}
-      isEmpty={(data?.items.length ?? 0) === 0}
-      onRetry={() => { void refetch() }}
-    >
-      <QueueList items={data.items} />
-    </QueryStatus>
-  </>
-)
-```
-
-Only render `data.items` after pending and error checks (or optional-chain inside `QueryStatus` children that run only on success).
+**Export CSV:** any authenticated user. `GET /api/v1/purchase-requests/export` and `GET /api/v1/reports/export` via `api.getBlob`. UTF-8 BOM.
 
 ## Role gating
 
-Header shows queue links for `user.role`. **`MANAGER` gets two links:** first-line queue and over-budget manual queue. Direct URL visits by the wrong role hit `RoleRoute` → `/`. Buyers use `/queues/buyer`; they do not get manager/manual queues.
+Header does **not** show `/queues/:name` links. Role queues are API filters; the product surfaces are Requests, detail, and Reports. Wrong-role visits to `/requests/new` or `/users` hit `RoleRoute` → `/`.

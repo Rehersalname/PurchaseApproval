@@ -1,5 +1,5 @@
-import { buyerUser } from "@/test/fixtures"
 import { jsonResponse, requestPath } from "@/test/fetch"
+import { buyerUser } from "@/test/fixtures"
 import { renderApp, screen } from "@/test/render"
 
 describe("ReportsPage", () => {
@@ -17,7 +17,7 @@ describe("ReportsPage", () => {
     expect(screen.queryByText("Budget vs actual")).not.toBeInTheDocument()
   })
 
-  it("links each title to the request and labels variance", async () => {
+  it("shows a snapshot table with title links and step cells", async () => {
     await renderApp(null, {
       route: "/reports",
       user: buyerUser,
@@ -30,49 +30,51 @@ describe("ReportsPage", () => {
             items: [
               {
                 id: "req-1",
-                title: "Office chairs",
+                title: "Rice Cooker",
+                outletName: "Main Shop",
                 submitterName: buyerUser.name,
+                status: "SUBMITTED",
+                operationManager: "REVISE",
+                boss: "APPROVED",
+                finance: "REJECTED",
+                purchasing: null,
                 budgetAmount: 150000,
-                amount: 140000,
-                varianceAmount: -10000,
-                withinBudget: true,
-                closedAt: "2026-09-09T09:42:00.000Z",
-                currency: "MMK",
-              },
-              {
-                id: "req-2",
-                title: "Printer",
-                submitterName: buyerUser.name,
-                budgetAmount: 100000,
-                amount: 120000,
-                varianceAmount: 20000,
-                withinBudget: false,
-                closedAt: "2026-09-09T09:42:00.000Z",
+                amount: null,
+                varianceAmount: null,
+                withinBudget: null,
+                createdAt: "2026-09-09T09:42:00.000Z",
+                closedAt: null,
                 currency: "MMK",
               },
             ],
             totals: {
-              count: 2,
-              totalActual: 260000,
-              totalBudget: 250000,
-              overBudgetCount: 1,
-              withinBudgetCount: 1,
-              ongoingCount: 0,
+              count: 0,
+              totalActual: 0,
+              totalBudget: 0,
+              overBudgetCount: 0,
+              withinBudgetCount: 0,
+              ongoingCount: 1,
             },
           })
         }
       },
     })
 
-    expect(await screen.findByRole("link", { name: "Office chairs" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Rice Cooker" })).toHaveAttribute(
       "href",
       "/requests/req-1",
     )
-    expect(screen.getByRole("link", { name: "Printer" })).toHaveAttribute(
-      "href",
-      "/requests/req-2",
-    )
-    expect(screen.getByText("Within budget")).toBeInTheDocument()
-    expect(screen.getByText("Over budget")).toBeInTheDocument()
+    expect(screen.getByText("Main Shop")).toBeInTheDocument()
+    expect(screen.getByText("Date")).toBeInTheDocument()
+    expect(screen.getByText("9 Sep 2026, 4:12 PM")).toBeInTheDocument()
+    expect(screen.getByText("Operation Manager")).toBeInTheDocument()
+    expect(screen.getByText("Boss")).toBeInTheDocument()
+    expect(screen.getByText("Finance Manager")).toBeInTheDocument()
+    expect(screen.getByText("Purchasing")).toBeInTheDocument()
+    expect(screen.getByText("Revise")).toBeInTheDocument()
+    expect(screen.getByText("Approved")).toBeInTheDocument()
+    expect(screen.getByText("Reject")).toBeInTheDocument()
+    expect(screen.getByText("—")).toBeInTheDocument()
+    expect(screen.getByText("Submitted")).toBeInTheDocument()
   })
 })

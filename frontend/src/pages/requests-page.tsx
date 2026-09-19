@@ -20,12 +20,11 @@ import type { PurchaseRequestListFilters, PurchaseRequestStatus } from "@/types/
 
 const STATUSES: PurchaseRequestStatus[] = [
   "SUBMITTED",
-  "PENDING_MANAGER",
   "PENDING_BOSS",
+  "PENDING_FINANCE",
   "APPROVED_READY",
   "RECEIPT_LOGGED",
   "VARIANCE_REVIEW",
-  "MANUAL_REVIEW",
   "CLOSED",
 ]
 
@@ -97,7 +96,7 @@ export function RequestsPage() {
         description={t("requests.description")}
         actions={
           <div className="flex flex-wrap gap-2">
-            {user?.role === "BUYER" ? (
+            {user?.role === "OPERATION_MANAGER" ? (
               <Link to="/requests/new" className={cn(buttonVariants(), "min-h-10")}>
                 {t("nav.newRequest")}
               </Link>

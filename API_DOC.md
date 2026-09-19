@@ -11,11 +11,11 @@ CORS is locked to `CORS_ORIGIN` (local SPA: `http://localhost:5173`).
 | Auth | `Authorization: Bearer <JWT>` except `POST /auth/login` and `GET /health` |
 | JWT | Payload `{ sub, role }`. Default expiry `1d`. Role is not refreshed until a new login. |
 | JSON | `Content-Type: application/json` |
-| Multipart | `multipart/form-data` for receipt (`amount` + file field `receipt` 1–5 times) and avatar (`avatar`) |
-| Files | JPEG, PNG, or WebP, max **5 MB** each. Max **5** receipt photos per request. Fetch file URLs with the same Bearer token. |
+| Multipart | `multipart/form-data` for receipt (`amount` + file field `receipt` 1–5 times), proposal photos (file field `photo` 1–5 times), and avatar (`avatar`) |
+| Files | JPEG, PNG, or WebP, max **5 MB** each. Max **5** receipt or proposal photos per request. Fetch file URLs with the same Bearer token. |
 | Lists | Cursor-paginated `{ items, nextCursor }`. `limit` default 50, max 100. Reports are a required date period, not a cursor page. |
 
-Roles: `BUYER` \| `MANAGER` \| `BOSS` \| `ADMIN`. No public register. Admin or Boss create users via `POST /users`. No email invites.
+Roles: `OPERATION_MANAGER` \| `BOSS` \| `FINANCE_MANAGER` \| `PURCHASING` \| `ADMIN`. No public register. Admin or Boss create users via `POST /users`. No email invites.
 
 ### Errors
 
@@ -71,9 +71,19 @@ Wrong or missing token → **401**. Authenticated but wrong role → **403**. Il
 
 ---
 
+## Outlets
+
+Active shops the Operation Manager picks when creating or revising a request. Seeded: Main Shop, Downtown, North Branch, South Branch. No admin CRUD in v1.
+
+| Method | Path | Access | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/v1/outlets` | Any | `{ items: [{ id, name, isActive }] }` — active only, name ascending |
+
+---
+
 ## Purchase requests
 
-Statuses: `SUBMITTED` → `PENDING_MANAGER` → `PENDING_BOSS` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`, or `VARIANCE_REVIEW` → `MANUAL_REVIEW` → `CLOSED`. Reject returns to `SUBMITTED`. There is no persisted `REJECTED`.
+Statuses: `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`. Reject, purchasing refuse, or over-budget returns to `SUBMITTED`. There is no persisted `REJECTED`.
 
 `GET /` and `GET /export` query: `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes). List also accepts `limit` (1–100, default 50) and opaque `cursor`. Invalid `status` → `422`. Export ignores `limit`/`cursor` and returns `422 EXPORT_TOO_LARGE` if more than 5000 matching rows.
 
@@ -81,21 +91,23 @@ Statuses: `SUBMITTED` → `PENDING_MANAGER` → `PENDING_BOSS` → `APPROVED_REA
 | --- | --- | --- | --- |
 | GET | `/api/v1/purchase-requests` | Any | `{ items, nextCursor, actionableCount }` (no `events`) |
 | GET | `/api/v1/purchase-requests/export` | Any | CSV `purchase-requests.csv`, UTF-8 BOM. Same filters as list |
-| POST | `/api/v1/purchase-requests` | `BUYER` | `{ title, budgetAmount, description?, currency?, submit? }`. Currency default/`only` `MMK`. `submit: true` also runs `SUBMIT`. `201` `{ purchaseRequest }` |
+| POST | `/api/v1/purchase-requests` | `OPERATION_MANAGER` | `{ title, budgetAmount, outletId, description?, currency?, submit? }`. Currency default/`only` `MMK`. `outletId` required (active shop). `submit: true` also runs `SUBMIT`. `201` `{ purchaseRequest }` |
 | GET | `/api/v1/purchase-requests/:id` | Any | `{ purchaseRequest }` including `events` oldest-first |
-| PATCH | `/api/v1/purchase-requests/:id` | `BUYER` (owner) | Only while `SUBMITTED`. Optional title, description, budgetAmount, currency |
-| POST | `/api/v1/purchase-requests/:id/submit` | `BUYER` (owner) | `SUBMITTED` → `PENDING_MANAGER` |
-| POST | `/api/v1/purchase-requests/:id/manager-review` | `MANAGER` | `{ decision: "APPROVE" \| "REJECT", note? }` |
-| POST | `/api/v1/purchase-requests/:id/boss-review` | `BOSS` | Same body as manager-review |
-| POST | `/api/v1/purchase-requests/:id/receipt` | `BUYER` (owner) | Multipart `amount` + file field `receipt` **1–5** times. `APPROVED_READY` only. Runs variance in one call: within budget → `CLOSED`; over → `MANUAL_REVIEW` |
+| PATCH | `/api/v1/purchase-requests/:id` | `OPERATION_MANAGER` (owner) | Only while `SUBMITTED`. Optional title, description, budgetAmount, currency, outletId |
+| POST | `/api/v1/purchase-requests/:id/submit` | `OPERATION_MANAGER` (owner) | `SUBMITTED` → `PENDING_BOSS` |
+| POST | `/api/v1/purchase-requests/:id/boss-review` | `BOSS` | `{ decision: "APPROVE" \| "REJECT", note? }` |
+| POST | `/api/v1/purchase-requests/:id/finance-review` | `FINANCE_MANAGER` | Same body as boss-review |
+| POST | `/api/v1/purchase-requests/:id/refuse` | `PURCHASING` | `{ note }` required. `APPROVED_READY` → `SUBMITTED`. Empty note → `422`. Notifies Operation Manager to revise and restart |
+| POST | `/api/v1/purchase-requests/:id/receipt` | `PURCHASING` | Multipart `amount` + file field `receipt` **1–5** times. `APPROVED_READY` only. Runs variance in one call: within budget → `CLOSED`; over → `SUBMITTED` (clears amount and receipts, keeps proposal photos) |
 | GET | `/api/v1/purchase-requests/:id/receipts/:receiptId/file` | Any | Image stream for that receipt. `404` if none |
-| POST | `/api/v1/purchase-requests/:id/manual-review` | `MANAGER` | `{ note }` required. `MANUAL_REVIEW` → `CLOSED` |
+| POST | `/api/v1/purchase-requests/:id/proposal-photos` | `OPERATION_MANAGER` (owner, `SUBMITTED`) | Multipart file field `photo` **1–5** times. Replaces previous proposal photos. `200` `{ purchaseRequest }` |
+| GET | `/api/v1/purchase-requests/:id/proposal-photos/:photoId/file` | Any | Image stream for that proposal photo. `404` if none |
 
 Mutations (except GET) return `{ purchaseRequest }`. Closing a request does not post a ledger row.
 
-`purchaseRequest` fields: `id`, `submitterId`, `submitterName`, `title`, `description`, `budgetAmount`, `amount` (null until receipt), `currency`, `receipts`, `status`, `reviewerNote`, `createdAt`, `updatedAt`, `closedAt`.
+`purchaseRequest` fields: `id`, `submitterId`, `submitterName`, `outletId`, `outletName`, `title`, `description`, `budgetAmount`, `amount` (null until receipt), `currency`, `receipts`, `proposalPhotos`, `status`, `reviewerNote`, `createdAt`, `updatedAt`, `closedAt`.
 
-`receipts[]`: `{ id, url, mimeType, downloadName, sortOrder }` (`url` is `/api/v1/purchase-requests/:id/receipts/:receiptId/file`). Empty until the Buyer logs. `downloadName` is a safe ASCII title slug + `_001`…`_005` (or `receipt_<requestId>_001.jpg` when the title has no Latin letters). Device filenames are not returned.
+`receipts[]`: `{ id, url, mimeType, downloadName, sortOrder }` (`url` is `/api/v1/purchase-requests/:id/receipts/:receiptId/file`). Empty until Purchasing logs. `downloadName` is a safe ASCII title slug + `_001`…`_005` (or `receipt_<requestId>_001.jpg` when the title has no Latin letters). Device filenames are not returned.
 
 `events` (detail only): `id`, `event`, `fromStatus`, `toStatus`, `note`, `createdAt`, `actorId`, `actorName`, `actorRole` (`SYSTEM` if no user), `actorAvatarUrl`.
 
@@ -107,10 +119,10 @@ All return `{ items, nextCursor }` (same list shape as purchase requests, includ
 
 | Method | Path | Access | Filter |
 | --- | --- | --- | --- |
-| GET | `/api/v1/queues/manager` | `MANAGER` | `PENDING_MANAGER` |
 | GET | `/api/v1/queues/boss` | `BOSS` | `PENDING_BOSS` |
-| GET | `/api/v1/queues/buyer` | `BUYER` | Own `APPROVED_READY` |
-| GET | `/api/v1/queues/manual` | `MANAGER` | `MANUAL_REVIEW` |
+| GET | `/api/v1/queues/finance` | `FINANCE_MANAGER` | `PENDING_FINANCE` |
+| GET | `/api/v1/queues/purchasing` | `PURCHASING` | `APPROVED_READY` |
+| GET | `/api/v1/queues/operations` | `OPERATION_MANAGER` | Own `SUBMITTED` |
 
 ---
 
@@ -129,11 +141,13 @@ Item: `{ id, type, purchaseRequestId, title, body, readAt, createdAt, needsActio
 
 ## Reports
 
-Any authenticated role. Reports read **`CLOSED` purchase requests**. Required `from` / `to` (ISO) filter `closedAt`. Span longer than 366 days → `422 PERIOD_TOO_LONG`. More than 5000 closed rows in the period → `422 EXPORT_TOO_LARGE`. No cash / cash-equivalent / opening-balance / ledger APIs.
+Any authenticated role. Reports list **every open request** plus `CLOSED` rows whose `closedAt` is in the period. Required `from` / `to` (ISO). Span longer than 366 days → `422 PERIOD_TOO_LONG`. More than 5000 snapshot rows → `422 EXPORT_TOO_LARGE`. No cash / cash-equivalent / opening-balance / ledger APIs.
+
+Actor cells are the last `SUBMIT` cycle: Operation Manager `DRAFT` \| `SUBMITTED` \| `REVISE`; Boss and Finance `null` \| `PENDING` \| `APPROVED` \| `REJECTED`; Purchasing `null` \| `PENDING` \| `LOGGED` \| `REFUSED`.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/v1/reports` | `{ items, totals }`. Item: `id`, `title`, `submitterName`, `budgetAmount`, `amount`, `varianceAmount`, `withinBudget`, `currency`, `closedAt`. Totals: `count`, `withinBudgetCount`, `overBudgetCount`, `ongoingCount` (open now), plus `totalActual` / `totalBudget` |
+| GET | `/api/v1/reports` | `{ items, totals }`. Item: `id`, `title`, `outletName`, `submitterName`, `status`, `operationManager`, `boss`, `finance`, `purchasing`, `createdAt`, plus budget/actual fields. Totals: `count`, `withinBudgetCount`, `overBudgetCount`, `ongoingCount` (open now), plus `totalActual` / `totalBudget` |
 | GET | `/api/v1/reports/export` | CSV `reports.csv`, UTF-8 BOM. Same `from` / `to` |
 
-CSV export columns: `id`, `title`, `submitterName`, `budgetAmountMMK`, `amountMMK`, `varianceAmountMMK`, `withinBudget` (`yes`/`no`), `currency`, `closedAt`.
+CSV export columns: `date` (created, Yangon string), `description`, `outlet`, `operationManager`, `boss`, `financeManager`, `purchasing`, `status`. Empty string when that step has not started.

@@ -25,4 +25,7 @@ export const queryKeys = {
     all: ["reports"] as const,
     list: (from: string, to: string) => ["reports", from, to] as const,
   },
+  outlets: {
+    all: ["outlets"] as const,
+  },
 } as const

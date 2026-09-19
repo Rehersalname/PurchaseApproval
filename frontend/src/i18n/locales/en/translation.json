@@ -60,7 +60,7 @@
   },
   "home": {
     "title": "Home",
-    "description": "Nara runs a fixed purchase-to-close workflow. Anyone can open a request; only the person whose action is due can approve, reject, log a receipt, or close an over-budget item.",
+    "description": "Nara runs a fixed purchase-to-close workflow. Anyone can open a request; only the person whose action is due can approve, reject, log a receipt, or refuse to buy.",
     "guestHint": "Sign in to see requests that need your action.",
     "actionableTitle": "Needs your action",
     "actionableEmpty": "Nothing needs your action right now.",
@@ -113,7 +113,7 @@
     "passwordRequired": "Password is required",
     "passwordMin": "Password must be at least 8 characters",
     "nameRequired": "Name is required",
-    "registerHint": "New accounts are created as Buyer."
+    "registerHint": "New accounts are created by Admin or Boss."
   },
   "query": {
     "loading": "Loading…",
@@ -123,23 +123,23 @@
     "emptyRequests": "No purchase requests match these filters.",
     "emptyRequestsHint": "Create a request or clear filters to see more.",
     "emptyUsers": "No users yet.",
-    "emptyReports": "No closed purchases in this period.",
+    "emptyReports": "No open requests, and no closed purchases in this period.",
     "emptyNotifications": "No notifications."
   },
   "status": {
     "SUBMITTED": "Submitted",
-    "PENDING_MANAGER": "Pending Manager",
     "PENDING_BOSS": "Pending Boss",
+    "PENDING_FINANCE": "Pending Finance",
     "APPROVED_READY": "Ready to buy",
     "RECEIPT_LOGGED": "Receipt logged",
     "VARIANCE_REVIEW": "Variance review",
-    "MANUAL_REVIEW": "Manual review",
     "CLOSED": "Closed"
   },
   "role": {
-    "BUYER": "Buyer",
-    "MANAGER": "Manager",
+    "OPERATION_MANAGER": "Operation Manager",
     "BOSS": "Boss",
+    "FINANCE_MANAGER": "Finance Manager",
+    "PURCHASING": "Purchasing",
     "ADMIN": "Admin",
     "SYSTEM": "System"
   },
@@ -147,7 +147,7 @@
     "title": "Requests",
     "description": "Every purchase request. Filters change the list; they do not hide records you are not allowed to open.",
     "newTitle": "New request",
-    "newDescription": "Save a draft in Submitted, or submit it to the Manager.",
+    "newDescription": "Choose the shop this purchase is for, attach optional photos, then save a draft in Submitted or submit it to the Boss.",
     "detailTitle": "Request",
     "history": "History",
     "filters": "Filters",
@@ -159,6 +159,8 @@
     "clearFilters": "Clear filters",
     "titleLabel": "Title",
     "descriptionLabel": "Description",
+    "outlet": "Outlet",
+    "chooseOutlet": "Choose a shop",
     "budgetAmount": "Budget amount",
     "amount": "Actual amount",
     "currency": "Currency",
@@ -184,10 +186,24 @@
     "receiptPreview": "Receipt preview",
     "compressing": "Compressing photo…",
     "logReceipt": "Log receipt",
+    "refuse": "Refuse to buy",
+    "refuseHint": "If the approved budget is not enough to buy, refuse and send this back to the Operation Manager. They will revise and restart Boss and Finance review.",
+    "refuseNote": "Why the budget is not enough",
+    "refuseFailed": "Could not refuse this purchase.",
     "noReceipt": "No receipt photo yet.",
     "receiptCount": "Upload between 1 and 5 receipt photos",
+    "receiptTooLarge": "Receipt photo is too large. Use a photo under 5 MB.",
+    "proposalPhotos": "Proposal photos",
+    "replaceProposalPhotos": "Replace proposal photos",
+    "proposalPhotoHint": "Optional. Upload 1–5 photos of the item or quote. Choosing new files replaces the current photos.",
+    "proposalPreview": "Proposal preview",
+    "proposalTooLarge": "Proposal photo is too large. Use a photo under 5 MB.",
+    "proposalFailed": "Could not save proposal photos.",
+    "noProposalPhotos": "No proposal photos yet.",
+    "photoCount": "Upload between 1 and 5 photos",
     "exportFailed": "Could not export CSV.",
     "titleRequired": "Title is required",
+    "outletRequired": "Choose an outlet",
     "budgetMin": "Budget must be 0 or greater",
     "amountMin": "Amount must be 0 or greater",
     "receiptRequired": "Choose a receipt photo",
@@ -203,19 +219,19 @@
   },
   "events": {
     "SUBMIT": "Submitted",
-    "MANAGER_APPROVE": "Manager approved",
-    "MANAGER_REJECT": "Manager rejected",
     "BOSS_APPROVE": "Boss approved",
     "BOSS_REJECT": "Boss rejected",
+    "FINANCE_APPROVE": "Finance approved",
+    "FINANCE_REJECT": "Finance rejected",
     "LOG_RECEIPT": "Receipt logged",
     "RUN_VARIANCE": "Variance check",
     "VARIANCE_WITHIN": "Within budget",
     "VARIANCE_OVER": "Over budget",
-    "MANUAL_CLOSE": "Manual review closed"
+    "PURCHASING_REFUSE": "Refused to buy"
   },
   "reports": {
     "title": "Reports",
-    "description": "Closed purchases in the selected period, plus how many are still open.",
+    "description": "Each request’s latest step for the current cycle. Closed purchases in the selected period stay on the table; open requests always appear.",
     "closedPurchases": "Closed purchases",
     "ongoingPurchases": "Ongoing purchases",
     "period": "Period",
@@ -224,7 +240,27 @@
     "applyPeriod": "Apply period",
     "overBudgetCount": "Over-budget closes",
     "withinBudgetCount": "Within-budget closes",
-    "closedAt": "Closed at"
+    "date": "Date",
+    "closedAt": "Closed at",
+    "operationManager": "Operation Manager",
+    "boss": "Boss",
+    "financeManager": "Finance Manager",
+    "purchasing": "Purchasing",
+    "om": {
+      "DRAFT": "Draft",
+      "SUBMITTED": "Submitted",
+      "REVISE": "Revise"
+    },
+    "review": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Reject"
+    },
+    "purchasingCell": {
+      "PENDING": "Buy",
+      "LOGGED": "Logged",
+      "REFUSED": "Refused"
+    }
   },
   "users": {
     "title": "Users",

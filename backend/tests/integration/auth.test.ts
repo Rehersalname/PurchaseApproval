@@ -17,7 +17,7 @@ describe("auth", () => {
   })
 
   it("logs in and uses the token on GET /me", async () => {
-    await createTestUser("BUYER", "ada@example.com")
+    await createTestUser("OPERATION_MANAGER", "ada@example.com")
     const login = await request(app).post("/api/v1/auth/login").send({
       email: "ada@example.com",
       password: "Password123!",
@@ -31,7 +31,7 @@ describe("auth", () => {
   })
 
   it("returns 401 for a bad password", async () => {
-    await createTestUser("BUYER", "ada@example.com")
+    await createTestUser("OPERATION_MANAGER", "ada@example.com")
     const response = await request(app).post("/api/v1/auth/login").send({
       email: "ada@example.com",
       password: "wrong-password",
@@ -41,7 +41,7 @@ describe("auth", () => {
   })
 
   it("rejects a still-valid token after the account is deactivated", async () => {
-    const created = await createTestUser("BUYER", "ada@example.com")
+    const created = await createTestUser("OPERATION_MANAGER", "ada@example.com")
     await prisma.user.update({
       where: { email: "ada@example.com" },
       data: { isActive: false },
@@ -54,7 +54,7 @@ describe("auth", () => {
   })
 
   it("returns 401 ACCOUNT_DISABLED for a deactivated user", async () => {
-    await createTestUser("BUYER", "ada@example.com")
+    await createTestUser("OPERATION_MANAGER", "ada@example.com")
     await prisma.user.update({
       where: { email: "ada@example.com" },
       data: { isActive: false },

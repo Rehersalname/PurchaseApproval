@@ -3,17 +3,27 @@ import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router"
 import { PageHeader } from "@/components/page-header"
-import { VarianceLabel } from "@/components/variance-label"
 import { QueryStatus } from "@/components/query-status"
+import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { queryKeys } from "@/features/queues/query-keys"
+import {
+  snapshotOmLabel,
+  snapshotPurchasingLabel,
+  snapshotReviewLabel,
+} from "@/features/reports/snapshot-label"
 import { api, ApiError, buildQuery } from "@/lib/api-client"
-import { formatYangon, isoToYangonLocalInput, yangonLocalToIso, yangonMonthStartLocal } from "@/lib/datetime"
+import {
+  formatYangon,
+  isoToYangonLocalInput,
+  yangonLocalToIso,
+  yangonLocalToIsoEndOfMinute,
+  yangonMonthStartLocal,
+} from "@/lib/datetime"
 import { downloadCsv } from "@/lib/download"
-import { formatMmk } from "@/lib/money"
 import type { ReportsResponse } from "@/types/api"
 
 function defaultPeriod() {
@@ -33,7 +43,7 @@ export function ReportsPage() {
   const [exportError, setExportError] = useState<string | null>(null)
 
   const fromIso = yangonLocalToIso(applied.from)
-  const toIso = yangonLocalToIso(applied.to)
+  const toIso = yangonLocalToIsoEndOfMinute(applied.to)
 
   const reportsQuery = useQuery({
     queryKey: queryKeys.reports.list(fromIso, toIso),
@@ -152,19 +162,25 @@ export function ReportsPage() {
         }}
       >
         <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+          <table className="w-full min-w-[56rem] text-left text-sm">
             <thead className="bg-muted/60 text-muted-foreground">
               <tr>
-                <th className="px-3 py-2 font-medium">{t("requests.titleLabel")}</th>
-                <th className="px-3 py-2 font-medium">{t("requests.budgetAmount")}</th>
-                <th className="px-3 py-2 font-medium">{t("requests.amount")}</th>
-                <th className="px-3 py-2 font-medium">{t("requests.variance")}</th>
-                <th className="px-3 py-2 font-medium">{t("reports.closedAt")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.date")}</th>
+                <th className="px-3 py-2 font-medium">{t("requests.descriptionLabel")}</th>
+                <th className="px-3 py-2 font-medium">{t("requests.outlet")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.operationManager")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.boss")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.financeManager")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.purchasing")}</th>
+                <th className="px-3 py-2 font-medium">{t("requests.status")}</th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id} className="border-t">
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    {formatYangon(item.createdAt)}
+                  </td>
                   <td className="px-3 py-2">
                     <Link
                       to={`/requests/${item.id}`}
@@ -173,14 +189,21 @@ export function ReportsPage() {
                       {item.title}
                     </Link>
                   </td>
-                  <td className="px-3 py-2">{formatMmk(item.budgetAmount)}</td>
-                  <td className="px-3 py-2">{formatMmk(item.amount)}</td>
+                  <td className="px-3 py-2">{item.outletName}</td>
                   <td className="px-3 py-2">
-                    {formatMmk(item.varianceAmount)} ·{" "}
-                    <VarianceLabel withinBudget={item.withinBudget} />
+                    {snapshotOmLabel(item.operationManager, (key) => t(key))}
                   </td>
                   <td className="px-3 py-2">
-                    {item.closedAt ? formatYangon(item.closedAt) : "—"}
+                    {snapshotReviewLabel(item.boss, (key) => t(key))}
+                  </td>
+                  <td className="px-3 py-2">
+                    {snapshotReviewLabel(item.finance, (key) => t(key))}
+                  </td>
+                  <td className="px-3 py-2">
+                    {snapshotPurchasingLabel(item.purchasing, (key) => t(key))}
+                  </td>
+                  <td className="px-3 py-2">
+                    <StatusBadge status={item.status} />
                   </td>
                 </tr>
               ))}

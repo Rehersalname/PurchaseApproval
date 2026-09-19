@@ -26,7 +26,7 @@ export const routeConfig = [
           { path: "settings", element: <SettingsPage /> },
           { path: "requests", element: <RequestsPage /> },
           {
-            element: <RoleRoute allow={["BUYER"]} />,
+            element: <RoleRoute allow={["OPERATION_MANAGER"]} />,
             children: [{ path: "requests/new", element: <NewRequestPage /> }],
           },
           { path: "requests/:id", element: <RequestDetailPage /> },

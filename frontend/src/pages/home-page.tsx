@@ -64,7 +64,7 @@ export function HomePage() {
                 </Link>
               </CardContent>
             </Card>
-            {user?.role === "BUYER" ? (
+            {user?.role === "OPERATION_MANAGER" ? (
               <Card>
                 <CardHeader>
                   <CardTitle>{t("nav.newRequest")}</CardTitle>

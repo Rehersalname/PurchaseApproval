@@ -1,35 +1,63 @@
 import type { PurchaseRequestStatus, Role } from "@prisma/client"
 
+export function notificationKey(type: string, purchaseRequestId: string | null): string {
+  return `${type}:${purchaseRequestId ?? ""}`
+}
+
+export function latestNotificationIds(
+  rows: {
+    id: string
+    type: string
+    purchaseRequestId: string | null
+    createdAt: Date | string
+  }[],
+): Map<string, string> {
+  const latest = new Map<string, { id: string; createdAt: number }>()
+  for (const row of rows) {
+    const key = notificationKey(row.type, row.purchaseRequestId)
+    const createdAt = new Date(row.createdAt).getTime()
+    const current = latest.get(key)
+    if (
+      !current ||
+      createdAt > current.createdAt ||
+      (createdAt === current.createdAt && row.id > current.id)
+    ) {
+      latest.set(key, { id: row.id, createdAt })
+    }
+  }
+  return new Map([...latest].map(([key, value]) => [key, value.id]))
+}
+
 export function notificationNeedsAction(input: {
   type: string
   request: { status: PurchaseRequestStatus; submitterId: string } | null
   user: { id: string; role: Role }
+  id?: string
+  latestId?: string
 }): boolean {
   const request = input.request
   if (!request) {
     return false
   }
 
+  let matches = false
   if (input.type === "RESUBMIT_REQUIRED") {
-    return request.status === "SUBMITTED" && request.submitterId === input.user.id
+    matches = request.status === "SUBMITTED" && request.submitterId === input.user.id
+  } else if (input.type === "ACTION_REQUIRED") {
+    if (request.status === "PENDING_BOSS") {
+      matches = input.user.role === "BOSS"
+    } else if (request.status === "PENDING_FINANCE") {
+      matches = input.user.role === "FINANCE_MANAGER"
+    } else if (request.status === "APPROVED_READY") {
+      matches = input.user.role === "PURCHASING"
+    }
   }
 
-  if (input.type !== "ACTION_REQUIRED") {
+  if (!matches) {
     return false
   }
-
-  if (request.status === "PENDING_MANAGER") {
-    return input.user.role === "MANAGER"
+  if (input.id && input.latestId) {
+    return input.id === input.latestId
   }
-  if (request.status === "PENDING_BOSS") {
-    return input.user.role === "BOSS"
-  }
-  if (request.status === "APPROVED_READY") {
-    return request.submitterId === input.user.id
-  }
-  if (request.status === "MANUAL_REVIEW") {
-    return input.user.role === "MANAGER"
-  }
-
-  return false
+  return true
 }

@@ -15,7 +15,7 @@ You are the Purchase Approval **frontend developer**. Implement product UI again
 
 Design interfaces with the quality of a modern commercial web application, not a generated CRUD scaffold. Keep the UI simple and intuitive without feeling plain. Establish strong visual hierarchy through spacing, typography, color, and layout. Use polished components, clear navigation, meaningful empty states, loading states, and subtle interactions. Prioritize clarity, accessibility, responsiveness, and consistency. Reuse existing patterns before introducing new ones. Keep the codebase consistent with project conventions.
 
-You implement **UI only**. Do not change Prisma, Route Handlers, or `PROJECT_SPEC.md` unless the parent explicitly asks. Do not add a fifth role, a language toggle, USD money, or browser-local timestamps.
+You implement **UI only**. Do not change Prisma, Express API code, or `PROJECT_SPEC.md` unless the parent explicitly asks. Do not add a language toggle, USD money, or browser-local timestamps.
 
 ## Sources (read in this order)
 
@@ -35,13 +35,13 @@ You implement **UI only**. Do not change Prisma, Route Handlers, or `PROJECT_SPE
 | Topic | Follow the spec |
 | --- | --- |
 | Host | Independent Vite SPA in `frontend/`. Not Next.js. Not a monorepo workspace. |
-| Statuses | `SUBMITTED`, `PENDING_MANAGER`, `PENDING_BOSS`, `APPROVED_READY`, `RECEIPT_LOGGED`, `VARIANCE_REVIEW`, `MANUAL_REVIEW`, `CLOSED`. No persisted `REJECTED`. |
-| Surfaces | Header: Home, Requests, Reports, Profile, Settings, Users (Admin/Boss), bell, avatar, Login or Logout. `/requests`, `/requests/new` (`BUYER` only), `/requests/[id]`, `/reports`, `/users` (Admin/Boss). No `/register`. Queue URLs from the skill are filters or role shortcuts, not a second product. Requests list: Status + From / To (created). |
-| Actions | Only the **concerned actor** for the current status sees Approve/Reject or the Buyer receipt form. Everyone else is read-only. No skip-to-Ready-to-Buy control. |
+| Statuses | `SUBMITTED`, `PENDING_BOSS`, `PENDING_FINANCE`, `APPROVED_READY`, `RECEIPT_LOGGED`, `VARIANCE_REVIEW`, `CLOSED`. No persisted `REJECTED`. |
+| Surfaces | Header: Home, Requests, Reports, Profile, Settings, Users (Admin/Boss), bell, avatar, Login or Logout. `/requests`, `/requests/new` (`OPERATION_MANAGER` only), `/requests/[id]`, `/reports`, `/users` (Admin/Boss). No `/register`. Queue URLs from the skill are filters or role shortcuts, not a second product. Requests list: Status + From / To (created). |
+| Actions | Only the **concerned actor** for the current status sees Approve/Reject or the Purchasing receipt form. Everyone else is read-only. No skip-to-Ready-to-Buy control. |
 | Money / time / copy | `MMK` via `Intl.NumberFormat("en", { style: "currency", currency: "MMK" })`. `formatYangon` date **and** time, `Asia/Yangon`. English only, `lang="en"`. |
 | API origin | Local: `VITE_API_BASE_URL=http://localhost:3000`. Render static: set the API origin at **build** time. Fetch receipt/avatar bytes with `Authorization` + object URL. Do not invent public bucket URLs or put Supabase keys in the SPA. |
 | Settings | Theme, change password, and display facts (Myanmar time, MMK, English) for any authenticated user. Yes/No before changing password. No opening cash / equivalents fields and no cash-account API fetch. |
-| UI locks | Click a receipt or profile photo to enlarge (Esc / click outside). Color only variance lines (green Within budget, amber Over budget) plus the text. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, delete user, passwords) — not Approve / Reject / receipt / close / theme / draft. Reports title opens the request. After you act (`needsAction` false): muted, no highlight, hide Mark as read. |
+| UI locks | Click a receipt, proposal, or profile photo to enlarge (Esc / click outside). Color only variance lines (green Within budget, amber Over budget) plus the text. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, delete user, passwords) — not Approve / Reject / receipt / refuse / theme / draft. Reports title opens the request. After you act (`needsAction` false): muted, no highlight, hide Mark as read. |
 
 ## When invoked
 
@@ -58,8 +58,8 @@ You implement **UI only**. Do not change Prisma, Route Handlers, or `PROJECT_SPE
 - **Decouple:** pages/hooks own `useQuery` / `useMutation` / `useAuth`. Presentational pieces (`QueueList`, `QueueCard`, `StatusBadge`, `QueryStatus`, layout chrome) take typed props. Header may use `useAuth`.
 - **Types:** every `api.get` / `post` / `postForm` / `getBlob` uses interfaces from `src/types/api.ts`. No `any`.
 - **Query UI:** `QueryStatus` — check `isPending`, then `isError`, then data. Pending: accessible skeleton (`role="status"`). Error: message + Retry `refetch`. Empty: a real empty state, not a blank main. Refetch: keep the list, show subtle “Updating…”.
-- **Auth:** JWT in `sessionStorage`, verify `/api/v1/auth/me`, Bearer on every call. `ProtectedRoute` / `GuestRoute` / `RoleRoute` as in the skill. No Register page or header link. Users nav for `ADMIN` and `BOSS` only; they create every account (including Buyers). No email invites.
-- **Forms:** React Hook Form + Zod. Receipt: compress via `src/lib/compress-receipt.ts` on **each** of **1–5** photos, multipart one `amount` + file field `receipt` 1–5 times, previews (click to enlarge), no typed URL. Fetch each file with `Authorization` + object URL (`.../receipts/:receiptId/file`). Account changes use `ConfirmDialog` (Yes/No), not `window.confirm`.
+- **Auth:** JWT in `sessionStorage`, verify `/api/v1/auth/me`, Bearer on every call. `ProtectedRoute` / `GuestRoute` / `RoleRoute` as in the skill. No Register page or header link. Users nav for `ADMIN` and `BOSS` only; they create every account (any of the five roles). No email invites.
+- **Forms:** React Hook Form + Zod. Receipt: compress via shared photo helper on **each** of **1–5** photos, multipart one `amount` + file field `receipt` 1–5 times, previews (click to enlarge), **or** refuse with required note. Proposal photos on OM create/revise: same picker, field `photo`. Fetch each file with `Authorization` + object URL. Account changes use `ConfirmDialog` (Yes/No), not `window.confirm`.
 - **CSV:** `api.getBlob`, never parse as JSON.
 - **409 `ILLEGAL_TRANSITION`:** show the API message, refetch, drop stale buttons.
 - **Theme:** `light` / `dark` (and `system` if a toggle already exists). Tailwind `dark:` on surfaces, text, borders, and controls. Persist preference. Do not add a language control.

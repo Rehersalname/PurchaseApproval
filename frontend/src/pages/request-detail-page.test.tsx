@@ -1,29 +1,29 @@
 import { jsonResponse, requestPath } from "@/test/fetch"
-import { buyerUser, makeRequest, managerUser } from "@/test/fixtures"
+import { bossUser, makeRequest, operationManagerUser } from "@/test/fixtures"
 import { renderApp, screen } from "@/test/render"
 
 describe("RequestDetailPage", () => {
-  it("shows Approve and Reject only for the concerned Manager", async () => {
+  it("shows Approve and Reject only for the concerned Boss", async () => {
     const item = makeRequest({
-      status: "PENDING_MANAGER",
+      status: "PENDING_BOSS",
       events: [
         {
           id: "evt-1",
           event: "SUBMIT",
           fromStatus: "SUBMITTED",
-          toStatus: "PENDING_MANAGER",
+          toStatus: "PENDING_BOSS",
           note: null,
           createdAt: "2026-09-09T09:42:00.000Z",
-          actorId: buyerUser.id,
-          actorName: buyerUser.name,
-          actorRole: "BUYER",
+          actorId: operationManagerUser.id,
+          actorName: operationManagerUser.name,
+          actorRole: "OPERATION_MANAGER",
           actorAvatarUrl: null,
         },
         {
           id: "evt-v",
           event: "VARIANCE_OVER",
           fromStatus: "VARIANCE_REVIEW",
-          toStatus: "MANUAL_REVIEW",
+          toStatus: "SUBMITTED",
           note: null,
           createdAt: "2026-09-09T09:42:00.000Z",
           actorId: null,
@@ -36,7 +36,7 @@ describe("RequestDetailPage", () => {
 
     await renderApp(null, {
       route: `/requests/${item.id}`,
-      user: managerUser,
+      user: bossUser,
       fetchHandler: (url) => {
         if (requestPath(url).endsWith(`/api/v1/purchase-requests/${item.id}`)) {
           return jsonResponse({ purchaseRequest: item })
@@ -52,11 +52,11 @@ describe("RequestDetailPage", () => {
     expect(screen.getByText("Over budget")).toBeInTheDocument()
   })
 
-  it("hides review buttons from a Buyer", async () => {
-    const item = makeRequest({ status: "PENDING_MANAGER" })
+  it("hides review buttons from an Operation Manager", async () => {
+    const item = makeRequest({ status: "PENDING_BOSS" })
     await renderApp(null, {
       route: `/requests/${item.id}`,
-      user: buyerUser,
+      user: operationManagerUser,
       fetchHandler: (url) => {
         if (requestPath(url).endsWith(`/api/v1/purchase-requests/${item.id}`)) {
           return jsonResponse({ purchaseRequest: item })
@@ -66,5 +66,22 @@ describe("RequestDetailPage", () => {
     expect(await screen.findByRole("heading", { name: item.title })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument()
     expect(screen.getByText(/Action buttons appear only/)).toBeInTheDocument()
+  })
+
+  it("lets the Operation Manager attach proposal photos while Submitted", async () => {
+    const item = makeRequest({ status: "SUBMITTED" })
+    await renderApp(null, {
+      route: `/requests/${item.id}`,
+      user: operationManagerUser,
+      fetchHandler: (url) => {
+        if (requestPath(url).endsWith(`/api/v1/purchase-requests/${item.id}`)) {
+          return jsonResponse({ purchaseRequest: item })
+        }
+      },
+    })
+    expect(await screen.findByLabelText("Proposal photos")).toBeInTheDocument()
+    expect(screen.getByText(/Upload 1–5 photos of the item or quote/)).toBeInTheDocument()
+    expect(await screen.findByRole("option", { name: "Main Shop" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Outlet")).toHaveValue(item.outletId)
   })
 })

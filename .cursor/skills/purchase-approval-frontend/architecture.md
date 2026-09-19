@@ -23,13 +23,13 @@ Responsive: mobile-first Tailwind. Header wraps (`flex-col gap-3 md:flex-row md:
 </div>
 ```
 
-Vite: `{children}` is `<Outlet />`. Next: `{children}` is the App Router `children` from the root layout (Header lives in the client layout wrapper).
+Vite: `{children}` is `<Outlet />`.
 
 Do not add charts or fake stats. Home, Profile, Settings, Requests, Reports, and Users are real product pages — not empty chrome.
 
 ## Providers
 
-`src/app/providers.tsx` accepts `children` (and on Vite, optional `queryClient` for tests):
+`src/app/providers.tsx` accepts `children` (and optional `queryClient` for tests):
 
 ```tsx
 <QueryClientProvider client={queryClient}>
@@ -37,7 +37,7 @@ Do not add charts or fake stats. Home, Profile, Settings, Requests, Reports, and
 </QueryClientProvider>
 ```
 
-**Vite `src/main.tsx`:**
+**`src/main.tsx`:**
 
 ```tsx
 createRoot(document.getElementById("root")!).render(
@@ -48,8 +48,6 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 )
 ```
-
-**Next `src/app/layout.tsx`:** Server Component. Import `globals.css`. Wrap `<body>` with `<AppProviders>`. Put `AppLayout` inside providers (client wrapper) so `Header` can call `useAuth`.
 
 ## API client
 
@@ -105,7 +103,7 @@ Zod schemas in `src/features/auth/schemas.ts`:
 
 Native `<form noValidate>` + `register()`. Login submit calls `login`, then navigate to `/`. Map API errors to a form-level message. Do not add a public register form.
 
-Receipt logging (Buyer, ready-to-buy): Zod + RHF for one `amount` (≥ 0) plus **1–5** files. Before submit, `await compressReceipt(file)` on **each** file from `src/lib/compress-receipt.ts`. Show “Compressing photo…” and a thumbnail per file. Build `FormData` with `amount` and file field `receipt` appended 1–5 times. JPEG/PNG/WebP only. Cannot add photos after the request leaves `APPROVED_READY`.
+Receipt logging (Purchasing, `APPROVED_READY`): Zod + RHF for one `amount` (≥ 0) plus **1–5** files via shared `photo-files-field` / compress helper. Show “Compressing photo…” and a thumbnail per file. Build `FormData` with `amount` and file field `receipt` appended 1–5 times. JPEG/PNG/WebP only. Cannot add photos after the request leaves `APPROVED_READY`. Same panel may **refuse to buy** with a required note.
 
 ```ts
 import imageCompression from "browser-image-compression"
@@ -167,12 +165,16 @@ createBrowserRouter([
           { path: "profile", element: <ProfilePage /> },
           { path: "settings", element: <SettingsPage /> },
           {
-            element: <RoleRoute allow={["MANAGER"]} />,
-            children: [
-              { path: "queues/manager", element: <ManagerQueuePage /> },
-              { path: "queues/manual", element: <ManualQueuePage /> },
-            ],
+            element: <RoleRoute allow={["OPERATION_MANAGER"]} />,
+            children: [{ path: "requests/new", element: <NewRequestPage /> }],
           },
+          {
+            element: <RoleRoute allow={["ADMIN", "BOSS"]} />,
+            children: [{ path: "users", element: <UsersPage /> }],
+          },
+          { path: "requests", element: <RequestsPage /> },
+          { path: "requests/:id", element: <RequestDetailPage /> },
+          { path: "reports", element: <ReportsPage /> },
         ],
       },
       {
@@ -191,8 +193,6 @@ createBrowserRouter([
 `GuestRoute`: if `isAuthenticated` → `<Navigate to="/" replace />`, else `<Outlet />`.
 
 `RoleRoute`: if `user.role` not in `allow` → `<Navigate to="/" replace />`, else `<Outlet />`.
-
-**Next.js:** same rules in small client wrappers (`ProtectedRoute`, `GuestRoute`, `RoleRoute`) around each page. Use `useRouter().replace(...)` from `next/navigation`. Static export cannot use `next.config` redirects.
 
 ## Header
 

@@ -1,19 +1,28 @@
 import type { PurchaseRequest, User } from "@/types/api"
 
-export const buyerUser: User = {
-  id: "buyer-1",
-  name: "Buyer One",
-  email: "buyer@example.com",
-  role: "BUYER",
+export const operationManagerUser: User = {
+  id: "om-1",
+  name: "Operations One",
+  email: "operations@example.com",
+  role: "OPERATION_MANAGER",
   isActive: true,
   avatarUrl: null,
 }
 
-export const managerUser: User = {
-  id: "manager-1",
-  name: "Manager One",
-  email: "manager@example.com",
-  role: "MANAGER",
+export const financeManagerUser: User = {
+  id: "fm-1",
+  name: "Finance One",
+  email: "finance@example.com",
+  role: "FINANCE_MANAGER",
+  isActive: true,
+  avatarUrl: null,
+}
+
+export const purchasingUser: User = {
+  id: "purch-1",
+  name: "Purchasing One",
+  email: "purchasing@example.com",
+  role: "PURCHASING",
   isActive: true,
   avatarUrl: null,
 }
@@ -36,6 +45,9 @@ export const adminUser: User = {
   avatarUrl: null,
 }
 
+export const buyerUser = operationManagerUser
+export const managerUser = financeManagerUser
+
 export function makeRequest(
   overrides: Partial<PurchaseRequest> = {},
 ): PurchaseRequest {
@@ -46,10 +58,13 @@ export function makeRequest(
     budgetAmount: 150000,
     amount: null,
     currency: "MMK",
-    status: "PENDING_MANAGER",
+    status: "PENDING_BOSS",
     receipts: [],
-    submitterId: buyerUser.id,
-    submitterName: buyerUser.name,
+    proposalPhotos: [],
+    submitterId: operationManagerUser.id,
+    submitterName: operationManagerUser.name,
+    outletId: "outlet_main",
+    outletName: "Main Shop",
     reviewerNote: null,
     createdAt: "2026-09-09T09:42:00.000Z",
     updatedAt: "2026-09-09T09:42:00.000Z",

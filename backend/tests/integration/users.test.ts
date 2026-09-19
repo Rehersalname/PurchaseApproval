@@ -1,12 +1,13 @@
 import request from "supertest"
 import { createApp } from "../../src/app"
 import { createTestUser } from "../helpers/users"
+import { createTestOutlet } from "../helpers/outlets"
 
 const app = createApp()
 
 describe("users admin", () => {
   it("returns 403 when a Manager creates a user", async () => {
-    const manager = await createTestUser("MANAGER")
+    const manager = await createTestUser("FINANCE_MANAGER")
     const response = await request(app)
       .post("/api/v1/users")
       .set("Authorization", `Bearer ${manager.accessToken}`)
@@ -14,7 +15,7 @@ describe("users admin", () => {
         name: "New",
         email: "new@example.com",
         password: "Password123!",
-        role: "BUYER",
+        role: "OPERATION_MANAGER",
       })
     expect(response.status).toBe(403)
   })
@@ -28,10 +29,10 @@ describe("users admin", () => {
         name: "Staff",
         email: "staff@example.com",
         password: "Password123!",
-        role: "MANAGER",
+        role: "FINANCE_MANAGER",
       })
     expect(created.status).toBe(201)
-    expect(created.body.user.role).toBe("MANAGER")
+    expect(created.body.user.role).toBe("FINANCE_MANAGER")
     expect(created.body.user).not.toHaveProperty("passwordHash")
   })
 
@@ -44,10 +45,10 @@ describe("users admin", () => {
         name: "Buyer",
         email: "boss-created@example.com",
         password: "Password123!",
-        role: "BUYER",
+        role: "OPERATION_MANAGER",
       })
     expect(created.status).toBe(201)
-    expect(created.body.user.role).toBe("BUYER")
+    expect(created.body.user.role).toBe("OPERATION_MANAGER")
   })
 
   it("cannot change own role", async () => {
@@ -85,13 +86,13 @@ describe("users admin", () => {
     const response = await request(app)
       .patch(`/api/v1/users/${admin.user.id}`)
       .set("Authorization", `Bearer ${boss.accessToken}`)
-      .send({ role: "MANAGER" })
+      .send({ role: "FINANCE_MANAGER" })
     expect(response.status).toBe(409)
     expect(response.body.error.code).toBe("LAST_ADMIN")
   })
 
   it("lets a signed-in user change their own password", async () => {
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const changed = await request(app)
       .post("/api/v1/users/me/password")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
@@ -110,7 +111,7 @@ describe("users admin", () => {
   })
 
   it("rejects a wrong current password", async () => {
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const response = await request(app)
       .post("/api/v1/users/me/password")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
@@ -121,7 +122,7 @@ describe("users admin", () => {
 
   it("lets Admin reset another user's password", async () => {
     const admin = await createTestUser("ADMIN")
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const reset = await request(app)
       .post(`/api/v1/users/${buyer.user.id}/password`)
       .set("Authorization", `Bearer ${admin.accessToken}`)
@@ -144,8 +145,8 @@ describe("users admin", () => {
   })
 
   it("returns 403 when a Manager deletes a user", async () => {
-    const manager = await createTestUser("MANAGER")
-    const buyer = await createTestUser("BUYER")
+    const manager = await createTestUser("FINANCE_MANAGER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const response = await request(app)
       .delete(`/api/v1/users/${buyer.user.id}`)
       .set("Authorization", `Bearer ${manager.accessToken}`)
@@ -154,7 +155,7 @@ describe("users admin", () => {
 
   it("lets Admin delete a user with no purchase history", async () => {
     const admin = await createTestUser("ADMIN")
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const deleted = await request(app)
       .delete(`/api/v1/users/${buyer.user.id}`)
       .set("Authorization", `Bearer ${admin.accessToken}`)
@@ -194,11 +195,12 @@ describe("users admin", () => {
 
   it("returns 409 USER_HAS_HISTORY when the user submitted a request", async () => {
     const admin = await createTestUser("ADMIN")
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
+    const outlet = await createTestOutlet()
     const created = await request(app)
       .post("/api/v1/purchase-requests")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
-      .send({ title: "Paper", budgetAmount: 100, submit: true })
+      .send({ title: "Paper", budgetAmount: 100, submit: true, outletId: outlet.id })
     expect(created.status).toBe(201)
 
     const response = await request(app)

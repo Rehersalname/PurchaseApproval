@@ -22,6 +22,10 @@ export const createPurchaseRequestValidators = [
     .isIn(["MMK"])
     .withMessage((_value, { req }) => req.t("validation.currencyInvalid")),
   body("submit").optional().isBoolean().toBoolean(),
+  body("outletId")
+    .trim()
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.outletRequired")),
 ]
 
 export const patchPurchaseRequestValidators = [
@@ -41,6 +45,11 @@ export const patchPurchaseRequestValidators = [
     .optional()
     .isIn(["MMK"])
     .withMessage((_value, { req }) => req.t("validation.currencyInvalid")),
+  body("outletId")
+    .optional()
+    .trim()
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.outletRequired")),
 ]
 
 export const idParamValidators = [param("id").notEmpty()]
@@ -48,6 +57,11 @@ export const idParamValidators = [param("id").notEmpty()]
 export const receiptFileValidators = [
   param("id").notEmpty(),
   param("receiptId").notEmpty(),
+]
+
+export const proposalPhotoFileValidators = [
+  param("id").notEmpty(),
+  param("photoId").notEmpty(),
 ]
 
 export const reviewValidators = [
@@ -58,7 +72,7 @@ export const reviewValidators = [
   body("note").optional({ nullable: true }).isString(),
 ]
 
-export const manualReviewValidators = [
+export const refuseValidators = [
   param("id").notEmpty(),
   body("note")
     .trim()
@@ -78,23 +92,33 @@ export const listPurchaseRequestValidators = [
   ...pageQueryValidators,
 ]
 
-export const receiptValidators = [
-  param("id").notEmpty(),
-  body("amount")
-    .isFloat({ min: 0 })
-    .withMessage((_value, { req }) => req.t("validation.amountInvalid"))
-    .toFloat(),
-  (req: Request, _res: unknown, next: (err?: unknown) => void) => {
+function imageFilesValidator(field: "receipt" | "photo") {
+  const messages = {
+    receipt: {
+      required: "validation.receiptRequired",
+      count: "validation.receiptCountInvalid",
+      type: "validation.receiptTypeInvalid",
+      tooLarge: "validation.receiptTooLarge",
+    },
+    photo: {
+      required: "validation.proposalPhotoRequired",
+      count: "validation.proposalPhotoCountInvalid",
+      type: "validation.proposalPhotoTypeInvalid",
+      tooLarge: "validation.proposalPhotoTooLarge",
+    },
+  } as const
+  const copy = messages[field]
+  return (req: Request, _res: unknown, next: (err?: unknown) => void) => {
     const files = Array.isArray(req.files) ? req.files : []
     if (files.length < 1 || files.length > 5) {
       next(
         new HttpError(422, "VALIDATION_ERROR", [
           {
-            path: "receipt",
+            path: field,
             msg:
               files.length === 0
-                ? req.t("validation.receiptRequired")
-                : req.t("validation.receiptCountInvalid"),
+                ? req.t(copy.required)
+                : req.t(copy.count),
           },
         ]),
       )
@@ -104,7 +128,7 @@ export const receiptValidators = [
       if (!RECEIPT_MIME_TYPES.includes(file.mimetype) || !imageMatchesDeclaredMime(file)) {
         next(
           new HttpError(422, "VALIDATION_ERROR", [
-            { path: "receipt", msg: req.t("validation.receiptTypeInvalid") },
+            { path: field, msg: req.t(copy.type) },
           ]),
         )
         return
@@ -112,12 +136,26 @@ export const receiptValidators = [
       if (file.size > MAX_RECEIPT_BYTES) {
         next(
           new HttpError(422, "VALIDATION_ERROR", [
-            { path: "receipt", msg: req.t("validation.receiptTooLarge") },
+            { path: field, msg: req.t(copy.tooLarge) },
           ]),
         )
         return
       }
     }
     next()
-  },
+  }
+}
+
+export const receiptValidators = [
+  param("id").notEmpty(),
+  body("amount")
+    .isFloat({ min: 0 })
+    .withMessage((_value, { req }) => req.t("validation.amountInvalid"))
+    .toFloat(),
+  imageFilesValidator("receipt"),
+]
+
+export const proposalPhotoValidators = [
+  param("id").notEmpty(),
+  imageFilesValidator("photo"),
 ]

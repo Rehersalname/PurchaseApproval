@@ -8,9 +8,7 @@ Use the shared render helper. Do not test implementation details (internal state
 
 1. A **new** `QueryClient` (`retry: false`)
 2. `AuthProvider`
-3. Routing:
-   - Vite: `createMemoryRouter` + `RouterProvider` from `react-router` / `react-router/dom`
-   - Next: wrap with a tiny stub of `next/navigation` (`vi.mock("next/navigation")`) **or** render the page component inside `AppProviders` and assert content without full App Router. Prefer mocking `useRouter` / `usePathname` once in `src/test/setup.ts`.
+3. Routing: Vite `createMemoryRouter` + `RouterProvider` from `react-router` / `react-router/dom`
 
 Export `renderApp(ui, { route = "/", user }?)`. If `user` is passed, `setAccessToken("test-token")` and mock `GET /api/v1/auth/me` to return `{ user }` before render.
 
@@ -88,8 +86,7 @@ function jsonResponse(data: unknown, status = 200) {
 
 - Shows Home, Requests, Reports, Profile, Settings links
 - Logged out: Login only — **no** Register
-- Logged in as `BUYER`: Logout; **no** Users; no `/queues/:name` links
-- Logged in as `MANAGER`: **no** Users
+- Logged in as `OPERATION_MANAGER`, `FINANCE_MANAGER`, or `PURCHASING`: Logout; **no** Users; no `/queues/:name` links
 - Logged in as `BOSS` or `ADMIN`: Users link
 - Logout opens Yes/No (`Log out?`) and does not sign out on No
 - Notification badge uses `needsActionCount`; a done item has Open request and no Mark as read
@@ -108,11 +105,6 @@ function jsonResponse(data: unknown, status = 200) {
 - Error: shows error UI and Retry refetches
 - While refetching with existing data: list stays visible
 
-### `src/pages/queues/manager-queue-page.test.tsx`
-
-- Authenticated `MANAGER` sees heading and items from `GET /api/v1/queues/manager`
-- Authenticated `BUYER` does not see manager items (redirect)
-
 ### `src/pages/settings-page.test.tsx`
 
 - Authenticated users see Settings, theme, change password, and display facts (Myanmar time, MMK, English)
@@ -123,12 +115,17 @@ function jsonResponse(data: unknown, status = 200) {
 
 - Cards: closed, ongoing, over-budget closes, within-budget closes — not cash totals
 - Each title is a link to `/requests/:id`
-- Variance column shows Within budget / Over budget labels
+- Snapshot columns: Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status (example: Finance reject → Revise / Approved / Reject / — / Submitted)
+
+### `src/pages/new-request-page.test.tsx`
+
+- Outlet shop list
+- Proposal photos file input on the Operation Manager step
 
 ### `src/pages/users-page.test.tsx`
 
-- Admin/Boss see Users; Buyer/Manager redirect
-- Create user opens Yes/No (`Create this Buyer account?`) before `POST /users`
+- Admin/Boss see Users; Operation Manager / Finance / Purchasing redirect
+- Create user opens Yes/No before `POST /users`
 - Delete user opens Yes/No (`Delete this user?`) before `DELETE /users/:id`
 
 ## Scripts

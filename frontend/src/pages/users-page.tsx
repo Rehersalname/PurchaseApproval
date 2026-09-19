@@ -29,10 +29,22 @@ import type {
   UserResponse,
 } from "@/types/api"
 
-const ROLES: Role[] = ["BUYER", "MANAGER", "BOSS", "ADMIN"]
+const ROLES: Role[] = [
+  "OPERATION_MANAGER",
+  "BOSS",
+  "FINANCE_MANAGER",
+  "PURCHASING",
+  "ADMIN",
+]
 
 const createUserSchema = registerSchema.extend({
-  role: z.enum(["BUYER", "MANAGER", "BOSS", "ADMIN"]),
+  role: z.enum([
+    "OPERATION_MANAGER",
+    "BOSS",
+    "FINANCE_MANAGER",
+    "PURCHASING",
+    "ADMIN",
+  ]),
 })
 
 export function UsersPage() {
@@ -58,7 +70,7 @@ export function UsersPage() {
       name: "",
       email: "",
       password: "",
-      role: "BUYER" as Role,
+      role: "OPERATION_MANAGER" as Role,
     },
   })
 

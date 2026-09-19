@@ -10,6 +10,11 @@ import { Card, CardContent } from "@/components/ui/card"
 import { queryKeys } from "@/features/queues/query-keys"
 import { NewRequestFields } from "@/features/requests/action-panels"
 import {
+  PhotoFilesField,
+  proposalPhotosFormData,
+  useCompressedPhotos,
+} from "@/features/requests/photo-files-field"
+import {
   purchaseRequestSchema,
   type PurchaseRequestInput,
   type PurchaseRequestValues,
@@ -25,6 +30,7 @@ export function NewRequestPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const photos = useCompressedPhotos(t("requests.proposalTooLarge"))
   const form = useForm<PurchaseRequestInput, unknown, PurchaseRequestValues>({
     resolver: zodResolver(purchaseRequestSchema),
     defaultValues: {
@@ -32,6 +38,7 @@ export function NewRequestPage() {
       description: "",
       budgetAmount: 0,
       currency: "MMK" as const,
+      outletId: "",
     },
   })
 
@@ -51,13 +58,21 @@ export function NewRequestPage() {
         description: values.description,
         budgetAmount: values.budgetAmount,
         currency: "MMK",
+        outletId: values.outletId,
       })
-      if (submit) {
-        return api.post<PurchaseRequestResponse, undefined>(
-          `/api/v1/purchase-requests/${created.purchaseRequest.id}/submit`,
+      let current = created
+      if (photos.files.length > 0) {
+        current = await api.postForm<PurchaseRequestResponse>(
+          `/api/v1/purchase-requests/${created.purchaseRequest.id}/proposal-photos`,
+          proposalPhotosFormData(photos.files),
         )
       }
-      return created
+      if (submit) {
+        return api.post<PurchaseRequestResponse, undefined>(
+          `/api/v1/purchase-requests/${current.purchaseRequest.id}/submit`,
+        )
+      }
+      return current
     },
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseRequests.all })
@@ -86,12 +101,24 @@ export function NewRequestPage() {
               </p>
             ) : null}
             <NewRequestFields form={form} />
+            <PhotoFilesField
+              inputId="proposal-photos"
+              label={t("requests.proposalPhotos")}
+              hint={t("requests.proposalPhotoHint")}
+              previewAlt={t("requests.proposalPreview")}
+              compressing={photos.compressing}
+              fileError={photos.fileError}
+              previewUrls={photos.previewUrls}
+              onPick={(list) => {
+                void photos.handleFileChange(list)
+              }}
+            />
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
                 className="min-h-10"
-                disabled={createMutation.isPending}
+                disabled={createMutation.isPending || photos.compressing}
                 onClick={() => {
                   void form.handleSubmit((values) =>
                     createMutation.mutate({ values, submit: false }),
@@ -103,7 +130,7 @@ export function NewRequestPage() {
               <Button
                 type="button"
                 className="min-h-10"
-                disabled={createMutation.isPending}
+                disabled={createMutation.isPending || photos.compressing}
                 onClick={() => {
                   void form.handleSubmit((values) =>
                     createMutation.mutate({ values, submit: true }),

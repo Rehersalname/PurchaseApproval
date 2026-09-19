@@ -62,7 +62,7 @@ Treat as a **finding** if present (these are no longer accepted):
 
 - Public register: `POST /auth/register`, a `/register` page, or any self-serve signup
 - Email invites, magic links, or invite tokens
-- Creating Buyers (or any role) without `ADMIN`/`BOSS` `POST /users` (except local seed)
+- Creating users (any role) without `ADMIN`/`BOSS` `POST /users` (except local seed)
 
 ## Report format
 

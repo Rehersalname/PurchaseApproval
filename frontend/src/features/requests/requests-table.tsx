@@ -23,6 +23,7 @@ export function RequestsTable({
         <thead className="bg-muted/60 text-muted-foreground">
           <tr>
             <th className="px-3 py-2 font-medium">{t("requests.titleLabel")}</th>
+            <th className="px-3 py-2 font-medium">{t("requests.outlet")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.status")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.submitter")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.budgetAmount")}</th>
@@ -41,6 +42,7 @@ export function RequestsTable({
                   {item.title}
                 </Link>
               </td>
+              <td className="px-3 py-2">{item.outletName}</td>
               <td className="px-3 py-2">
                 <StatusBadge status={item.status} />
               </td>

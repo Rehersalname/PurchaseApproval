@@ -17,9 +17,9 @@ export interface VarianceInput {
 }
 
 export function checkVariance(input: VarianceInput): VarianceResult {
-  const estimated = toCents(input.budgetAmount)
+  const budget = toCents(input.budgetAmount)
   const actual = toCents(input.amount)
-  return actual <= estimated ? "WITHIN_BUDGET" : "OVER_BUDGET"
+  return actual <= budget ? "WITHIN_BUDGET" : "OVER_BUDGET"
 }
 
 function toCents(value: number): number {
@@ -33,12 +33,10 @@ function toCents(value: number): number {
 }
 ```
 
-Python must implement the **same** rounding (`round(value * 100)` with identical tie behavior — use integer cents via `Decimal` quantize to `0.01` then cents). Document the cents rule in a one-line comment so both hosts stay aligned.
-
 **Within Budget:** `amount <= budgetAmount` (equality is within).  
-**Over Budget:** `amount > budgetAmount`. This only routes approval (close vs Manager manual review). It does not post cash or a ledger.
+**Over Budget:** `amount > budgetAmount`. This only routes approval: within → `CLOSED`; over → `SUBMITTED` (Operation Manager revises and restarts). It does **not** post cash or a ledger. There is no Manager manual-close step.
 
-The receipt **service** is the only caller. Do not duplicate `if (actual > estimated)` in the service.
+The receipt **service** is the only caller. Do not duplicate `if (actual > budget)` in the service. On over-budget, clear `amount` and `Receipt` rows; **keep** `ProposalPhoto` rows.
 
 ## Unit tests (`tests/unit/variance.test.ts`)
 
@@ -46,7 +44,7 @@ Do not mock anything. Do not import Prisma.
 
 **Within Budget**
 
-- `actualCost` strictly less than `estimatedBudget` (e.g. 80 vs 100)
+- `amount` strictly less than `budgetAmount` (e.g. 80 vs 100)
 - equality (100 vs 100)
 - both zero
 - two-decimal money that is equal after cents rounding (10.1 vs 10.10)
@@ -56,16 +54,16 @@ Do not mock anything. Do not import Prisma.
 
 - strictly greater (100.01 vs 100)
 - large over (500 vs 100)
-- zero estimated and positive actual (1 vs 0)
+- zero budget and positive amount (1 vs 0)
 - 10.10 vs 10.1 only if cents differ; if they round equal, that case belongs in Within
 
 **Invalid (throw `INVALID_MONEY` or `NEGATIVE_MONEY`)**
 
 - `NaN`, `Infinity`, `-Infinity` on either field
-- negative `estimatedBudget` or `actualCost`
+- negative `budgetAmount` or `amount`
 
 Do not treat these throws as HTTP; the service may wrap them as `422 VALIDATION_ERROR` if they somehow reach it. Validators should already reject negatives.
 
 ## Integration (service)
 
-`tests/integration/purchase-flow.test.ts` (or equivalent): as `BUYER`, log a receipt under budget (multipart photo + `amount`) → status `CLOSED`; over budget → `MANUAL_REVIEW`; **Manager (`MANAGER`)** closes → `CLOSED`. Missing file or `text/plain` → 422. Assert the util is what decided the branch by covering both numeric cases, not by spying (optional spy is allowed but not required).
+`tests/integration/purchase-flow.test.ts`: as `PURCHASING`, log a receipt under budget (multipart photo + `amount`) → status `CLOSED`; over budget → `SUBMITTED` with empty `receipts` and preserved `proposalPhotos` when present. Missing file or `text/plain` → 422. Assert both numeric cases, not by spying (optional spy is allowed but not required).

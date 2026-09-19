@@ -38,7 +38,7 @@ describe("Header", () => {
     expect(screen.getByRole("button", { name: "Logout" })).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument()
     expect(within(header).getByLabelText(buyerUser.name)).toBeInTheDocument()
-    expect(within(header).getByText("BO")).toBeInTheDocument()
+    expect(within(header).getByText("OO")).toBeInTheDocument()
   })
 
   it("hides Users for a Manager", async () => {

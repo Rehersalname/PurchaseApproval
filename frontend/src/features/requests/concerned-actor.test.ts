@@ -1,32 +1,56 @@
 import { isConcernedActor } from "@/features/requests/concerned-actor"
-import { adminUser, buyerUser, makeRequest, managerUser } from "@/test/fixtures"
+import {
+  adminUser,
+  bossUser,
+  financeManagerUser,
+  makeRequest,
+  operationManagerUser,
+  purchasingUser,
+} from "@/test/fixtures"
 
 describe("isConcernedActor", () => {
   it("treats Admin as never concerned", () => {
-    expect(isConcernedActor(makeRequest({ status: "PENDING_MANAGER" }), adminUser)).toBe(
+    expect(isConcernedActor(makeRequest({ status: "PENDING_BOSS" }), adminUser)).toBe(
       false,
     )
   })
 
-  it("matches the owning Buyer only on Submitted and Ready to buy", () => {
-    expect(isConcernedActor(makeRequest({ status: "SUBMITTED" }), buyerUser)).toBe(true)
-    expect(isConcernedActor(makeRequest({ status: "APPROVED_READY" }), buyerUser)).toBe(
-      true,
-    )
-    expect(isConcernedActor(makeRequest({ status: "PENDING_MANAGER" }), buyerUser)).toBe(
-      false,
-    )
+  it("matches the owning Operation Manager only on Submitted", () => {
+    expect(
+      isConcernedActor(makeRequest({ status: "SUBMITTED" }), operationManagerUser),
+    ).toBe(true)
+    expect(
+      isConcernedActor(makeRequest({ status: "APPROVED_READY" }), operationManagerUser),
+    ).toBe(false)
+    expect(
+      isConcernedActor(makeRequest({ status: "PENDING_BOSS" }), operationManagerUser),
+    ).toBe(false)
   })
 
-  it("matches Manager only on pending manager and manual review", () => {
-    expect(isConcernedActor(makeRequest({ status: "PENDING_MANAGER" }), managerUser)).toBe(
+  it("matches Purchasing on Ready to buy", () => {
+    expect(
+      isConcernedActor(makeRequest({ status: "APPROVED_READY" }), purchasingUser),
+    ).toBe(true)
+    expect(
+      isConcernedActor(makeRequest({ status: "SUBMITTED" }), purchasingUser),
+    ).toBe(false)
+  })
+
+  it("matches Finance Manager only on pending finance", () => {
+    expect(
+      isConcernedActor(makeRequest({ status: "PENDING_FINANCE" }), financeManagerUser),
+    ).toBe(true)
+    expect(
+      isConcernedActor(makeRequest({ status: "PENDING_BOSS" }), financeManagerUser),
+    ).toBe(false)
+  })
+
+  it("matches Boss only on pending boss", () => {
+    expect(isConcernedActor(makeRequest({ status: "PENDING_BOSS" }), bossUser)).toBe(
       true,
     )
-    expect(isConcernedActor(makeRequest({ status: "MANUAL_REVIEW" }), managerUser)).toBe(
-      true,
-    )
-    expect(isConcernedActor(makeRequest({ status: "PENDING_BOSS" }), managerUser)).toBe(
-      false,
-    )
+    expect(
+      isConcernedActor(makeRequest({ status: "PENDING_FINANCE" }), bossUser),
+    ).toBe(false)
   })
 })

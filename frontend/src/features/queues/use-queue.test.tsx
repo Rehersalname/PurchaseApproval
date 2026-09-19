@@ -6,7 +6,7 @@ import { makeRequest, managerUser } from "@/test/fixtures"
 import { renderApp, screen, userEvent, waitFor } from "@/test/render"
 
 function QueueProbe() {
-  const query = useQueue("manager")
+  const query = useQueue("finance")
   return (
     <QueryStatus
       isPending={query.isPending}

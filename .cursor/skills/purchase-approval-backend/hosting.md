@@ -24,6 +24,7 @@ The $7 step does **not** move files onto Render disk. It does **not** replace Su
 Public JSON still exposes authenticated GET paths only:
 
 - `/api/v1/purchase-requests/:id/receipts/:receiptId/file`
+- `/api/v1/purchase-requests/:id/proposal-photos/:photoId/file`
 - `/api/v1/users/:id/avatar-file`
 
 Never persist a public bucket URL. Never put files under `public/`. Stream through the API with the same RBAC as today. Open-stream helpers are **async**.

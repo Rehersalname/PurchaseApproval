@@ -10,10 +10,10 @@ import type {
 } from "@/types/api"
 
 const QUEUE_STATUS: Record<QueueName, PurchaseRequestListFilters["status"]> = {
-  manager: "PENDING_MANAGER",
   boss: "PENDING_BOSS",
-  buyer: "APPROVED_READY",
-  manual: "MANUAL_REVIEW",
+  finance: "PENDING_FINANCE",
+  purchasing: "APPROVED_READY",
+  operations: "SUBMITTED",
 }
 
 export function useQueue(name: QueueName) {

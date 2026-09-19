@@ -11,12 +11,17 @@ function t(req: Request, key: string, fallback: string) {
 }
 
 function multerFieldPath(field?: string): string {
-  return field === "avatar" || field === "receipt" ? field : (field ?? "file")
+  return field === "avatar" || field === "receipt" || field === "photo"
+    ? field
+    : (field ?? "file")
 }
 
 function multerTooLargeMessage(req: Request, field?: string): string {
   if (field === "avatar") {
     return t(req, "validation.avatarTooLarge", "Profile picture must be 5 MB or smaller")
+  }
+  if (field === "photo") {
+    return t(req, "validation.proposalPhotoTooLarge", "Proposal photo must be 5 MB or smaller")
   }
   return t(req, "validation.receiptTooLarge", "Receipt must be 5 MB or smaller")
 }

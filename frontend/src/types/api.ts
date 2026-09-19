@@ -11,7 +11,12 @@ export interface ApiErrorDetail {
   message: string
 }
 
-export type Role = "BUYER" | "MANAGER" | "BOSS" | "ADMIN"
+export type Role =
+  | "OPERATION_MANAGER"
+  | "BOSS"
+  | "FINANCE_MANAGER"
+  | "PURCHASING"
+  | "ADMIN"
 
 export interface User {
   id: string
@@ -39,15 +44,14 @@ export interface MeResponse {
 
 export type PurchaseRequestStatus =
   | "SUBMITTED"
-  | "PENDING_MANAGER"
   | "PENDING_BOSS"
+  | "PENDING_FINANCE"
   | "APPROVED_READY"
   | "RECEIPT_LOGGED"
   | "VARIANCE_REVIEW"
-  | "MANUAL_REVIEW"
   | "CLOSED"
 
-export type QueueName = "manager" | "boss" | "buyer" | "manual"
+export type QueueName = "boss" | "finance" | "purchasing" | "operations"
 
 export interface PurchaseRequestEvent {
   id: string
@@ -62,12 +66,24 @@ export interface PurchaseRequestEvent {
   actorAvatarUrl: string | null
 }
 
-export interface ReceiptPublic {
+export interface RequestPhoto {
   id: string
   url: string
   mimeType: string
   downloadName: string
   sortOrder: number
+}
+
+export type ReceiptPublic = RequestPhoto
+
+export interface Outlet {
+  id: string
+  name: string
+  isActive: boolean
+}
+
+export interface OutletListResponse {
+  items: Outlet[]
 }
 
 export interface PurchaseRequest {
@@ -79,8 +95,11 @@ export interface PurchaseRequest {
   currency: string
   status: PurchaseRequestStatus
   receipts: ReceiptPublic[]
+  proposalPhotos: RequestPhoto[]
   submitterId: string
   submitterName: string
+  outletId: string
+  outletName: string
   reviewerNote: string | null
   createdAt: string
   updatedAt: string
@@ -114,6 +133,7 @@ export interface CreatePurchaseRequestBody {
   description?: string
   budgetAmount: number
   currency?: string
+  outletId: string
 }
 
 export interface PatchPurchaseRequestBody {
@@ -121,6 +141,7 @@ export interface PatchPurchaseRequestBody {
   description?: string
   budgetAmount?: number
   currency?: string
+  outletId?: string
 }
 
 export interface ReviewDecisionBody {
@@ -128,13 +149,13 @@ export interface ReviewDecisionBody {
   note?: string
 }
 
+export interface RefusePurchaseBody {
+  note: string
+}
+
 export interface LogReceiptFormFields {
   amount: number
   receipt: File[]
-}
-
-export interface ManualReviewBody {
-  note: string
 }
 
 export interface CreateUserBody {
@@ -185,20 +206,31 @@ export interface NotificationListResponse {
   needsActionCount: number
 }
 
-export interface ClosedPurchase {
+export type ReportSnapshotOm = "DRAFT" | "SUBMITTED" | "REVISE"
+export type ReportSnapshotReview = "PENDING" | "APPROVED" | "REJECTED"
+export type ReportSnapshotPurchasing = "PENDING" | "LOGGED" | "REFUSED"
+
+export interface ReportItem {
   id: string
   title: string
+  outletName: string
   submitterName: string
+  status: PurchaseRequestStatus
+  operationManager: ReportSnapshotOm
+  boss: ReportSnapshotReview | null
+  finance: ReportSnapshotReview | null
+  purchasing: ReportSnapshotPurchasing | null
   budgetAmount: number
-  amount: number
-  varianceAmount: number
-  withinBudget: boolean
+  amount: number | null
+  varianceAmount: number | null
+  withinBudget: boolean | null
+  createdAt: string
   closedAt: string | null
   currency: string
 }
 
 export interface ReportsResponse {
-  items: ClosedPurchase[]
+  items: ReportItem[]
   totals: {
     count: number
     totalActual: number

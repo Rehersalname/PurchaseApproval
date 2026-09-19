@@ -13,7 +13,7 @@ const EXT_BY_MIME: Record<string, string> = {
   "image/webp": ".webp",
 }
 
-export type FileKind = "receipt" | "avatar"
+export type FileKind = "receipt" | "proposal" | "avatar"
 
 function newStoredName(file: Express.Multer.File): string {
   const ext = EXT_BY_MIME[file.mimetype] ?? ""
@@ -21,7 +21,7 @@ function newStoredName(file: Express.Multer.File): string {
 }
 
 function localDir(kind: FileKind): string {
-  return path.resolve(kind === "receipt" ? env.UPLOADS_DIR : env.AVATARS_DIR)
+  return path.resolve(kind === "avatar" ? env.AVATARS_DIR : env.UPLOADS_DIR)
 }
 
 function localPath(kind: FileKind, storedName: string): string {
@@ -29,7 +29,7 @@ function localPath(kind: FileKind, storedName: string): string {
 }
 
 function bucket(kind: FileKind): string {
-  return kind === "receipt" ? env.SUPABASE_RECEIPTS_BUCKET : env.SUPABASE_AVATARS_BUCKET
+  return kind === "avatar" ? env.SUPABASE_AVATARS_BUCKET : env.SUPABASE_RECEIPTS_BUCKET
 }
 
 let supabaseClient: SupabaseClient | undefined

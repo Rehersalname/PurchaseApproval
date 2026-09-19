@@ -1,6 +1,6 @@
 # Purchase Approval
 
-Web app for a rigid purchase-approval workflow: a Buyer submits a budgeted request, a Manager and then a Boss review it, the Buyer logs a receipt photo, and a variance check either auto-closes the request or sends it back to the Manager for manual close. There is no cash ledger or opening-balance dashboard.
+Web app for a rigid purchase-approval workflow: an Operation Manager submits a budgeted request, a Boss and then a Finance Manager review it, Purchasing logs a receipt photo, and a variance check either auto-closes the request or sends it back to the Operation Manager to start again. There is no cash ledger or opening-balance dashboard.
 
 Product rules (roles, FSM, fields, English-only UI) live in [`PROJECT_SPEC.md`](./PROJECT_SPEC.md). A visual twin is [`PROJECT_SPEC.html`](./PROJECT_SPEC.html).
 
@@ -29,19 +29,20 @@ PostgreSQL 16 (Docker, host port 5434)
 ### Workflow (FSM)
 
 ```text
-SUBMITTED → PENDING_MANAGER → PENDING_BOSS → APPROVED_READY
+SUBMITTED → PENDING_BOSS → PENDING_FINANCE → APPROVED_READY
         → RECEIPT_LOGGED → VARIANCE_REVIEW → CLOSED
-                                      ↘ MANUAL_REVIEW → CLOSED
+                                      ↘ SUBMITTED (over budget)
 ```
 
-Reject from Manager or Boss returns the request to `SUBMITTED` and notifies the Buyer in-app. There is no persisted `REJECTED` status.
+Reject from Boss or Finance, or an over-budget receipt, returns the request to `SUBMITTED` and notifies the Operation Manager in-app. There is no persisted `REJECTED` status.
 
 | Role | Who | Acts when |
 | --- | --- | --- |
-| `BUYER` | Submitter | Own request in `SUBMITTED` (edit/submit) and `APPROVED_READY` (receipt) |
-| `MANAGER` | Manager | `PENDING_MANAGER` (approve/reject) and `MANUAL_REVIEW` (close). Cannot manage users. |
+| `OPERATION_MANAGER` | Operation Manager | Own request in `SUBMITTED` (edit/submit) |
 | `BOSS` | Boss | `PENDING_BOSS` (approve/reject), plus the same user-admin as Admin |
-| `ADMIN` | Identity admin | Users only. Read-only on purchase requests. Never Approve/Reject/receipt/close. |
+| `FINANCE_MANAGER` | Finance Manager | `PENDING_FINANCE` (approve/reject). Cannot manage users. |
+| `PURCHASING` | Purchasing | `APPROVED_READY` (receipt). Separate person from Operation Manager. |
+| `ADMIN` | Identity admin | Users only. Read-only on purchase requests. Never Approve/Reject/receipt. |
 
 There is no public register and no email invite. Admin or Boss create every user on `/users`. Local seed has the first Admin. Hosted first-Admin is deferred until deploy.
 
@@ -89,8 +90,9 @@ Edit `JWT_SECRET` in `backend/.env` before any non-local use. Seed users (passwo
 | --- | --- |
 | `admin@local.test` | ADMIN |
 | `boss@local.test` | BOSS |
-| `manager@local.test` | MANAGER |
-| `buyer@local.test` | BUYER |
+| `finance@local.test` | FINANCE_MANAGER |
+| `operations@local.test` | OPERATION_MANAGER |
+| `purchasing@local.test` | PURCHASING |
 
 ### 3. Web app
 

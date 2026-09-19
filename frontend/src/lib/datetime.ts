@@ -34,6 +34,10 @@ export function yangonLocalToIso(local: string): string {
   return new Date(utcMs).toISOString()
 }
 
+export function yangonLocalToIsoEndOfMinute(local: string): string {
+  return new Date(new Date(yangonLocalToIso(local)).getTime() + 60_000 - 1).toISOString()
+}
+
 export function yangonMonthStartLocal(iso: string): string {
   const local = isoToYangonLocalInput(iso)
   const [datePart] = local.split("T")

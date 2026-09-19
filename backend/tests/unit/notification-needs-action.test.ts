@@ -1,47 +1,79 @@
 import { notificationNeedsAction } from "../../src/domain/notification-needs-action"
 
 describe("notificationNeedsAction", () => {
-  const buyer = { id: "buyer-1", role: "BUYER" as const }
-  const manager = { id: "manager-1", role: "MANAGER" as const }
-  const submitted = { status: "SUBMITTED" as const, submitterId: buyer.id }
-  const pendingManager = { status: "PENDING_MANAGER" as const, submitterId: buyer.id }
+  const operations = { id: "om-1", role: "OPERATION_MANAGER" as const }
+  const finance = { id: "fm-1", role: "FINANCE_MANAGER" as const }
+  const boss = { id: "boss-1", role: "BOSS" as const }
+  const purchasing = { id: "purch-1", role: "PURCHASING" as const }
+  const submitted = { status: "SUBMITTED" as const, submitterId: operations.id }
+  const pendingBoss = { status: "PENDING_BOSS" as const, submitterId: operations.id }
+  const pendingFinance = { status: "PENDING_FINANCE" as const, submitterId: operations.id }
+  const ready = { status: "APPROVED_READY" as const, submitterId: operations.id }
 
-  it("keeps resubmit on the Buyer while the request is SUBMITTED", () => {
+  it("keeps resubmit on SUBMITTED for the Operation Manager owner", () => {
     expect(
       notificationNeedsAction({
         type: "RESUBMIT_REQUIRED",
         request: submitted,
-        user: buyer,
+        user: operations,
       }),
     ).toBe(true)
-  })
-
-  it("clears resubmit after the Buyer submits again", () => {
     expect(
       notificationNeedsAction({
         type: "RESUBMIT_REQUIRED",
-        request: pendingManager,
-        user: buyer,
+        request: pendingBoss,
+        user: operations,
       }),
     ).toBe(false)
   })
 
-  it("keeps manager review while PENDING_MANAGER", () => {
+  it("keeps Boss review while PENDING_BOSS", () => {
     expect(
       notificationNeedsAction({
         type: "ACTION_REQUIRED",
-        request: pendingManager,
-        user: manager,
+        request: pendingBoss,
+        user: boss,
       }),
     ).toBe(true)
-  })
-
-  it("clears manager review after the request leaves that status", () => {
     expect(
       notificationNeedsAction({
         type: "ACTION_REQUIRED",
-        request: { status: "PENDING_BOSS", submitterId: buyer.id },
-        user: manager,
+        request: pendingBoss,
+        user: finance,
+      }),
+    ).toBe(false)
+  })
+
+  it("keeps Finance review while PENDING_FINANCE", () => {
+    expect(
+      notificationNeedsAction({
+        type: "ACTION_REQUIRED",
+        request: pendingFinance,
+        user: finance,
+      }),
+    ).toBe(true)
+    expect(
+      notificationNeedsAction({
+        type: "ACTION_REQUIRED",
+        request: pendingFinance,
+        user: boss,
+      }),
+    ).toBe(false)
+  })
+
+  it("keeps Purchasing action while APPROVED_READY", () => {
+    expect(
+      notificationNeedsAction({
+        type: "ACTION_REQUIRED",
+        request: ready,
+        user: purchasing,
+      }),
+    ).toBe(true)
+    expect(
+      notificationNeedsAction({
+        type: "ACTION_REQUIRED",
+        request: ready,
+        user: operations,
       }),
     ).toBe(false)
   })

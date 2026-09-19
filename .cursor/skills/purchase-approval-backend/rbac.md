@@ -13,7 +13,7 @@ Public (no JWT):
 
 There is **no** `POST /auth/register`. Everything else: `authenticate` then `authorize(...)`.
 
-`GET /api/v1/auth/me` uses `authorize()` with **any** authenticated role (`BUYER`, `MANAGER`, `BOSS`, `ADMIN`).
+`GET /api/v1/auth/me` uses `authorize()` with **any** authenticated role (`OPERATION_MANAGER`, `BOSS`, `FINANCE_MANAGER`, `PURCHASING`, `ADMIN`).
 
 ## Middleware
 
@@ -39,20 +39,31 @@ Optional `publicRoute` marker is unnecessary if public routes simply omit both m
 | DELETE | `/api/v1/users/:id` | `ADMIN` or `BOSS` |
 | POST | `/api/v1/users/me/password` | any authenticated |
 | POST | `/api/v1/users/:id/password` | `ADMIN` or `BOSS` |
-| POST | `/api/v1/purchase-requests` | `BUYER` |
-| GET | `/api/v1/purchase-requests/:id` | any authenticated (service still 403 if not owner/staff) |
+| POST | `/api/v1/users/me/avatar` | any authenticated (own photo) |
+| DELETE | `/api/v1/users/me/avatar` | any authenticated |
+| GET | `/api/v1/users/:id/avatar-file` | any authenticated |
+| GET | `/api/v1/notifications` | any authenticated |
+| POST | `/api/v1/notifications/:id/read` | any authenticated (own row) |
+| GET | `/api/v1/purchase-requests` | any authenticated |
+| POST | `/api/v1/purchase-requests` | `OPERATION_MANAGER` |
+| GET | `/api/v1/purchase-requests/:id` | any authenticated |
+| PATCH | `/api/v1/purchase-requests/:id` | `OPERATION_MANAGER` (owner, `SUBMITTED`) |
+| POST | `/api/v1/purchase-requests/:id/submit` | `OPERATION_MANAGER` (owner) |
 | GET | `/api/v1/purchase-requests/export` | any authenticated |
+| GET | `/api/v1/outlets` | any authenticated |
 | GET | `/api/v1/reports` | any authenticated |
 | GET | `/api/v1/reports/export` | any authenticated |
-| GET | `/api/v1/queues/manager` | `MANAGER` |
 | GET | `/api/v1/queues/boss` | `BOSS` |
-| GET | `/api/v1/queues/buyer` | `BUYER` |
-| GET | `/api/v1/queues/manual` | `MANAGER` (over-budget list) |
-| POST | `/api/v1/purchase-requests/:id/manager-review` | `MANAGER` |
+| GET | `/api/v1/queues/finance` | `FINANCE_MANAGER` |
+| GET | `/api/v1/queues/purchasing` | `PURCHASING` |
+| GET | `/api/v1/queues/operations` | `OPERATION_MANAGER` |
 | POST | `/api/v1/purchase-requests/:id/boss-review` | `BOSS` |
-| POST | `/api/v1/purchase-requests/:id/receipt` | `BUYER` (multipart `amount` + `receipt` 1–5 times) |
-| GET | `/api/v1/purchase-requests/:id/receipts/:receiptId/file` | any authenticated (service still 403 if not owner/staff) |
-| POST | `/api/v1/purchase-requests/:id/manual-review` | `MANAGER` |
+| POST | `/api/v1/purchase-requests/:id/finance-review` | `FINANCE_MANAGER` |
+| POST | `/api/v1/purchase-requests/:id/refuse` | `PURCHASING` (`{ note }` required) |
+| POST | `/api/v1/purchase-requests/:id/receipt` | `PURCHASING` (multipart `amount` + `receipt` 1–5 times) |
+| GET | `/api/v1/purchase-requests/:id/receipts/:receiptId/file` | any authenticated |
+| POST | `/api/v1/purchase-requests/:id/proposal-photos` | `OPERATION_MANAGER` (owner, `SUBMITTED`; multipart `photo` 1–5 times) |
+| GET | `/api/v1/purchase-requests/:id/proposal-photos/:photoId/file` | any authenticated |
 
 Wrong role → **403**, not 404 (do not hide existence via 404 unless the user later asks). Missing/invalid token → **401**.
 
@@ -60,11 +71,11 @@ Wire like:
 
 ```ts
 router.get(
-  "/queues/manager",
+  "/queues/boss",
   authenticate,
-  authorize("MANAGER"),
-  queuesController.manager,
+  authorize("BOSS"),
+  queuesController.boss,
 )
 ```
 
-Buyers cannot hit manager/boss queues. **`MANAGER`** may hit both `/queues/manager` and `/queues/manual`. **`ADMIN` or `BOSS`** may hit `/users` (the only way to add accounts). Admin cannot hit manager-review or boss-review (403). Ignore a client-supplied `role` on login. Do not add public register or email invites.
+There is **no** `/queues/manager` or `/queues/manual`. **`ADMIN` or `BOSS`** may hit `/users` (the only way to add accounts). Admin cannot hit boss-review, finance-review, receipt, or refuse (403). Ignore a client-supplied `role` on login. Do not add public register or email invites.

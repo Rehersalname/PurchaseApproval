@@ -2,9 +2,17 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ImageLightbox } from "@/components/image-lightbox"
 import { api } from "@/lib/api-client"
-import type { ReceiptPublic } from "@/types/api"
+import type { RequestPhoto } from "@/types/api"
 
-export function ReceiptImage({ receipts }: { receipts: ReceiptPublic[] }) {
+export function RequestPhotos({
+  photos,
+  label,
+  emptyLabel,
+}: {
+  photos: RequestPhoto[]
+  label: string
+  emptyLabel: string
+}) {
   const { t } = useTranslation()
   const [images, setImages] = useState<{ src: string; alt: string }[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -16,13 +24,13 @@ export function ReceiptImage({ receipts }: { receipts: ReceiptPublic[] }) {
     async function load() {
       try {
         const loaded = await Promise.all(
-          receipts.map(async (receipt, index) => {
-            const blob = await api.getBlob(receipt.url)
+          photos.map(async (photo, index) => {
+            const blob = await api.getBlob(photo.url)
             const src = URL.createObjectURL(blob)
             objectUrls.push(src)
             return {
               src,
-              alt: `${t("requests.receipt")} ${index + 1}`,
+              alt: `${label} ${index + 1}`,
             }
           }),
         )
@@ -32,7 +40,7 @@ export function ReceiptImage({ receipts }: { receipts: ReceiptPublic[] }) {
         setImages(loaded)
       } catch {
         if (!cancelled) {
-          setError(t("requests.noReceipt"))
+          setError(emptyLabel)
         }
       }
     }
@@ -45,7 +53,7 @@ export function ReceiptImage({ receipts }: { receipts: ReceiptPublic[] }) {
         URL.revokeObjectURL(url)
       }
     }
-  }, [receipts, t])
+  }, [photos, t, label, emptyLabel])
 
   if (error) {
     return <p className="text-sm text-muted-foreground">{error}</p>

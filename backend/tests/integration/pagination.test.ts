@@ -1,19 +1,21 @@
 import request from "supertest"
 import { createApp } from "../../src/app"
 import { createTestUser } from "../helpers/users"
+import { createTestOutlet } from "../helpers/outlets"
 
 const app = createApp()
 
 describe("cursor pagination", () => {
   it("returns at most limit purchase requests and the next page via cursor", async () => {
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const authorization = `Bearer ${buyer.accessToken}`
 
+    const outlet = await createTestOutlet()
     for (const title of ["One", "Two", "Three"]) {
       const created = await request(app)
         .post("/api/v1/purchase-requests")
         .set("Authorization", authorization)
-        .send({ title, budgetAmount: 10 })
+        .send({ title, budgetAmount: 10, outletId: outlet.id })
       expect(created.status).toBe(201)
     }
 

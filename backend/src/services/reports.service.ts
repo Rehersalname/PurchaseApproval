@@ -1,7 +1,8 @@
 import { prisma } from "../db/prisma"
 import { checkVariance } from "../domain/variance"
+import { reportSnapshot } from "../domain/report-snapshot"
 import { toCsv } from "../utils/csv"
-import { formatYangon, formatYangonOrEmpty } from "../utils/datetime"
+import { formatYangon } from "../utils/datetime"
 import { assertExportSize, assertReportPeriod } from "../utils/pagination"
 
 function closedAtWhere(from: Date, to: Date) {
@@ -16,41 +17,68 @@ function closedAtWhere(from: Date, to: Date) {
 
 export async function getReports(from: string, to: string) {
   const period = assertReportPeriod(from, to)
-  const where = closedAtWhere(period.from, period.to)
-  const count = await prisma.purchaseRequest.count({ where })
-  assertExportSize(count)
+  const closedWhere = closedAtWhere(period.from, period.to)
+  const snapshotWhere = {
+    OR: [{ status: { not: "CLOSED" as const } }, closedWhere],
+  }
+  const snapshotCount = await prisma.purchaseRequest.count({ where: snapshotWhere })
+  assertExportSize(snapshotCount)
+  const closedCount = await prisma.purchaseRequest.count({ where: closedWhere })
+  assertExportSize(closedCount)
+
   const items = await prisma.purchaseRequest.findMany({
-    where,
-    include: { submitter: { select: { name: true } } },
-    orderBy: [{ closedAt: "desc" }, { id: "desc" }],
+    where: snapshotWhere,
+    include: {
+      submitter: { select: { name: true } },
+      outlet: { select: { name: true } },
+      events: { orderBy: { createdAt: "asc" }, select: { event: true } },
+    },
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
   })
+
+  const closedRows = items.filter((request) => request.status === "CLOSED")
   const rows = items.map((request) => {
     const budgetAmount = Number(request.budgetAmount)
-    const amount = Number(request.amount ?? 0)
-    const variance = checkVariance({ budgetAmount, amount })
+    const amount = request.amount === null ? null : Number(request.amount)
+    const variance =
+      request.status === "CLOSED" && amount !== null
+        ? checkVariance({ budgetAmount, amount })
+        : null
+    const snapshot = reportSnapshot(request.status, request.events)
     return {
       id: request.id,
       title: request.title,
+      outletName: request.outlet.name,
       submitterName: request.submitter.name,
+      status: request.status,
+      operationManager: snapshot.operationManager,
+      boss: snapshot.boss,
+      finance: snapshot.finance,
+      purchasing: snapshot.purchasing,
       budgetAmount,
       amount,
-      varianceAmount: amount - budgetAmount,
-      withinBudget: variance === "WITHIN_BUDGET",
+      varianceAmount: amount === null ? null : amount - budgetAmount,
+      withinBudget: variance === "WITHIN_BUDGET" ? true : variance === "OVER_BUDGET" ? false : null,
       currency: request.currency,
+      createdAt: request.createdAt.toISOString(),
       closedAt: request.closedAt?.toISOString() ?? null,
     }
   })
-  const totalActual = rows.reduce((sum, row) => sum + row.amount, 0)
-  const totalBudget = rows.reduce((sum, row) => sum + row.budgetAmount, 0)
-  const overBudgetCount = rows.filter((row) => !row.withinBudget).length
-  const withinBudgetCount = rows.filter((row) => row.withinBudget).length
+
+  const closedWithAmount = rows.filter(
+    (row) => row.status === "CLOSED" && row.amount !== null,
+  )
+  const totalActual = closedWithAmount.reduce((sum, row) => sum + (row.amount ?? 0), 0)
+  const totalBudget = closedRows.reduce((sum, row) => sum + Number(row.budgetAmount), 0)
+  const overBudgetCount = closedWithAmount.filter((row) => row.withinBudget === false).length
+  const withinBudgetCount = closedWithAmount.filter((row) => row.withinBudget === true).length
   const ongoingCount = await prisma.purchaseRequest.count({
     where: { status: { not: "CLOSED" } },
   })
   return {
     items: rows,
     totals: {
-      count: rows.length,
+      count: closedRows.length,
       totalActual,
       totalBudget,
       overBudgetCount,
@@ -64,26 +92,24 @@ export async function exportReportsCsv(from: string, to: string): Promise<string
   const { items } = await getReports(from, to)
   return toCsv(
     [
-      "id",
-      "title",
-      "submitterName",
-      "budgetAmountMMK",
-      "amountMMK",
-      "varianceAmountMMK",
-      "withinBudget",
-      "currency",
-      "closedAt",
+      "date",
+      "description",
+      "outlet",
+      "operationManager",
+      "boss",
+      "financeManager",
+      "purchasing",
+      "status",
     ],
     items.map((item) => [
-      item.id,
+      formatYangon(item.createdAt),
       item.title,
-      item.submitterName,
-      item.budgetAmount,
-      item.amount,
-      item.varianceAmount,
-      item.withinBudget ? "yes" : "no",
-      item.currency,
-      formatYangonOrEmpty(item.closedAt) || (item.closedAt ? formatYangon(item.closedAt) : ""),
+      item.outletName,
+      item.operationManager,
+      item.boss ?? "",
+      item.finance ?? "",
+      item.purchasing ?? "",
+      item.status,
     ]),
   )
 }

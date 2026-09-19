@@ -83,6 +83,7 @@ export async function create(req: Request, res: Response, next: NextFunction) {
       description?: string
       budgetAmount: number
       currency?: string
+      outletId: string
       submit?: boolean
     }
     const result = await purchaseRequestsService.createPurchaseRequest(actor(req), data)
@@ -100,6 +101,7 @@ export async function patch(req: Request, res: Response, next: NextFunction) {
       description?: string | null
       budgetAmount?: number
       currency?: string
+      outletId?: string
     }
     const result = await purchaseRequestsService.patchPurchaseRequest(
       actor(req),
@@ -122,14 +124,14 @@ export async function submit(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function managerReview(req: Request, res: Response, next: NextFunction) {
+export async function financeReview(req: Request, res: Response, next: NextFunction) {
   try {
     const data = matchedData(req) as {
       id: string
       decision: "APPROVE" | "REJECT"
       note?: string
     }
-    const result = await purchaseRequestsService.managerReview(actor(req), data.id, data)
+    const result = await purchaseRequestsService.financeReview(actor(req), data.id, data)
     res.status(200).json(result)
   } catch (error) {
     next(error)
@@ -144,6 +146,18 @@ export async function bossReview(req: Request, res: Response, next: NextFunction
       note?: string
     }
     const result = await purchaseRequestsService.bossReview(actor(req), data.id, data)
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function purchasingRefuse(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as { id: string; note: string }
+    const result = await purchaseRequestsService.purchasingRefuse(actor(req), data.id, {
+      note: data.note,
+    })
     res.status(200).json(result)
   } catch (error) {
     next(error)
@@ -178,14 +192,28 @@ export async function receiptFile(req: Request, res: Response, next: NextFunctio
   }
 }
 
-export async function manualReview(req: Request, res: Response, next: NextFunction) {
+export async function replaceProposalPhotos(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = matchedData(req) as { id: string; note: string }
-    const result = await purchaseRequestsService.manualReview(actor(req), data.id, {
-      note: data.note,
-    })
+    const { id } = matchedData(req) as { id: string }
+    const files = Array.isArray(req.files) ? req.files : []
+    const result = await purchaseRequestsService.replaceProposalPhotos(actor(req), id, files)
     res.status(200).json(result)
   } catch (error) {
     next(error)
   }
 }
+
+export async function proposalPhotoFile(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id, photoId } = matchedData(req) as { id: string; photoId: string }
+    const { stream, mimeType, downloadName } =
+      await purchaseRequestsService.streamProposalPhotoFile(id, photoId)
+    res.setHeader("Content-Type", mimeType)
+    res.setHeader("Content-Disposition", inlineContentDisposition(downloadName))
+    stream.on("error", next)
+    stream.pipe(res)
+  } catch (error) {
+    next(error)
+  }
+}
+
