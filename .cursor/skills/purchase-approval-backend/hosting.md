@@ -19,7 +19,7 @@ The $7 step does **not** move files onto Render disk. It does **not** replace Su
 | Value | When | Bytes |
 | --- | --- | --- |
 | `local` (default) | Local, Jest, any machine without Supabase | `UPLOADS_DIR` / `AVATARS_DIR` (gitignored). Tests use temp dirs. |
-| `supabase` | Hosted demo / production | Private buckets. Need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` on the **API only**. Defaults: `receipts`, `avatars`. |
+| `supabase` | Hosted demo / production | Private buckets. Need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` on the **API only**. Defaults: `receipts`, `avatars`. Proposal photos use the same private `receipts` bucket as receipt images (unguessable object names). |
 
 Public JSON still exposes authenticated GET paths only:
 

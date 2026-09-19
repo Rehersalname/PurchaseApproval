@@ -123,7 +123,7 @@ Run API and SPA in two terminals (`backend`: `npm run dev`, `frontend`: `npm run
 | `npm run db:migrate` | backend | Prisma migrate (dev) |
 | `npm run db:seed` | backend | Upsert seed users |
 
-Receipt photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). On the free **Render + Supabase** demo, set `FILE_STORAGE=supabase` so photos survive API sleeps and deploys. Settings has theme, change password, and display facts (Myanmar time, MMK, English). There are no cash / cash-equivalent opening balances. There is no public register.
+Receipt and proposal photos are stored under `backend/uploads/receipts/` (gitignored). Profile pictures are stored under `backend/uploads/avatars/` (gitignored). On the free **Render + Supabase** demo, set `FILE_STORAGE=supabase` so photos survive API sleeps and deploys (private buckets `receipts` + `avatars`; proposal photos share the `receipts` bucket). Settings has theme, change password, and display facts (Myanmar time, MMK, English). There are no cash / cash-equivalent opening balances. There is no public register.
 
 ## Demo (free): Render + Supabase
 
@@ -133,7 +133,7 @@ Use this to try the app at $0. The API **sleeps after ~15 minutes idle** (next c
 
 1. Create a free project.
 2. **SQL Editor** is not required; Prisma will create tables on first API start (`migrate deploy`).
-3. **Storage → New bucket** (private, not public): `receipts` and `avatars`.
+3. **Storage → New bucket** (private, not public): `receipts` and `avatars`. Proposal photos reuse the private `receipts` bucket (no third bucket).
 4. Prisma enables **row-level security** on public tables with **no** `anon` policies. Do not turn RLS off to “fix” the Advisor email, and do not paste the `anon` key into the SPA.
 5. Copy:
    - **Settings → API:** Project URL → `SUPABASE_URL`
@@ -157,7 +157,19 @@ This demo:
 - API: `https://purchase-approval-api-6q3n.onrender.com` — `GET /health` should return `{ "status": "ok" }`
 - Web: `https://purchase-approval-web-6q3n.onrender.com`
 
-There is **no** public register. An Admin or Boss creates users on `/users`. Do not run the local seed against Supabase (`Password123!` / `*.local.test`).
+There is **no** public register. An Admin or Boss creates users on `/users`. Do **not** run `npm run db:seed` against Supabase (`Password123!` / `*.local.test` are local-only).
+
+**First Admin on hosted (until §14 bootstrap ships):** after migrate succeeds, insert one Admin with a strong password via Prisma Studio (or a one-off SQL/`bcrypt` hash), then log in and create the other roles on `/users`. Example pattern (change these):
+
+| Email | Role | Password (example — pick your own) |
+| --- | --- | --- |
+| `admin@yourcompany.com` | ADMIN | `NaraAdmin!2026` |
+| `boss@yourcompany.com` | BOSS | `NaraBoss!2026` |
+| `finance@yourcompany.com` | FINANCE_MANAGER | `NaraFinance!2026` |
+| `operations@yourcompany.com` | OPERATION_MANAGER | `NaraOps!2026` |
+| `purchasing@yourcompany.com` | PURCHASING | `NaraBuy!2026` |
+
+Change every password after first login (Settings). Do not reuse the local seed password on the demo.
 
 `GET https://<api-host>/health` should return `{ "status": "ok" }`.
 
