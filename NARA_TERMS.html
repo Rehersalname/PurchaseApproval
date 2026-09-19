@@ -155,7 +155,7 @@
         </svg>
         <div>
           <h1>Terms and Conditions</h1>
-          <p class="sub">Nara · Last updated 13 September 2026</p>
+          <p class="sub">Nara · Last updated 19 September 2026</p>
         </div>
       </header>
 
@@ -175,12 +175,14 @@
       </p>
       <p>
         The <strong>app creator</strong> built and hosts the software. The app
-        creator is not a Buyer, Manager, or Boss for real-world purchases and is
-        not responsible for those purchases or for money.
-        <strong>Buyer</strong>, <strong>Manager</strong>, and
-        <strong>Boss</strong> — and the organization they act for — are responsible
-        for real-world purchasing and money. <strong>Admin</strong> only manages
-        accounts in the app.
+        creator is not an Operation Manager, Boss, Finance Manager, or Purchasing
+        actor for real-world purchases and is not responsible for those purchases
+        or for money.
+        <strong>Operation Manager</strong>, <strong>Boss</strong>,
+        <strong>Finance Manager</strong>, and <strong>Purchasing</strong> — and
+        the organization they act for — are responsible for real-world purchasing
+        and money. <strong>Admin</strong> only manages accounts in the app
+        (Boss may also manage users).
       </p>
 
       <h2>1. Demo and limitations</h2>
@@ -204,7 +206,8 @@
           create users.
         </li>
         <li>
-          Admin manages users only and cannot approve or reject purchases.
+          Admin manages users only and cannot approve or reject purchases or log
+          receipts.
         </li>
         <li>
           The product is English only. Amounts are MMK. Times are Myanmar time
@@ -216,7 +219,8 @@
         </li>
         <li>
           Reports and “within budget / over budget” labels are workflow aids, not
-          audit or tax output.
+          audit or tax output. Over budget returns the request to the Operation
+          Manager to start again; it is not a manual finance close.
         </li>
       </ul>
       <p>
@@ -246,28 +250,39 @@
         </thead>
         <tbody>
           <tr>
-            <td>Buyer</td>
+            <td>Operation Manager</td>
             <td>
-              Submit requests, upload receipt photos after approval, and see your
-              own work as the product allows
-            </td>
-          </tr>
-          <tr>
-            <td>Manager</td>
-            <td>
-              Review requests at the manager step and close over-budget items sent
-              to manual review
+              Create and revise requests (shop / outlet, budget, optional proposal
+              photos), submit them for review, and see your own work as the product
+              allows
             </td>
           </tr>
           <tr>
             <td>Boss</td>
-            <td>Review requests at the boss step, and create or manage users</td>
+            <td>
+              Approve or reject at the Boss step, and create or manage users (same
+              user-admin as Admin)
+            </td>
+          </tr>
+          <tr>
+            <td>Finance Manager</td>
+            <td>
+              Approve or reject at the Finance step. Cannot manage users
+            </td>
+          </tr>
+          <tr>
+            <td>Purchasing</td>
+            <td>
+              After approval: log the purchase amount and receipt photos, or refuse
+              to buy if the approved budget is not enough (returns the request to
+              the Operation Manager)
+            </td>
           </tr>
           <tr>
             <td>Admin</td>
             <td>
               Create and manage users only. Admin does not approve or reject
-              purchases
+              purchases and does not log receipts
             </td>
           </tr>
         </tbody>
@@ -279,17 +294,18 @@
 
       <h2>4. Approval workflow</h2>
       <p>
-        Every purchase request follows this path. Rejected requests return to the
-        Buyer to edit and resubmit. After resubmit they start again at Manager
-        review. Variance is automatic. Over-budget items go to the Manager
-        for manual close. Admin is not on this path.
+        Every purchase request follows this path. Reject, Purchasing refuse, or
+        over-budget variance returns the request to the Operation Manager to edit
+        and resubmit; after resubmit it starts again at Boss review. Variance is
+        automatic. There is no separate manual-review close. Admin is not on this
+        path.
       </p>
       <div
         class="chart-wrap"
         role="img"
-        aria-label="Purchase approval workflow from Buyer submit through Manager and Boss review, receipt, variance, and Closed"
+        aria-label="Purchase approval workflow from Operation Manager submit through Boss, Finance Manager, Purchasing, variance, and Closed"
       >
-        <svg viewBox="0 0 640 980" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 640 1100" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <style>
               .box {
@@ -299,7 +315,7 @@
               }
               .title {
                 fill: #14201c;
-                font: 700 15px "Segoe UI", system-ui, sans-serif;
+                font: 700 14px "Segoe UI", system-ui, sans-serif;
                 text-anchor: middle;
               }
               .edge {
@@ -327,16 +343,17 @@
 
           <text x="320" y="28" class="title">Purchase approval workflow</text>
 
-          <rect class="box" x="190" y="48" width="260" height="54" rx="6" />
-          <text x="320" y="81" class="title">1 / 5. Buyer submits or resubmits</text>
+          <rect class="box" x="150" y="48" width="340" height="54" rx="6" />
+          <text x="320" y="72" class="title">1. Operation Manager</text>
+          <text x="320" y="90" class="edge">Submit or resubmit (outlet + budget)</text>
 
           <line class="line" x1="320" y1="102" x2="320" y2="148" marker-end="url(#arrow)" />
 
           <polygon class="box" points="320,158 430,208 320,258 210,208" />
-          <text x="320" y="204" class="title">2. Manager review</text>
-          <text x="320" y="222" class="edge">Manager</text>
+          <text x="320" y="204" class="title">2. Boss review</text>
+          <text x="320" y="222" class="edge">Approve or reject</text>
 
-          <text x="455" y="176" class="edge">Rejected</text>
+          <text x="470" y="176" class="edge">Rejected</text>
           <path
             class="line"
             d="M410,188 C520,150 520,70 450,75"
@@ -345,74 +362,80 @@
           <text x="430" y="268" class="edge">Approved</text>
           <line class="line" x1="320" y1="258" x2="320" y2="308" marker-end="url(#arrow)" />
 
-          <polygon class="box" points="320,318 430,368 320,418 210,368" />
-          <text x="320" y="364" class="title">3. Boss review</text>
-          <text x="320" y="382" class="edge">Approve or reject</text>
+          <polygon class="box" points="320,318 450,368 320,418 190,368" />
+          <text x="320" y="360" class="title">3. Finance Manager</text>
+          <text x="320" y="378" class="edge">Approve or reject</text>
 
-          <text x="188" y="340" class="edge">Rejected</text>
+          <text x="148" y="340" class="edge">Rejected</text>
           <path
             class="line"
             d="M220,348 C90,280 90,70 190,75"
             marker-end="url(#arrow)"
           />
-          <text x="430" y="428" class="edge">Approved</text>
+          <text x="450" y="428" class="edge">Approved</text>
           <line class="line" x1="320" y1="418" x2="320" y2="468" marker-end="url(#arrow)" />
 
-          <rect class="box" x="190" y="478" width="260" height="54" rx="6" />
-          <text x="320" y="511" class="title">4. Approved / Ready to buy</text>
+          <rect class="box" x="170" y="478" width="300" height="48" rx="6" />
+          <text x="320" y="508" class="title">4. Approved / Ready to buy</text>
 
-          <line class="line" x1="320" y1="532" x2="320" y2="572" marker-end="url(#arrow)" />
+          <line class="line" x1="320" y1="526" x2="320" y2="566" marker-end="url(#arrow)" />
 
-          <rect class="box" x="170" y="582" width="300" height="54" rx="6" />
-          <text x="320" y="615" class="title">6. Buyer logs purchase and receipt</text>
+          <rect class="box" x="150" y="576" width="340" height="54" rx="6" />
+          <text x="320" y="600" class="title">5. Purchasing</text>
+          <text x="320" y="618" class="edge">Log receipt photos + amount, or refuse</text>
 
-          <line class="line" x1="320" y1="636" x2="320" y2="676" marker-end="url(#arrow)" />
+          <text x="120" y="650" class="edge">Refuse</text>
+          <path
+            class="line"
+            d="M150,603 C40,560 40,70 150,75"
+            marker-end="url(#arrow)"
+          />
+
+          <line class="line" x1="320" y1="630" x2="320" y2="676" marker-end="url(#arrow)" />
 
           <polygon class="box" points="320,686 450,746 320,806 190,746" />
-          <text x="320" y="742" class="title">7. Variance check</text>
-          <text x="320" y="760" class="edge">System: amount vs budget</text>
+          <text x="320" y="738" class="title">6. Variance check</text>
+          <text x="320" y="756" class="edge">System: amount vs budget</text>
 
-          <text x="148" y="820" class="edge">Within budget</text>
+          <text x="130" y="830" class="edge">Within budget</text>
           <path
             class="line"
-            d="M220,780 C140,820 140,900 250,918"
+            d="M220,780 C140,820 140,920 250,948"
             marker-end="url(#arrow)"
           />
-          <text x="500" y="820" class="edge">Over budget</text>
+          <text x="520" y="830" class="edge">Over budget</text>
           <path
             class="line"
-            d="M420,780 C500,820 500,848 440,848"
+            d="M420,780 C560,820 580,100 490,75"
             marker-end="url(#arrow)"
           />
+          <text x="545" y="100" class="edge">Restart</text>
 
-          <rect class="box" x="360" y="848" width="220" height="48" rx="6" />
-          <text x="470" y="878" class="title">9. Manual review</text>
-
-          <line class="line" x1="360" y1="872" x2="320" y2="910" marker-end="url(#arrow)" />
-
-          <rect class="box" x="190" y="918" width="260" height="48" rx="6" />
-          <text x="320" y="948" class="title">8. Closed</text>
+          <rect class="box" x="190" y="958" width="260" height="48" rx="6" />
+          <text x="320" y="988" class="title">7. Closed</text>
         </svg>
       </div>
       <p class="chart-caption">
-        Same numbered steps as the original chart. Buyer submits (not a separate
-        Employee). Step 7 is automatic. Step 9 is the Manager. Closed is the
-        end of approval, not a cash
-        reconcile.
+        Operation Manager submits first. Boss, then Finance Manager. Purchasing
+        logs the receipt (or refuses). Variance is automatic: within budget closes;
+        over budget returns to the Operation Manager. Closed is the end of
+        approval, not a cash reconcile.
       </p>
 
       <h2>5. What you submit</h2>
       <p>
-        You are responsible for titles, amounts, notes, and receipt photos you
-        submit. Enter amounts in <strong>Myanmar Kyat (MMK)</strong>. Times in Nara
-        are shown in <strong>Myanmar time (Asia/Yangon)</strong>. The product
-        language is <strong>English</strong>.
+        You are responsible for titles, outlets, amounts, notes, proposal photos,
+        and receipt photos you submit. Enter amounts in
+        <strong>Myanmar Kyat (MMK)</strong>. Times in Nara are shown in
+        <strong>Myanmar time (Asia/Yangon)</strong>. The product language is
+        <strong>English</strong>.
       </p>
       <p>
-        Receipt photos (up to five per request) and optional profile pictures are
-        stored so reviewers can check the purchase. Do not upload files you have no
-        right to share, or anything unlawful, misleading, or unrelated to the
-        request.
+        Optional proposal photos (up to five) help reviewers see the intended
+        purchase. Receipt photos (one to five per request) and optional profile
+        pictures are stored so reviewers can check the purchase. Do not upload
+        files you have no right to share, or anything unlawful, misleading, or
+        unrelated to the request.
       </p>
       <p>
         A request is a record of an approval decision. It is not a payment,
@@ -423,8 +446,11 @@
       <p>Nara stores:</p>
       <ul>
         <li>Name, email, role, account status, and a hashed password</li>
-        <li>Purchase requests, amounts, status history, notes, and notifications</li>
-        <li>Receipt photos and optional profile pictures</li>
+        <li>
+          Purchase requests (including outlet), amounts, status history, notes,
+          and notifications
+        </li>
+        <li>Proposal photos, receipt photos, and optional profile pictures</li>
       </ul>
       <p>
         Data is stored so the organization can run approvals. The app creator hosts
@@ -460,10 +486,11 @@
       <p>
         Approvals, variance labels (within budget / over budget), and reports are
         workflow aids only. They are not legal, tax, accounting, or audit advice.
-        <strong>Buyer</strong>, <strong>Manager</strong>, and <strong>Boss</strong>
-        — and the organization they act for — are responsible for real-world
-        purchasing and money. The app creator is not a party to those purchases
-        and is not responsible for them.
+        <strong>Operation Manager</strong>, <strong>Boss</strong>,
+        <strong>Finance Manager</strong>, and <strong>Purchasing</strong> — and
+        the organization they act for — are responsible for real-world purchasing
+        and money. The app creator is not a party to those purchases and is not
+        responsible for them.
       </p>
 
       <h2>9. Changes</h2>
@@ -476,7 +503,8 @@
       <h2>10. Contact</h2>
       <p>
         Questions about your account or a purchase: the Admin who created your
-        account, or the Buyer, Manager, or Boss who owns that request.
+        account, or the Operation Manager, Boss, Finance Manager, or Purchasing
+        person who owns that request.
       </p>
       <p>
         Questions about the software or this demo:
