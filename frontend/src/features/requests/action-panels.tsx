@@ -34,12 +34,14 @@ export function OperationEditPanel({
   request,
   onSave,
   onSubmitRequest,
+  onWithdraw,
   isPending,
   errorMessage,
 }: {
   request: PurchaseRequest
   onSave: (values: PurchaseRequestValues, files: File[]) => Promise<void> | void
   onSubmitRequest: (values: PurchaseRequestValues, files: File[]) => Promise<void> | void
+  onWithdraw?: () => Promise<void> | void
   isPending: boolean
   errorMessage?: string | null
 }) {
@@ -57,6 +59,8 @@ export function OperationEditPanel({
       outletId: request.outletId,
     },
   })
+  const canWithdraw =
+    Boolean(onWithdraw) && request.displayStatus === "NEEDS_REVISE"
 
   return (
     <form noValidate className="space-y-4">
@@ -102,7 +106,7 @@ export function OperationEditPanel({
             void form.handleSubmit((values) => onSave(values, photos.files))()
           }}
         >
-          {t("requests.saveDraft")}
+          {t("requests.saveChanges")}
         </Button>
         <Button
           type="button"
@@ -114,6 +118,19 @@ export function OperationEditPanel({
         >
           {t("requests.submitRequest")}
         </Button>
+        {canWithdraw ? (
+          <Button
+            type="button"
+            variant="destructive"
+            className="min-h-10"
+            disabled={isPending || photos.compressing}
+            onClick={() => {
+              void onWithdraw?.()
+            }}
+          >
+            {t("requests.withdraw")}
+          </Button>
+        ) : null}
       </div>
     </form>
   )

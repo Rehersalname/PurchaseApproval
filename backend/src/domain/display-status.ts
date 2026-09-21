@@ -13,6 +13,7 @@ export type DisplayStatusCode =
   | "FINANCE_ACKNOWLEDGED"
   | "BOSS_AND_FINANCE_ACKNOWLEDGED"
   | "CLOSED"
+  | "WITHDRAWN"
 
 export function displayStatus(input: {
   status: string

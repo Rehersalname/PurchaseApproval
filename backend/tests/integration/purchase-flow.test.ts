@@ -250,6 +250,40 @@ describe("purchase flow", () => {
     ).toBe(true)
   })
 
+  it("lets Operation Manager withdraw after reject instead of revising", async () => {
+    const operations = await createTestUser("OPERATION_MANAGER")
+    const boss = await createTestUser("BOSS")
+    const created = await createSubmitted(operations.accessToken, 100, true)
+    await request(app)
+      .post(`/api/v1/purchase-requests/${created.id}/boss-review`)
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+      .send({ decision: "REJECT", note: "Not needed" })
+
+    const detail = await request(app)
+      .get(`/api/v1/purchase-requests/${created.id}`)
+      .set("Authorization", `Bearer ${operations.accessToken}`)
+    expect(detail.body.purchaseRequest.displayStatus).toBe("NEEDS_REVISE")
+
+    const withdrawn = await request(app)
+      .post(`/api/v1/purchase-requests/${created.id}/withdraw`)
+      .set("Authorization", `Bearer ${operations.accessToken}`)
+    expect(withdrawn.status).toBe(200)
+    expect(withdrawn.body.purchaseRequest.status).toBe("WITHDRAWN")
+    expect(withdrawn.body.purchaseRequest.displayStatus).toBe("WITHDRAWN")
+    expect(withdrawn.body.purchaseRequest.closedAt).toBeTruthy()
+
+    const again = await request(app)
+      .post(`/api/v1/purchase-requests/${created.id}/withdraw`)
+      .set("Authorization", `Bearer ${operations.accessToken}`)
+    expect(again.status).toBe(409)
+
+    const draft = await createSubmitted(operations.accessToken, 40, false)
+    const draftWithdraw = await request(app)
+      .post(`/api/v1/purchase-requests/${draft.id}/withdraw`)
+      .set("Authorization", `Bearer ${operations.accessToken}`)
+    expect(draftWithdraw.status).toBe(409)
+  })
+
   it("lets Purchasing refuse to buy when the budget is not enough", async () => {
     const operations = await createTestUser("OPERATION_MANAGER")
     const boss = await createTestUser("BOSS")

@@ -129,7 +129,7 @@
   "status": {
     "DRAFT": "Draft",
     "NEEDS_REVISE": "Needs revise",
-    "SUBMITTED": "Draft / Needs revise",
+    "SUBMITTED": "Needs revise",
     "PENDING_BOSS": "Pending Boss",
     "PENDING_FINANCE": "Pending Finance",
     "APPROVED_READY": "Ready to buy",
@@ -138,7 +138,8 @@
     "BOSS_ACKNOWLEDGED": "Boss acknowledged",
     "FINANCE_ACKNOWLEDGED": "Finance Manager acknowledged",
     "BOSS_AND_FINANCE_ACKNOWLEDGED": "Boss and Finance Manager acknowledged",
-    "CLOSED": "Closed"
+    "CLOSED": "Closed",
+    "WITHDRAWN": "Withdrawn"
   },
   "role": {
     "OPERATION_MANAGER": "Operation Manager",
@@ -152,7 +153,7 @@
     "title": "Requests",
     "description": "Every purchase request. Filters change the list; they do not hide records you are not allowed to open.",
     "newTitle": "New request",
-    "newDescription": "Choose the shop this purchase is for, attach optional photos, then save a draft or submit it to the Boss.",
+    "newDescription": "Choose the shop this purchase is for, attach optional photos, then submit it to the Boss.",
     "detailTitle": "Request",
     "history": "History",
     "filters": "Filters",
@@ -174,8 +175,11 @@
     "created": "Created",
     "updated": "Updated",
     "closed": "Closed",
-    "saveDraft": "Save draft",
+    "saveDraft": "Save",
+    "saveChanges": "Save",
     "submitRequest": "Submit",
+    "withdraw": "Withdraw",
+    "withdrawFailed": "Could not withdraw the request.",
     "saved": "Draft saved.",
     "submitted": "Request submitted.",
     "approve": "Approve",
@@ -236,7 +240,11 @@
     "RUN_VARIANCE": "Variance check",
     "VARIANCE_WITHIN": "Within budget",
     "VARIANCE_OVER": "Over budget",
-    "PURCHASING_REFUSE": "Refused to buy"
+    "PURCHASING_REFUSE": "Refused to buy",
+    "BOSS_VARIANCE_ACK": "Boss acknowledged over budget",
+    "FINANCE_VARIANCE_ACK": "Finance Manager acknowledged over budget",
+    "VARIANCE_ACK_COMPLETE": "Over-budget close",
+    "WITHDRAW": "Withdrawn"
   },
   "reports": {
     "title": "Reports",

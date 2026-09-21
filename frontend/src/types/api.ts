@@ -50,6 +50,7 @@ export type PurchaseRequestStatus =
   | "RECEIPT_LOGGED"
   | "VARIANCE_REVIEW"
   | "CLOSED"
+  | "WITHDRAWN"
 
 export type DisplayStatusCode =
   | PurchaseRequestStatus

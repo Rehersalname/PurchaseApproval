@@ -22,6 +22,12 @@ describe("purchase FSM", () => {
     expect(applyTransition("APPROVED_READY", "PURCHASING_REFUSE")).toBe("SUBMITTED")
   })
 
+  it("lets Operation Manager withdraw a needs-revise request", () => {
+    expect(applyTransition("SUBMITTED", "WITHDRAW")).toBe("WITHDRAWN")
+    expect(canTransition("PENDING_BOSS", "WITHDRAW")).toBe(false)
+    expect(canTransition("WITHDRAWN", "SUBMIT")).toBe(false)
+  })
+
   it("blocks skipped reviews", () => {
     expect(canTransition("SUBMITTED", "BOSS_APPROVE")).toBe(false)
     expect(canTransition("PENDING_BOSS", "FINANCE_APPROVE")).toBe(false)

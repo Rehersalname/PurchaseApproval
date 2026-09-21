@@ -22,6 +22,7 @@ enum PurchaseRequestStatus {
   RECEIPT_LOGGED
   VARIANCE_REVIEW
   CLOSED
+  WITHDRAWN
 }
 
 enum VarianceResult {

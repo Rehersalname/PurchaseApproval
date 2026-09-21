@@ -31,6 +31,7 @@ const STATUSES: PurchaseRequestStatus[] = [
   "RECEIPT_LOGGED",
   "VARIANCE_REVIEW",
   "CLOSED",
+  "WITHDRAWN",
 ]
 
 const submitterSelect = { id: true, name: true, role: true } as const
@@ -240,7 +241,7 @@ async function recordTransition(
   const from = input.request.status as PurchaseRequestStatus
   const to = applyFsm(from, input.event)
   const closedAt =
-    to === "CLOSED" && !input.request.closedAt
+    (to === "CLOSED" || to === "WITHDRAWN") && !input.request.closedAt
       ? new Date()
       : input.request.closedAt
   const result = await tx.purchaseRequest.updateMany({
@@ -248,7 +249,7 @@ async function recordTransition(
     data: {
       status: to,
       ...(input.note !== undefined ? { reviewerNote: input.note } : {}),
-      ...(to === "CLOSED" ? { closedAt } : {}),
+      ...(to === "CLOSED" || to === "WITHDRAWN" ? { closedAt } : {}),
       ...input.extraData,
     },
   })
@@ -556,6 +557,32 @@ export async function submitPurchaseRequest(
     })
     await afterStatusNotifications(tx, next, "SUBMIT")
     return next
+  })
+  const loaded = await loadRequest(updated.id)
+  return { purchaseRequest: toPublicPurchaseRequest(loaded) }
+}
+
+export async function withdrawPurchaseRequest(
+  actor: { userId: string; role: string },
+  id: string,
+) {
+  const row = await loadRequest(id)
+  if (actor.role !== "OPERATION_MANAGER" || row.submitterId !== actor.userId) {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  if (row.status !== "SUBMITTED") {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+  const hasSubmit = row.events.some((item) => item.event === "SUBMIT")
+  if (!hasSubmit) {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+  const updated = await prisma.$transaction(async (tx) => {
+    return recordTransition(tx, {
+      request: row,
+      event: "WITHDRAW",
+      actorId: actor.userId,
+    })
   })
   const loaded = await loadRequest(updated.id)
   return { purchaseRequest: toPublicPurchaseRequest(loaded) }

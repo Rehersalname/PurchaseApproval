@@ -16,11 +16,25 @@ function closedAtWhere(from: Date, to: Date) {
   }
 }
 
+function terminalInPeriodWhere(from: Date, to: Date) {
+  return {
+    status: { in: ["CLOSED" as const, "WITHDRAWN" as const] },
+    closedAt: {
+      gte: from,
+      lte: to,
+    },
+  }
+}
+
 export async function getReports(from: string, to: string) {
   const period = assertReportPeriod(from, to)
   const closedWhere = closedAtWhere(period.from, period.to)
+  const terminalWhere = terminalInPeriodWhere(period.from, period.to)
   const snapshotWhere = {
-    OR: [{ status: { not: "CLOSED" as const } }, closedWhere],
+    OR: [
+      { status: { notIn: ["CLOSED" as const, "WITHDRAWN" as const] } },
+      terminalWhere,
+    ],
   }
   const snapshotCount = await prisma.purchaseRequest.count({ where: snapshotWhere })
   assertExportSize(snapshotCount)
@@ -84,7 +98,7 @@ export async function getReports(from: string, to: string) {
   const overBudgetCount = closedWithAmount.filter((row) => row.withinBudget === false).length
   const withinBudgetCount = closedWithAmount.filter((row) => row.withinBudget === true).length
   const ongoingCount = await prisma.purchaseRequest.count({
-    where: { status: { not: "CLOSED" } },
+    where: { status: { notIn: ["CLOSED", "WITHDRAWN"] } },
   })
   return {
     items: rows,

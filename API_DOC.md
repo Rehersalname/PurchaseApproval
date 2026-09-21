@@ -95,6 +95,7 @@ Statuses: `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_REA
 | GET | `/api/v1/purchase-requests/:id` | Any | `{ purchaseRequest }` including `events` oldest-first |
 | PATCH | `/api/v1/purchase-requests/:id` | `OPERATION_MANAGER` (owner) | Only while `SUBMITTED`. Optional title, description, budgetAmount, currency, outletId |
 | POST | `/api/v1/purchase-requests/:id/submit` | `OPERATION_MANAGER` (owner) | `SUBMITTED` → `PENDING_BOSS` |
+| POST | `/api/v1/purchase-requests/:id/withdraw` | `OPERATION_MANAGER` (owner) | Needs revise only (`SUBMITTED` + prior `SUBMIT`) → `WITHDRAWN` |
 | POST | `/api/v1/purchase-requests/:id/boss-review` | `BOSS` | `{ decision: "APPROVE" \| "REJECT", note? }` |
 | POST | `/api/v1/purchase-requests/:id/finance-review` | `FINANCE_MANAGER` | Same body as boss-review |
 | POST | `/api/v1/purchase-requests/:id/refuse` | `PURCHASING` | `{ note }` required. `APPROVED_READY` → `SUBMITTED`. Empty note → `422`. Notifies Operation Manager to revise and restart |
@@ -106,7 +107,7 @@ Statuses: `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_REA
 
 Mutations (except GET) return `{ purchaseRequest }`. Closing a request does not post a ledger row.
 
-`purchaseRequest` fields: `id`, `submitterId`, `submitterName`, `outletId`, `outletName`, `title`, `description`, `budgetAmount`, `amount` (null until receipt), `currency`, `receipts`, `proposalPhotos`, `status`, `displayStatus`, `reviewerNote`, `createdAt`, `updatedAt`, `closedAt`. While `status` is `SUBMITTED`, `displayStatus` is `DRAFT` (never submitted) or `NEEDS_REVISE` (after reject/refuse). Over-budget variance also uses acknowledgment display codes.
+`purchaseRequest` fields: `id`, `submitterId`, `submitterName`, `outletId`, `outletName`, `title`, `description`, `budgetAmount`, `amount` (null until receipt), `currency`, `receipts`, `proposalPhotos`, `status`, `displayStatus`, `reviewerNote`, `createdAt`, `updatedAt`, `closedAt`. While `status` is `SUBMITTED`, `displayStatus` is `DRAFT` (never submitted) or `NEEDS_REVISE` (after reject/refuse). `WITHDRAWN` is terminal after OM withdraw. Over-budget variance also uses acknowledgment display codes.
 
 `receipts[]`: `{ id, url, mimeType, downloadName, sortOrder }` (`url` is `/api/v1/purchase-requests/:id/receipts/:receiptId/file`). Empty until Purchasing logs. `downloadName` is a safe ASCII title slug + `_001`…`_005` (or `receipt_<requestId>_001.jpg` when the title has no Latin letters). Device filenames are not returned.
 

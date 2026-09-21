@@ -151,6 +151,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 | `VARIANCE_REVIEW` (within → closes immediately) | None (system) | Not shown as a waiting state |
 | `VARIANCE_REVIEW` (over budget) | `BOSS` and/or `FINANCE_MANAGER` who have not yet acknowledged | **Acknowledge** (required note). The other role is read-only until they acknowledge. |
 | `CLOSED` | None | Read-only |
+| `WITHDRAWN` | None | Read-only (OM withdrew after Needs revise) |
 
 `ADMIN` is never a concerned actor. They may open any request (read-only).
 
@@ -158,8 +159,10 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 | History | Display Status |
 | --- | --- |
-| No `SUBMIT` event yet (draft) | **Draft** |
-| After Boss/Finance reject or Purchasing refuse (back in `SUBMITTED`) | **Needs revise** |
+| No `SUBMIT` event yet | **Draft** (legacy / interrupted create only; SPA always submits) |
+| After Boss/Finance reject or Purchasing refuse | **Needs revise** |
+
+Owning Operation Manager may **Withdraw** (`POST .../withdraw`) while Display Status is **Needs revise** → `WITHDRAWN` (terminal). Sets `closedAt`. Not a hard delete; history remains.
 
 Do not show plain **Submitted** as the live badge for `SUBMITTED`.
 
@@ -483,7 +486,7 @@ Stack: Vite + React 19 SPA (`frontend/`), Tailwind CSS v4, shadcn/ui, React Hook
 | `/settings` | Theme, change password, and display facts (Myanmar time, MMK, English). |
 | `/users` | User list (avatar + name) + create/edit role / deactivate / delete. **`ADMIN` or `BOSS` only.** |
 | `/requests` | Table/list of all requests; filters (Status + From / To on **created**); **Export CSV**; row actions **only for the concerned actor**. Columns include outlet, created, updated, closed (date and time). |
-| `/requests/new` | RHF: title, **outlet** (shop dropdown), optional **proposal photos** (1–5, same picker as receipts), description, `budgetAmount`; currency defaults to `MMK` (Myanmar Kyat); save draft or submit |
+| `/requests/new` | RHF: title, **outlet** (shop dropdown), optional **proposal photos** (1–5, same picker as receipts), description, `budgetAmount`; currency defaults to `MMK` (Myanmar Kyat); **Submit** only (no Save draft) |
 | `/requests/[id]` | Detail + **History timeline** (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise **read-only**. Operation Manager in `SUBMITTED` can change the outlet and proposal photos. Purchasing in `APPROVED_READY`: RHF amount + **1–5** photos with compress + previews, **or** refuse to buy with a required note. After log, a gallery of stored receipts. Click a photo to enlarge. |
 | `/reports` | Snapshot table (period picker) + **Export CSV**. Title opens the request. Columns: Date (`createdAt`), Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. |
 
@@ -497,7 +500,7 @@ Receipt form (Purchasing, `APPROVED_READY`): React Hook Form — `amount` number
 
 Operation Manager create/revise: optional proposal photos with the same picker, compress, and enlarge behavior. New files replace the current set.
 
-Yes/No confirm (accessible dialog, not `window.confirm`) only for **account changes**: logout, create user, change role, activate/deactivate, delete user, change own password, set someone else’s password. Do **not** confirm Approve, Reject, log receipt, refuse to buy, theme, or save draft.
+Yes/No confirm (accessible dialog, not `window.confirm`) only for **account changes**: logout, create user, change role, activate/deactivate, delete user, change own password, set someone else’s password. Do **not** confirm Approve, Reject, log receipt, refuse to buy, withdraw, theme, or Save.
 
 ### 9.4 Reports UI
 

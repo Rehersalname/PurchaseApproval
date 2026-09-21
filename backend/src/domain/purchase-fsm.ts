@@ -6,6 +6,7 @@ export type PurchaseRequestStatus =
   | "RECEIPT_LOGGED"
   | "VARIANCE_REVIEW"
   | "CLOSED"
+  | "WITHDRAWN"
 
 export type FsmEvent =
   | "SUBMIT"
@@ -21,12 +22,13 @@ export type FsmEvent =
   | "BOSS_VARIANCE_ACK"
   | "FINANCE_VARIANCE_ACK"
   | "VARIANCE_ACK_COMPLETE"
+  | "WITHDRAW"
 
 const TRANSITIONS: Record<
   PurchaseRequestStatus,
   Partial<Record<FsmEvent, PurchaseRequestStatus>>
 > = {
-  SUBMITTED: { SUBMIT: "PENDING_BOSS" },
+  SUBMITTED: { SUBMIT: "PENDING_BOSS", WITHDRAW: "WITHDRAWN" },
   PENDING_BOSS: {
     BOSS_APPROVE: "PENDING_FINANCE",
     BOSS_REJECT: "SUBMITTED",
@@ -48,6 +50,7 @@ const TRANSITIONS: Record<
     VARIANCE_ACK_COMPLETE: "CLOSED",
   },
   CLOSED: {},
+  WITHDRAWN: {},
 }
 
 export function canTransition(

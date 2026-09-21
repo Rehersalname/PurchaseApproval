@@ -81,6 +81,15 @@ purchaseRequestsRouter.post(
 )
 
 purchaseRequestsRouter.post(
+  "/:id/withdraw",
+  authenticate,
+  authorize("OPERATION_MANAGER"),
+  idParamValidators,
+  validate,
+  purchaseRequestsController.withdraw,
+)
+
+purchaseRequestsRouter.post(
   "/:id/boss-review",
   authenticate,
   authorize("BOSS"),

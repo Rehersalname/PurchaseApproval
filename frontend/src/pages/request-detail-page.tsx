@@ -81,6 +81,18 @@ export function RequestDetailPage() {
     onError: (error) => handleMutationError(error, t("requests.submitFailed")),
   })
 
+  const withdrawMutation = useMutation({
+    mutationFn: () =>
+      api.post<PurchaseRequestResponse, undefined>(
+        `/api/v1/purchase-requests/${id}/withdraw`,
+      ),
+    onSuccess: async () => {
+      setActionError(null)
+      await invalidate()
+    },
+    onError: (error) => handleMutationError(error, t("requests.withdrawFailed")),
+  })
+
   const financeMutation = useMutation({
     mutationFn: (body: ReviewDecisionBody) =>
       api.post<PurchaseRequestResponse, ReviewDecisionBody>(
@@ -164,6 +176,7 @@ export function RequestDetailPage() {
   const actionPending =
     patchMutation.isPending ||
     submitMutation.isPending ||
+    withdrawMutation.isPending ||
     financeMutation.isPending ||
     bossMutation.isPending ||
     receiptMutation.isPending ||
@@ -336,6 +349,7 @@ export function RequestDetailPage() {
                         }
                       }}
                       onSubmitRequest={(values, files) => saveThenSubmit(values, files)}
+                      onWithdraw={() => withdrawMutation.mutateAsync()}
                     />
                   ) : null}
                   {request.status === "PENDING_BOSS" ? (

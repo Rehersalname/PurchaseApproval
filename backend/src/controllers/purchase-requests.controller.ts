@@ -124,6 +124,16 @@ export async function submit(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export async function withdraw(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = matchedData(req) as { id: string }
+    const result = await purchaseRequestsService.withdrawPurchaseRequest(actor(req), id)
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
 export async function financeReview(req: Request, res: Response, next: NextFunction) {
   try {
     const data = matchedData(req) as {

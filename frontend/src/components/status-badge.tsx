@@ -16,6 +16,7 @@ const STATUS_CLASS: Record<DisplayStatusCode, string> = {
   BOSS_AND_FINANCE_ACKNOWLEDGED:
     "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100",
   CLOSED: "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100",
+  WITHDRAWN: "bg-muted text-muted-foreground",
 }
 
 function resolveDisplayStatus(

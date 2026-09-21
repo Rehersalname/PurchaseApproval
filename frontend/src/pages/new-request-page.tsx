@@ -43,13 +43,7 @@ export function NewRequestPage() {
   })
 
   const createMutation = useMutation({
-    mutationFn: async ({
-      values,
-      submit,
-    }: {
-      values: PurchaseRequestValues
-      submit: boolean
-    }) => {
+    mutationFn: async (values: PurchaseRequestValues) => {
       const created = await api.post<
         PurchaseRequestResponse,
         CreatePurchaseRequestBody
@@ -67,12 +61,9 @@ export function NewRequestPage() {
           proposalPhotosFormData(photos.files),
         )
       }
-      if (submit) {
-        return api.post<PurchaseRequestResponse, undefined>(
-          `/api/v1/purchase-requests/${current.purchaseRequest.id}/submit`,
-        )
-      }
-      return current
+      return api.post<PurchaseRequestResponse, undefined>(
+        `/api/v1/purchase-requests/${current.purchaseRequest.id}/submit`,
+      )
     },
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseRequests.all })
@@ -116,25 +107,10 @@ export function NewRequestPage() {
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
-                variant="outline"
                 className="min-h-10"
                 disabled={createMutation.isPending || photos.compressing}
                 onClick={() => {
-                  void form.handleSubmit((values) =>
-                    createMutation.mutate({ values, submit: false }),
-                  )()
-                }}
-              >
-                {t("requests.saveDraft")}
-              </Button>
-              <Button
-                type="button"
-                className="min-h-10"
-                disabled={createMutation.isPending || photos.compressing}
-                onClick={() => {
-                  void form.handleSubmit((values) =>
-                    createMutation.mutate({ values, submit: true }),
-                  )()
+                  void form.handleSubmit((values) => createMutation.mutate(values))()
                 }}
               >
                 {t("requests.submitRequest")}

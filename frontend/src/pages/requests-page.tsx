@@ -26,6 +26,7 @@ const STATUSES: PurchaseRequestStatus[] = [
   "RECEIPT_LOGGED",
   "VARIANCE_REVIEW",
   "CLOSED",
+  "WITHDRAWN",
 ]
 
 export function RequestsPage() {
