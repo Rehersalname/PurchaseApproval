@@ -59,10 +59,11 @@ enum PurchaseRequestStatus {
   RECEIPT_LOGGED
   VARIANCE_REVIEW
   CLOSED
+  WITHDRAWN
 }
 ```
 
-Core models: `User` (optional avatar fields), `Outlet` (shop list), `PurchaseRequest` (`outletId` required FK, `budgetAmount`, `amount`, `currency` default `MMK`), `Receipt`, `ProposalPhoto`, `PurchaseRequestEvent`, `Notification`.
+Core models: `User` (optional avatar fields), `Outlet` (shop list), `PurchaseRequest` (`outletId` required FK, `budgetAmount`, `amount`, `currency` default `MMK`, `closedAt` on `CLOSED` or `WITHDRAWN`), `Receipt`, `ProposalPhoto`, `PurchaseRequestEvent`, `Notification`.
 
 Map API numbers to `Decimal`. Before calling `checkVariance`, convert with `Number(value)` (or cents rounding inside the util). Never return `passwordHash`. Persist `currency` as `MMK` when the client omits it. Do not default to `USD`.
 
@@ -115,12 +116,13 @@ Controllers use `matchedData(req)`. No business rules in controllers.
 
 ## Purchase-request service (status machine)
 
-Server owns transitions via `src/domain/purchase-fsm.ts`. Do not trust a client-supplied `status`.
+Server owns transitions via `src/domain/purchase-fsm.ts`. Do not trust a client-supplied `status`. Display labels via `src/domain/display-status.ts` (`DRAFT` / `NEEDS_REVISE` for `SUBMITTED`; variance ack labels; `WITHDRAWN`).
 
 | Action | From | To |
 | --- | --- | --- |
 | Operation Manager create | — | `SUBMITTED` (schema default) |
 | Operation Manager submit | `SUBMITTED` | `PENDING_BOSS` |
+| Operation Manager withdraw | `SUBMITTED` (Needs revise: prior `SUBMIT`) | `WITHDRAWN` |
 | Boss approve | `PENDING_BOSS` | `PENDING_FINANCE` |
 | Boss reject | `PENDING_BOSS` | `SUBMITTED` |
 | Finance approve | `PENDING_FINANCE` | `APPROVED_READY` |
@@ -150,7 +152,7 @@ Do not persist a typed URL. Do not put files in `public/`. Do not expose a publi
 
 `src/services/file-store.ts`: save + delete + async stream for `receipt` | `proposal` | `avatar`. Gitignore `uploads/`. Tests use `FILE_STORAGE=local` and temp dirs.
 
-Wrong-status transitions → `409 ILLEGAL_TRANSITION`. Missing id → `404 NOT_FOUND`.
+Wrong-status transitions → `409 ILLEGAL_TRANSITION`. Missing id → `404 NOT_FOUND`. Withdraw without prior `SUBMIT` → `409`.
 
 Queues filter by status:
 
@@ -159,10 +161,10 @@ Queues filter by status:
 - purchasing: `APPROVED_READY`
 - operations: `SUBMITTED` for the owning Operation Manager
 
-GET list and `:id`: any authenticated role may read. Mutations stay role- and owner-gated. Include `events` oldest-first. Set `closedAt` when the request first reaches `CLOSED`. Do not post a ledger row.
+GET list and `:id`: any authenticated role may read. Mutations stay role- and owner-gated. Include `events` oldest-first. Set `closedAt` when the request first reaches `CLOSED` or `WITHDRAWN`. Do not post a ledger row.
 
-Reports: open requests plus `CLOSED` in `from`/`to` (max 366 days). Snapshot cells from `src/domain/report-snapshot.ts`. Item includes `createdAt` (Date column). CSV columns: `date`, `description`, `outlet`, actor cells, `status`.
+Reports: open requests plus `CLOSED` / `WITHDRAWN` in `from`/`to` (max 366 days, by `closedAt`). Ongoing excludes both terminals. Closed-purchases card counts `CLOSED` only. Snapshot cells from `src/domain/report-snapshot.ts`. Item includes `createdAt` (Date column). CSV columns: `date`, `description`, `outlet`, actor cells, `status` (`displayStatus`).
 
 CSV: `GET /api/v1/purchase-requests/export` and `GET /api/v1/reports/export` — any authenticated user, UTF-8 BOM, Yangon date+time strings, amounts `MMK`. Prefix formula-looking cells.
 
-Response `purchaseRequest` includes `submitterName`, `outletId`, `outletName`, `receipts[]`, `proposalPhotos[]`. No cash accounts or ledger models.
+Response `purchaseRequest` includes `submitterName`, `outletId`, `outletName`, `receipts[]`, `proposalPhotos[]`, `displayStatus`. No cash accounts or ledger models.

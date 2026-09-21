@@ -35,13 +35,13 @@ You implement **UI only**. Do not change Prisma, Express API code, or `PROJECT_S
 | Topic | Follow the spec |
 | --- | --- |
 | Host | Independent Vite SPA in `frontend/`. Not Next.js. Not a monorepo workspace. |
-| Statuses | `SUBMITTED`, `PENDING_BOSS`, `PENDING_FINANCE`, `APPROVED_READY`, `RECEIPT_LOGGED`, `VARIANCE_REVIEW`, `CLOSED`. No persisted `REJECTED`. |
-| Surfaces | Header: Home, Requests, Reports, Profile, Settings, Users (Admin/Boss), bell, avatar, Login or Logout. `/requests`, `/requests/new` (`OPERATION_MANAGER` only), `/requests/[id]`, `/reports`, `/users` (Admin/Boss). No `/register`. Queue URLs from the skill are filters or role shortcuts, not a second product. Requests list: Status + From / To (created). |
-| Actions | Only the **concerned actor** for the current status sees Approve/Reject or the Purchasing receipt form. Everyone else is read-only. No skip-to-Ready-to-Buy control. |
+| Statuses | `SUBMITTED`, `PENDING_BOSS`, `PENDING_FINANCE`, `APPROVED_READY`, `RECEIPT_LOGGED`, `VARIANCE_REVIEW`, `CLOSED`, `WITHDRAWN`. Display: **Needs revise** / **Withdrawn** / variance ack labels — not plain “Submitted” for live Needs revise. No persisted `REJECTED`. |
+| Surfaces | Header: Home, Requests, Reports, Profile, Settings, Users (Admin/Boss), bell, avatar, Login or Logout. `/requests`, `/requests/new` (`OPERATION_MANAGER` only), `/requests/[id]`, `/reports`, `/users` (Admin/Boss). No `/register`. Queue URLs from the skill are filters or role shortcuts, not a second product. Requests list: Status + From / To (created); **no Submitter column**. New request: **Submit** only (no Save draft). |
+| Actions | Only the **concerned actor** for the current status sees Approve/Reject, Purchasing receipt/refuse, variance Acknowledge, or OM Save / Submit / Withdraw on Needs revise. Everyone else is read-only. No skip-to-Ready-to-Buy control. |
 | Money / time / copy | `MMK` via `Intl.NumberFormat("en", { style: "currency", currency: "MMK" })`. `formatYangon` date **and** time, `Asia/Yangon`. English only, `lang="en"`. |
 | API origin | Local: `VITE_API_BASE_URL=http://localhost:3000`. Render static: set the API origin at **build** time. Fetch receipt/avatar bytes with `Authorization` + object URL. Do not invent public bucket URLs or put Supabase keys in the SPA. |
 | Settings | Theme, change password, and display facts (Myanmar time, MMK, English) for any authenticated user. Yes/No before changing password. No opening cash / equivalents fields and no cash-account API fetch. |
-| UI locks | Click a receipt, proposal, or profile photo to enlarge (Esc / click outside). Color only variance lines (green Within budget, amber Over budget) plus the text. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, delete user, passwords) — not Approve / Reject / receipt / refuse / theme / draft. Reports title opens the request. After you act (`needsAction` false): muted, no highlight, hide Mark as read. |
+| UI locks | Click a receipt, proposal, or profile photo to enlarge (Esc / click outside). Color only variance lines (green Within budget, amber Over budget) plus the text. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, delete user, passwords) — not Approve / Reject / receipt / refuse / withdraw / theme / Save. Reports title opens the request. After you act (`needsAction` false): muted, no highlight, hide Mark as read. |
 
 ## When invoked
 

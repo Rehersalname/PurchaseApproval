@@ -58,13 +58,13 @@ Every list/report page uses the same `QueryStatus` wrapper. Check **`isPending` 
 
 ## Presentational pieces
 
-`QueueCard` / request row props: `item: PurchaseRequest`. Shows title, submitter, outlet, budget, amount (if any), `StatusBadge`, **created / updated / closed** via `formatYangon` (`Asia/Yangon`, date **and** time). Format money as **Myanmar Kyat** (`MMK`) with `Intl.NumberFormat("en", { style: "currency", currency: "MMK" })`.
+`QueueCard` / request row props: `item: PurchaseRequest`. Shows title, outlet, budget, amount (if any), `StatusBadge` (`displayStatus`), **created / updated / closed** via `formatYangon` (`Asia/Yangon`, date **and** time). Format money as **Myanmar Kyat** (`MMK`) with `Intl.NumberFormat("en", { style: "currency", currency: "MMK" })`. Requests table has **no Submitter column**.
 
 Actions stay on the **detail page**, and only when this user is the **concerned actor** for that status. Otherwise read-only (no Approve / Reject / receipt / refuse).
 
 - Boss / Finance: Approve / Reject (optional note) **only** in `PENDING_BOSS` / `PENDING_FINANCE`. No Yes/No confirm.
 - Purchasing in `APPROVED_READY`: amount + **1–5** receipt photos via compress + `api.postForm` (`receipt` field), **or** refuse with required note. No typed URL.
-- Operation Manager in `SUBMITTED`: edit title/outlet/budget, optional proposal photos (`photo` field 1–5), save draft or submit.
+- Operation Manager on **Needs revise**: edit title/outlet/budget, optional proposal photos (`photo` field 1–5), **Save** (patch), **Submit**, **Withdraw**. `/requests/new` is **Submit** only (create → photos → submit; no Save draft).
 
 Disable action buttons while the mutation `isPending`. On mutation error, show the API message — not `window.alert` / `window.confirm`.
 

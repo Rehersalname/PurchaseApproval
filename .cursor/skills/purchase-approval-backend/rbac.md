@@ -49,6 +49,7 @@ Optional `publicRoute` marker is unnecessary if public routes simply omit both m
 | GET | `/api/v1/purchase-requests/:id` | any authenticated |
 | PATCH | `/api/v1/purchase-requests/:id` | `OPERATION_MANAGER` (owner, `SUBMITTED`) |
 | POST | `/api/v1/purchase-requests/:id/submit` | `OPERATION_MANAGER` (owner) |
+| POST | `/api/v1/purchase-requests/:id/withdraw` | `OPERATION_MANAGER` (owner, Needs revise) |
 | GET | `/api/v1/purchase-requests/export` | any authenticated |
 | GET | `/api/v1/outlets` | any authenticated |
 | GET | `/api/v1/reports` | any authenticated |

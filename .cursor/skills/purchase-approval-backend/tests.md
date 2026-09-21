@@ -118,7 +118,7 @@ Seed users: `OPERATION_MANAGER`, `BOSS`, `FINANCE_MANAGER`, `PURCHASING`. Happy 
 5. Repeat 1–3; Purchasing receipt **over budget** → `SUBMITTED` (amount and receipts cleared)
 6. Purchasing **refuse** with note → `SUBMITTED`
 
-Also: Boss/Finance reject → `SUBMITTED`; wrong-status approve → 409; receipt without file or with a non-image → 422; missing `outletId` → 422. No ledger row on close.
+Also: Boss/Finance reject → `SUBMITTED` (Display **Needs revise**); OM withdraw → `WITHDRAWN`; withdraw without prior `SUBMIT` → 409; wrong-status approve → 409; receipt without file or with a non-image → 422; missing `outletId` → 422. No ledger row on close.
 
 Proposal photos: empty POST → 422; Purchasing → 403; Operation Manager owner while `SUBMITTED` → 200; unauth GET file → 401; Boss GET file → 200; over-budget keeps `proposalPhotos` and receipts.
 

@@ -297,12 +297,12 @@
       <h2>4. Approval workflow</h2>
       <p>
         Every purchase request follows this path. Reject or Purchasing refuse
-        returns the request to the Operation Manager to edit and resubmit; after
-        resubmit it starts again at Boss review. After Purchasing logs a receipt,
-        variance is automatic: within budget closes; over budget needs
-        acknowledgment from <strong>both</strong> Boss and Finance Manager (either
-        order) before close. Amount and receipts are kept. Admin is not on this
-        path.
+        returns the request to the Operation Manager as <strong>Needs revise</strong>
+        (Save, Submit again, or Withdraw → Withdrawn); after resubmit it starts
+        again at Boss review. After Purchasing logs a receipt, variance is automatic:
+        within budget closes; over budget needs acknowledgment from
+        <strong>both</strong> Boss and Finance Manager (either order) before close.
+        Amount and receipts are kept. Admin is not on this path.
       </p>
       <div
         class="chart-wrap"
@@ -349,7 +349,7 @@
 
           <rect class="box" x="150" y="48" width="340" height="54" rx="6" />
           <text x="320" y="72" class="title">1. Operation Manager</text>
-          <text x="320" y="90" class="edge">Submit or resubmit (outlet + budget)</text>
+          <text x="320" y="90" class="edge">Submit (no draft); revise or withdraw</text>
 
           <line class="line" x1="320" y1="102" x2="320" y2="148" marker-end="url(#arrow)" />
 
@@ -423,9 +423,12 @@
         </svg>
       </div>
       <p class="chart-caption">
-        Operation Manager submits first. Boss, then Finance Manager. Purchasing
-        logs the receipt (or refuses if the budget is not enough). Variance is
-        automatic: within budget closes; over budget waits for Boss and Finance
+        Operation Manager submits first (create → optional photos → submit; no Save draft).
+        Boss, then Finance Manager. Purchasing logs the receipt (or refuses if the budget
+        is not enough). After reject or refuse, status shows <strong>Needs revise</strong>
+        (not plain Submitted); the Operation Manager may Save, Submit again, or
+        <strong>Withdraw</strong> → <strong>Withdrawn</strong> (soft end; history kept).
+        Variance is automatic: within budget closes; over budget waits for Boss and Finance
         Manager acknowledgments (status shows Variance review, Boss acknowledged,
         Finance Manager acknowledged, then both). Closed is the end of approval,
         not a cash reconcile.

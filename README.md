@@ -1,6 +1,6 @@
 # Purchase Approval
 
-Web app for a rigid purchase-approval workflow: an Operation Manager submits a budgeted request, a Boss and then a Finance Manager review it, Purchasing logs a receipt photo, and a variance check either auto-closes within budget or keeps the request open for Boss and Finance Manager acknowledgment when over budget. There is no cash ledger or opening-balance dashboard.
+Web app for a rigid purchase-approval workflow: an Operation Manager submits a budgeted request, a Boss and then a Finance Manager review it, Purchasing logs a receipt photo, and a variance check either auto-closes within budget or keeps the request open for Boss and Finance Manager acknowledgment when over budget. After reject or refuse, the Operation Manager sees **Needs revise** and may revise, resubmit, or **Withdraw** (soft end). There is no cash ledger or opening-balance dashboard.
 
 Product rules (roles, FSM, fields, English-only UI) live in [`PROJECT_SPEC.md`](./PROJECT_SPEC.md). A visual twin is [`PROJECT_SPEC.html`](./PROJECT_SPEC.html).
 
@@ -35,11 +35,11 @@ SUBMITTED → PENDING_BOSS → PENDING_FINANCE → APPROVED_READY
                                         until Boss + Finance acknowledge → CLOSED
 ```
 
-Reject from Boss or Finance, or Purchasing refuse, returns the request to `SUBMITTED` and notifies the Operation Manager in-app. Over-budget after a receipt does **not** restart — both Boss and Finance Manager must Acknowledge. There is no persisted `REJECTED` status.
+Reject from Boss or Finance, or Purchasing refuse, returns the request to `SUBMITTED` (Display Status **Needs revise**) and notifies the Operation Manager in-app. OM may Save, Submit, or **Withdraw** → `WITHDRAWN`. Over-budget after a receipt does **not** restart — both Boss and Finance Manager must Acknowledge. There is no persisted `REJECTED` status. SPA create has **Submit** only (no Save draft). Requests list has no Submitter column.
 
 | Role | Who | Acts when |
 | --- | --- | --- |
-| `OPERATION_MANAGER` | Operation Manager | Own request in `SUBMITTED` (edit/submit) |
+| `OPERATION_MANAGER` | Operation Manager | Own request on Needs revise (Save / Submit / Withdraw); create+submit |
 | `BOSS` | Boss | `PENDING_BOSS` (approve/reject); over-budget `VARIANCE_REVIEW` Acknowledge; same user-admin as Admin |
 | `FINANCE_MANAGER` | Finance Manager | `PENDING_FINANCE` (approve/reject); over-budget `VARIANCE_REVIEW` Acknowledge. Cannot manage users. |
 | `PURCHASING` | Purchasing | `APPROVED_READY` (receipt or refuse). Separate person from Operation Manager. |
@@ -151,7 +151,7 @@ Use this to try the app at $0. The API **sleeps after ~15 minutes idle** (next c
    - `JWT_SECRET` can be auto-generated
 3. On **purchase-approval-web**, set `VITE_API_BASE_URL` after the API has a URL, e.g. `https://purchase-approval-api-6q3n.onrender.com` (no trailing slash).
 4. After both services are live, set API `CORS_ORIGIN` to the static site URL (`https://purchase-approval-web-6q3n.onrender.com`) and **Manual Deploy** the API.
-5. Redeploy the static site if you set `VITE_API_BASE_URL` after the first build. Redeploy **both** API and web after schema/status changes so `prisma migrate deploy` runs (including `20260921120000_variance_dual_ack`) and the SPA rebuilds. No new env vars or Storage buckets for dual-ack variance.
+5. Redeploy the static site if you set `VITE_API_BASE_URL` after the first build. Redeploy **both** API and web after schema/status changes so `prisma migrate deploy` runs (including `20260921120000_variance_dual_ack` and `20260921180000_withdrawn_status`) and the SPA rebuilds. No new env vars or Storage buckets for dual-ack variance or withdraw.
 
 This demo:
 

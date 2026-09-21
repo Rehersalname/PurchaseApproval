@@ -62,13 +62,14 @@ export interface MeResponse {
 
 | Status | Meaning |
 | --- | --- |
-| `SUBMITTED` | Draft or after reject / refuse; Operation Manager may edit/submit |
+| `SUBMITTED` | After reject/refuse → Display **Needs revise** (OM Save / Submit / Withdraw). Rare never-submitted → **Draft** |
 | `PENDING_BOSS` | Waiting on Boss |
 | `PENDING_FINANCE` | Waiting on Finance Manager |
 | `APPROVED_READY` | Waiting on Purchasing (receipt or refuse) |
 | `RECEIPT_LOGGED` | Brief system state during variance |
 | `VARIANCE_REVIEW` | Over-budget waiting on Boss and/or Finance Acknowledge (within closes immediately) |
 | `CLOSED` | Done (within budget, or over budget after dual Acknowledge) |
+| `WITHDRAWN` | OM withdrew after Needs revise (terminal; history kept) |
 
 ```ts
 export type PurchaseRequestStatus =
@@ -79,6 +80,15 @@ export type PurchaseRequestStatus =
   | "RECEIPT_LOGGED"
   | "VARIANCE_REVIEW"
   | "CLOSED"
+  | "WITHDRAWN"
+
+export type DisplayStatusCode =
+  | PurchaseRequestStatus
+  | "DRAFT"
+  | "NEEDS_REVISE"
+  | "BOSS_ACKNOWLEDGED"
+  | "FINANCE_ACKNOWLEDGED"
+  | "BOSS_AND_FINANCE_ACKNOWLEDGED"
 
 export type QueueName = "boss" | "finance" | "purchasing" | "operations"
 

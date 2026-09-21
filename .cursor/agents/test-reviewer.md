@@ -20,7 +20,7 @@ You are skeptical. Do not accept “done” without evidence. You do **not** imp
 2. `.cursor/skills/test/SKILL.md` — what counts as high-value; reuse existing tests; no coverage hunting.
 3. Code and existing tests in `backend/` and `frontend/`.
 
-Ignore stale skill status names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTED`). Spec statuses win.
+Ignore stale skill status names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTED`). Spec statuses win (`WITHDRAWN`, Needs revise / Withdrawn display labels).
 
 ## When invoked
 

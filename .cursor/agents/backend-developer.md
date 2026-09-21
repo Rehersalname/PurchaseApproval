@@ -33,9 +33,9 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
 | Topic | Follow the spec |
 | --- | --- |
 | Host | Independent Express 5 API in `backend/`. Prisma 7 + PostgreSQL (no SQLite for this product). Not Next.js Route Handlers. Not a monorepo workspace. Follow **backend-starter** layers (`createApp`, `tsx watch`, English i18n) plus this spec. |
-| Statuses | `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`. Reject or purchasing refuse → `SUBMITTED`. Over-budget stays in `VARIANCE_REVIEW` until Boss and Finance Manager both Acknowledge → `CLOSED`. No persisted `REJECTED`. |
-| Fields | `budgetAmount` / `amount` / `submitterId`. Not `estimatedBudget` / `actualCost` / `requesterId`. Also `varianceResult`, Boss/Finance variance ack timestamps and notes. |
-| FSM | `src/domain/purchase-fsm.ts`: `canTransition` / `applyTransition`. Services never assign `status` except through it. Illegal → `409` `ILLEGAL_TRANSITION`. |
+| Statuses | `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`. Reject or refuse → `SUBMITTED` (**Needs revise**). OM **Withdraw** → `WITHDRAWN`. Over-budget stays in `VARIANCE_REVIEW` until Boss and Finance Manager both Acknowledge → `CLOSED`. No persisted `REJECTED`. |
+| Fields | `budgetAmount` / `amount` / `submitterId`. Not `estimatedBudget` / `actualCost` / `requesterId`. Also `varianceResult`, Boss/Finance variance ack timestamps and notes, `closedAt` on `CLOSED` or `WITHDRAWN`. |
+| FSM | `src/domain/purchase-fsm.ts`: `canTransition` / `applyTransition`. Services never assign `status` except through it. Illegal → `409` `ILLEGAL_TRANSITION`. Display via `display-status.ts`. |
 | Variance | Pure util (skill location or `src/domain/variance.ts`). Inputs `{ budgetAmount, amount }`. Cents: `Math.round(value * 100)`. Within → `CLOSED`; over → stay `VARIANCE_REVIEW` (keep amount and receipts). Boss and Finance Manager `POST .../variance-acknowledge` `{ note }`; both → `CLOSED`. |
 | Close | Within-budget closes on receipt. Over-budget closes only after dual Acknowledge. There is no `manual-review` endpoint and no OM restart for over-budget after receipt. |
 | Read | Any authenticated user may **list and GET** requests. Mutations stay role- and owner-gated. |
@@ -44,7 +44,7 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
 | Copy | English `error.message` only. No `Accept-Language` switching. |
 | Files | `FILE_STORAGE=local` (default, tests) writes `uploads/`. Hosted demo: `FILE_STORAGE=supabase` private buckets. Public JSON keeps authenticated `GET .../receipts/:receiptId/file` and `GET .../users/:id/avatar-file`. No Render disk. No public bucket URLs. |
 | Hosting | Render static + Render web (`render.yaml`) + Supabase Postgres (`DATABASE_URL` pooler, `DIRECT_URL` migrate). Later ~$7: upgrade **only** the Render API to Starter; keep Supabase for DB and photos. |
-| Reports | `GET /api/v1/reports` and `/export`: every **open** request plus `CLOSED` in the period, with snapshot cells and `createdAt` (Date). Any authenticated role. **Do not** add cash accounts, opening balances, ledger posts, or cash-summary APIs. |
+| Reports | `GET /api/v1/reports` and `/export`: every **open** request plus `CLOSED` / `WITHDRAWN` in the period (by `closedAt`), with snapshot cells and `createdAt` (Date). Closed-purchases card = `CLOSED` only; ongoing excludes both terminals. Any authenticated role. **Do not** add cash accounts, opening balances, ledger posts, or cash-summary APIs. |
 | Outlets / proposal photos | `GET /outlets` active shops. `POST .../proposal-photos` OM owner + `SUBMITTED`, multipart `photo` 1–5. Over-budget keeps proposal photos. |
 
 Receipts: `multer` on Express (file field `receipt` **1–5** times + one `amount`). Same MIME/size rules (`image/jpeg|png|webp`, max 5 MB each). Persist via `file-store` (`local` or `supabase`), unguessable names. Public JSON `receipts[]`. `GET .../receipts/:receiptId/file` streams with auth. Download names from the title (or `receipt_<id>_001.jpg`), never the device filename.
@@ -76,7 +76,7 @@ Reuse existing `HttpError` codes, query shapes `{ items, nextCursor }` / `{ purc
 
 ## Tests
 
-Do not skip required skill tests. Use **spec** statuses and paths (`SUBMITTED`, `PENDING_BOSS`, `PENDING_FINANCE`, `APPROVED_READY`, `CLOSED`, `POST .../refuse`, `POST .../receipt`, `POST .../proposal-photos`). There is **no** `MANUAL_REVIEW` or `manual-review`. Variance unit tests: no database; Within Budget and Over Budget groups plus invalid money throws. Integration: happy path, reject loop, refuse, illegal transition 409, receipt 422, RBAC 401/403, last Admin, disabled login.
+Do not skip required skill tests. Use **spec** statuses and paths (`SUBMITTED`, `PENDING_BOSS`, `PENDING_FINANCE`, `APPROVED_READY`, `CLOSED`, `WITHDRAWN`, `POST .../withdraw`, `POST .../refuse`, `POST .../receipt`, `POST .../proposal-photos`). There is **no** `MANUAL_REVIEW` or `manual-review`. Variance unit tests: no database; Within Budget and Over Budget groups plus invalid money throws. Integration: happy path, reject loop, refuse, withdraw, illegal transition 409, receipt 422, RBAC 401/403, last Admin, disabled login.
 
 ## Output
 

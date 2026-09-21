@@ -412,7 +412,7 @@
           <div><dt>Product</dt><dd>Purchase Approval</dd></div>
           <div><dt>Version</dt><dd>1.0 (v1)</dd></div>
           <div><dt>Status</dt><dd>Approved for implementation</dd></div>
-          <div><dt>Locked</dt><dd>2026-09-19; over-budget ack 2026-09-21</dd></div>
+          <div><dt>Locked</dt><dd>2026-09-19; over-budget ack / withdraw 2026-09-21</dd></div>
         </dl>
         <p class="lede" style="margin-top:14px">Stack: Vite React SPA + Express 5 API (separate projects) · Tailwind CSS · React Hook Form · PostgreSQL · Prisma ORM · JWT · Hosted demo: Render + Supabase</p>
       </header>
@@ -423,7 +423,7 @@
           <article class="card"><h3>Roles</h3><p>Operation Manager, Boss, Finance Manager, Purchasing, <strong>Admin</strong>. Purchasing is a separate person. Admin is identity-only (fix Boss user mistakes). Boss can do Admin’s user-admin actions. Admin cannot Approve / Reject.</p></article>
           <article class="card"><h3>Profile pictures</h3><p>Every role uploads, replaces, and removes <strong>their own</strong> photo. Nobody sets another user’s picture. Optional; initials fallback. Same MIME/size rules as receipts.</p></article>
           <article class="card"><h3>Money</h3><p><code>budgetAmount</code> = approved budget. <code>amount</code> = actual spend at receipt. Default currency <strong>Myanmar Kyat</strong> (<code>MMK</code>), not USD.</p></article>
-          <article class="card"><h3>Variance</h3><p>Within budget → <code>CLOSED</code>. Over budget stays in <code>VARIANCE_REVIEW</code> with <code>amount</code> and receipts kept. Boss and Finance Manager each Acknowledge (required note); <code>CLOSED</code> only when both have acknowledged. Reject and Purchasing refuse still return to <code>SUBMITTED</code>. A large pre-buy gap is Purchasing refuse, not logged overspend.</p></article>
+          <article class="card"><h3>Variance</h3><p>Within budget → <code>CLOSED</code>. Over budget stays in <code>VARIANCE_REVIEW</code> with <code>amount</code> and receipts kept. Boss and Finance Manager each Acknowledge (required note); <code>CLOSED</code> only when both have acknowledged. Reject and Purchasing refuse still return to <code>SUBMITTED</code> (Display Status <strong>Needs revise</strong>). Owning OM may Withdraw → <code>WITHDRAWN</code> (terminal, sets <code>closedAt</code>; history kept). A large pre-buy gap is Purchasing refuse, not logged overspend.</p></article>
           <article class="card"><h3>Over-budget acknowledgment</h3><p><strong>2026-09-21.</strong> After a receipt is over budget, do not restart the Operation Manager. Stay in <code>VARIANCE_REVIEW</code>. Boss and Finance Manager each Acknowledge with a required note (either order). Display Status while open: Variance review → Boss acknowledged or Finance Manager acknowledged → Boss and Finance Manager acknowledged, then Closed.</p></article>
           <article class="card"><h3>Notifications</h3><p>In-app only. Reject or purchasing refuse sends the Operation Manager back to resubmit. Over budget notifies Boss and Finance Manager to Acknowledge — it does not send the Operation Manager back.</p></article>
           <article class="card"><h3>Architecture</h3><p>Independent <code>frontend/</code> (Vite, port 5173) and <code>backend/</code> (Express 5, port 3000). No monorepo.</p></article>
@@ -431,8 +431,9 @@
           <article class="card"><h3>Receipt photos</h3><p>Purchasing uploads <strong>1–5</strong> photos (camera or picker) with one <code>amount</code>. Extra files are extra slips, not extra spends. Browser compresses each with <code>browser-image-compression</code> when available. No typed URL. Download names are safe ASCII from the title (or <code>receipt_&lt;id&gt;_001.jpg</code>).</p></article>
           <article class="card"><h3>Date &amp; time</h3><p>Everyone sees Myanmar time: <code>9 Sep 2026, 4:12 PM</code> — including people abroad. Date and time always. Settings states that times are Myanmar time. No browser-local zone in v1.</p></article>
           <article class="card"><h3>Language</h3><p>English only. No language toggle and no extra locales.</p></article>
-          <article class="card"><h3>Settings and reports</h3><p>Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports table is a snapshot of each request’s latest cycle (Date = <code>createdAt</code>, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status). Open requests always appear; closed rows stay if they closed in the period. Cards: closed in period, ongoing (open now), over-budget closes, within-budget closes. Variance is an approval routing check (within budget → close; over budget → dual Acknowledge by Boss and Finance Manager, then close). Over-budget closes count when both have acknowledged and the request is <code>CLOSED</code> over budget (lock 2026-09-21). Reports title opens the request. Operation Manager picks an Outlet (shop) on create and revise, and may attach optional proposal photos (same 1–5 picker as receipts).</p></article>
-          <article class="card"><h3>UI polish</h3><p>Click a receipt, proposal, or profile photo to enlarge (Esc or click outside; next/prev when several). Color only variance lines (green Within budget, amber Over budget) plus the text label. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, delete user, passwords) — not Approve, Reject, receipt, refuse to buy, variance Acknowledge, theme, or draft. After you act, a notification with <code>needsAction</code> false is muted and hides Mark as read.</p></article>
+          <article class="card"><h3>Settings and reports</h3><p>Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports table is a snapshot of each request’s latest cycle (Date = <code>createdAt</code>, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status). Open requests always appear; <code>CLOSED</code> / <code>WITHDRAWN</code> rows stay if they closed in the period (<code>closedAt</code>). Cards: closed in period (<code>CLOSED</code> only), ongoing (excludes <code>CLOSED</code> and <code>WITHDRAWN</code>), over-budget closes, within-budget closes. Variance is an approval routing check (within budget → close; over budget → dual Acknowledge by Boss and Finance Manager, then close). Over-budget closes count when both have acknowledged and the request is <code>CLOSED</code> over budget (lock 2026-09-21). Reports title opens the request. Operation Manager picks an Outlet (shop) on create and revise, and may attach optional proposal photos (same 1–5 picker as receipts).</p></article>
+          <article class="card"><h3>Withdraw &amp; Needs revise</h3><p><strong>2026-09-21.</strong> No Save draft: SPA create is create → optional photos → submit (Submit only on new request). After reject/refuse, Display Status is <strong>Needs revise</strong> (never plain “Submitted”). Owning OM: Save (patch) + Submit + Withdraw → <code>WITHDRAWN</code> (soft terminate; history kept). Requests list has no Submitter column. Live <code>SUBMITTED</code> badge is Draft (never submitted) or Needs revise.</p></article>
+          <article class="card"><h3>UI polish</h3><p>Click a receipt, proposal, or profile photo to enlarge (Esc or click outside; next/prev when several). Color only variance lines (green Within budget, amber Over budget) plus the text label. Yes/No confirm only for account changes (logout, create user, role, activate/deactivate, delete user, passwords) — not Approve, Reject, receipt, refuse to buy, variance Acknowledge, withdraw, theme, or Save. After you act, a notification with <code>needsAction</code> false is muted and hides Mark as read.</p></article>
           <article class="card"><h3>No public register</h3><p>No <code>/register</code> and no <code>POST /auth/register</code>. Only Admin or Boss create users. No email invites. Local seed has the first Admin. Hosted first-Admin is deferred until deploy.</p></article>
           <article class="card"><h3>Product name</h3><p>The header mark and title are <strong>Nara</strong>. Role tables, enums, and API rows use <code>OPERATION_MANAGER</code>, <code>BOSS</code>, <code>FINANCE_MANAGER</code>, <code>PURCHASING</code>, <code>ADMIN</code>.</p></article>
           <article class="card"><h3>Approval only</h3><p>No cash accounts, cash equivalents, opening balances, liquidity dashboard, or general ledger. Variance is approval routing, not a cash posting.</p></article>
@@ -441,7 +442,7 @@
 
       <section id="overview">
         <h2>1. Project overview</h2>
-        <p>Purchase Approval runs a <strong>rigid</strong> purchase-to-close workflow. Each status has concerned actor(s). That person sees only Approve / Reject, the Purchasing receipt form / refuse to buy, or variance Acknowledge. Anyone else is <strong>read-only</strong> — there is no “skip to Ready to Buy” button. The API still returns <code>409 ILLEGAL_TRANSITION</code> if a stale or crafted request tries an illegal jump.</p>
+        <p>Purchase Approval runs a <strong>rigid</strong> purchase-to-close workflow. Each status has concerned actor(s). That person sees only Approve / Reject, the Purchasing receipt form / refuse to buy, variance Acknowledge, or (on Needs revise) OM Save / Submit / Withdraw. Anyone else is <strong>read-only</strong> — there is no “skip to Ready to Buy” button. The API still returns <code>409 ILLEGAL_TRANSITION</code> if a stale or crafted request tries an illegal jump.</p>
         <ol>
           <li>An <strong>Operation Manager</strong> submits (or resubmits) a purchase request with a budget.</li>
           <li>A <strong>Boss</strong> reviews first (approve → Finance, reject → Operation Manager resubmit).</li>
@@ -505,7 +506,7 @@
           <article class="card role ops">
             <span class="badge">v1 · Operation Manager</span>
             <h3>OPERATION_MANAGER</h3>
-            <p>Create/edit/submit only in <code>SUBMITTED</code>. Otherwise read-only.</p>
+            <p>Create/submit; on <strong>Needs revise</strong> Save (patch), Submit, Withdraw. Otherwise read-only.</p>
           </article>
           <article class="card role boss">
             <span class="badge">v1 · Boss</span>
@@ -550,9 +551,20 @@
           <li>Any authenticated user can list and open all requests.</li>
           <li>Optional filters <code>status</code> / <code>submitterId</code> are UI conveniences, not permission walls.</li>
           <li>Interactive lists are cursor-paginated: <code>limit</code> default 50, max 100, opaque <code>cursor</code>, response <code>{ items, nextCursor }</code>. Home uses <code>actionableCount</code> from the purchase-request list (Boss: <code>PENDING_BOSS</code> plus over-budget <code>VARIANCE_REVIEW</code> not yet Boss-acknowledged; Finance Manager: <code>PENDING_FINANCE</code> plus over-budget <code>VARIANCE_REVIEW</code> not yet Finance-acknowledged). The SPA shows Load more when <code>nextCursor</code> is set.</li>
-          <li>Only the submitter (Operation Manager owner) may create or edit, and only while <code>SUBMITTED</code>. Create/edit includes a required Outlet (shop) from <code>GET /api/v1/outlets</code>.</li>
-          <li><strong>Concerned actor:</strong> show mutation controls only for the role (and owner, when required) whose action is due now. All other viewers are read-only. <code>SUBMITTED</code> → owning Operation Manager edit/submit; <code>PENDING_BOSS</code> → Boss Approve/Reject; <code>PENDING_FINANCE</code> → Finance Manager Approve/Reject; <code>APPROVED_READY</code> → Purchasing receipt form or refuse to buy; over-budget <code>VARIANCE_REVIEW</code> → Boss and/or Finance Manager who have not yet acknowledged (<strong>Acknowledge</strong>, required note). The other role is read-only until they acknowledge. Within-budget variance closes immediately and is not a waiting state. System statuses and <code>CLOSED</code> are read-only for everyone. <code>ADMIN</code> is never a concerned actor.</li>
+          <li>Only the submitter (Operation Manager owner) may create or edit, and only while <code>SUBMITTED</code>. Create/edit includes a required Outlet (shop) from <code>GET /api/v1/outlets</code>. SPA create: create → optional photos → submit (no Save draft). On Needs revise: Save + Submit + Withdraw.</li>
+          <li><strong>Concerned actor:</strong> show mutation controls only for the role (and owner, when required) whose action is due now. All other viewers are read-only. <code>SUBMITTED</code> Display <strong>Draft</strong> (never submitted) → legacy/interrupted only; Display <strong>Needs revise</strong> → owning Operation Manager Save / Submit / Withdraw; <code>PENDING_BOSS</code> → Boss Approve/Reject; <code>PENDING_FINANCE</code> → Finance Manager Approve/Reject; <code>APPROVED_READY</code> → Purchasing receipt form or refuse to buy; over-budget <code>VARIANCE_REVIEW</code> → Boss and/or Finance Manager who have not yet acknowledged (<strong>Acknowledge</strong>, required note). The other role is read-only until they acknowledge. Within-budget variance closes immediately and is not a waiting state. System statuses, <code>CLOSED</code>, and <code>WITHDRAWN</code> are read-only for everyone. <code>ADMIN</code> is never a concerned actor. Live badge must not say plain “Submitted”.</li>
         </ul>
+        <p><strong>Display Status</strong> while persisted <code>status</code> is <code>SUBMITTED</code>:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>History</th><th>Display Status</th></tr></thead>
+            <tbody>
+              <tr><td>No <code>SUBMIT</code> event yet</td><td><strong>Draft</strong> (legacy / interrupted create only; SPA always submits)</td></tr>
+              <tr><td>After Boss/Finance reject or Purchasing refuse</td><td><strong>Needs revise</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Owning Operation Manager may <strong>Withdraw</strong> (<code>POST .../withdraw</code>) while Display Status is <strong>Needs revise</strong> → <code>WITHDRAWN</code> (terminal). Sets <code>closedAt</code>. Soft terminate; history remains.</p>
         <p><strong>Display Status</strong> (list, detail, reports) while persisted <code>status</code> is <code>VARIANCE_REVIEW</code> and the outcome is over budget:</p>
         <div class="table-wrap">
           <table>
@@ -568,7 +580,7 @@
         <p>When <code>CLOSED</code> after over-budget dual ack, Status shows Closed (the over-budget variance label remains on the variance history lines).</p>
 
         <h3>FR-3 Submit / resubmit (Steps 1 &amp; 5)</h3>
-        <p><code>SUBMITTED</code> → <code>PENDING_BOSS</code>. Required: title, <code>budgetAmount</code> ≥ 0, currency (default <code>MMK</code> — Myanmar Kyat), and <code>outletId</code>. Optional proposal photos (0–5 quote/item images, same MIME/size/compress as receipts). <code>POST /purchase-requests/:id/proposal-photos</code> multipart field <code>photo</code> 1–5 times, Operation Manager owner, <code>SUBMITTED</code> only; replaces the previous set. Proposal photos survive variance review and close. <code>POST /purchase-requests</code> may include <code>submit: true</code> to run <code>SUBMIT</code> in the same call; the SPA may create, then <code>POST .../submit</code>. After reject or purchasing refuse, the same Operation Manager edits and resubmits. Over-budget after receipt does <strong>not</strong> return here.</p>
+        <p><code>SUBMITTED</code> → <code>PENDING_BOSS</code>. Required: title, <code>budgetAmount</code> ≥ 0, currency (default <code>MMK</code> — Myanmar Kyat), and <code>outletId</code>. Optional proposal photos (0–5 quote/item images, same MIME/size/compress as receipts). <code>POST /purchase-requests/:id/proposal-photos</code> multipart field <code>photo</code> 1–5 times, Operation Manager owner, <code>SUBMITTED</code> only; replaces the previous set. Proposal photos survive variance review and close. <code>POST /purchase-requests</code> may include <code>submit: true</code> to run <code>SUBMIT</code> in the same call; the SPA always creates, optionally uploads photos, then <code>POST .../submit</code> — <strong>no Save draft</strong>. After reject or purchasing refuse (Display Status <strong>Needs revise</strong>), the same Operation Manager may Save, Submit, or Withdraw. Over-budget after receipt does <strong>not</strong> return here.</p>
 
         <h3>FR-4 Boss review (first)</h3>
         <p>Approve → <code>PENDING_FINANCE</code>. Reject → <code>SUBMITTED</code> + optional note + in-app notify submitter. UI: Boss sees Approve / Reject <em>only</em> in <code>PENDING_BOSS</code>, and <strong>Acknowledge</strong> in over-budget <code>VARIANCE_REVIEW</code> until Boss has acknowledged. In every other status the Boss is read-only (except user-admin on <code>/users</code>).</p>
@@ -598,7 +610,7 @@
         <p>In-app bell. English copy. Divider between items. Red badge = <code>needsActionCount</code> from <code>GET /notifications</code> (still needs this user’s action; not a count of the current page). Taking the action (approve, reject, log receipt, refuse to buy, resubmit, variance acknowledge) clears the badge. If <code>needsAction</code> is false, the row is muted, not highlighted, and Mark as read is hidden. Open request stays. Minimum: reject or purchasing refuse → submitter <code>RESUBMIT_REQUIRED</code>. Also type <code>ACTION_REQUIRED</code> when a request enters a state that needs a role’s action (<code>PENDING_BOSS</code> → Bosses, <code>PENDING_FINANCE</code> → Finance Managers, <code>APPROVED_READY</code> → Purchasing, over-budget <code>VARIANCE_REVIEW</code> → Bosses and Finance Managers who have not yet acknowledged). <code>needsAction</code> is derived on <code>GET /notifications</code> (not a stored column).</p>
 
         <h3>FR-10 Snapshot report</h3>
-        <p><code>/reports</code> lists every open request plus <code>CLOSED</code> requests whose <code>closedAt</code> falls in a required <code>from</code>/<code>to</code> period (max 366 days; longer → <code>422 PERIOD_TOO_LONG</code>). Title opens the request. Columns: Date (<code>createdAt</code>, Yangon date and time), Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. JSON items include <code>createdAt</code>. Actor cells come from the last <code>SUBMIT</code> cycle (<code>src/domain/report-snapshot.ts</code>): OM Draft / Submitted / Revise; Boss and Finance Pending / Approved / Reject or —; Purchasing Buy / Logged / Refused or —. Cards: closed count (<code>totals.count</code>, period), ongoing (open now), over-budget closes, within-budget closes. Over-budget closes count <code>CLOSED</code> rows in the period whose variance was over budget (dual-ack path). More than 5000 snapshot rows → <code>422 EXPORT_TOO_LARGE</code>. Under the cap, return every snapshot row (no report-table pagination). <code>GET /api/v1/reports</code> returns <code>{ items, totals }</code> (<code>count</code>, <code>ongoingCount</code>, <code>overBudgetCount</code>, <code>withinBudgetCount</code>, <code>totalActual</code>, <code>totalBudget</code>). UI default period: current Myanmar-time month through now.</p>
+        <p><code>/reports</code> lists every open request plus <code>CLOSED</code> / <code>WITHDRAWN</code> requests whose <code>closedAt</code> falls in a required <code>from</code>/<code>to</code> period (max 366 days; longer → <code>422 PERIOD_TOO_LONG</code>). Title opens the request. Columns: Date (<code>createdAt</code>, Yangon date and time), Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. JSON items include <code>createdAt</code>. Actor cells come from the last <code>SUBMIT</code> cycle (<code>src/domain/report-snapshot.ts</code>): OM Draft / Submitted / Revise; Boss and Finance Pending / Approved / Reject or —; Purchasing Buy / Logged / Refused or —. Example Status after Finance reject: <strong>Needs revise</strong>. Cards: closed count (<code>totals.count</code> = <code>CLOSED</code> in period only), ongoing (excludes <code>CLOSED</code> and <code>WITHDRAWN</code>), over-budget closes, within-budget closes. Over-budget closes count <code>CLOSED</code> rows in the period whose variance was over budget (dual-ack path). More than 5000 snapshot rows → <code>422 EXPORT_TOO_LARGE</code>. Under the cap, return every snapshot row (no report-table pagination). <code>GET /api/v1/reports</code> returns <code>{ items, totals }</code> (<code>count</code>, <code>ongoingCount</code>, <code>overBudgetCount</code>, <code>withinBudgetCount</code>, <code>totalActual</code>, <code>totalBudget</code>). UI default period: current Myanmar-time month through now.</p>
 
         <h3>FR-11 FSM engine</h3>
         <p><code>src/domain/purchase-fsm.ts</code>: <code>canTransition</code> / <code>applyTransition</code>. Services never assign <code>status</code> except through this module. The UI never offers a skip/jump control. <code>409 ILLEGAL_TRANSITION</code> is the API safety net (stale page or crafted request).</p>
@@ -662,8 +674,9 @@
           <span class="chip">RECEIPT_LOGGED</span>
           <span class="chip">VARIANCE_REVIEW</span>
           <span class="chip ok">CLOSED</span>
+          <span class="chip">WITHDRAWN</span>
         </p>
-        <p>There is no persisted <code>REJECTED</code> status. Rejection <em>is</em> the transition back to <code>SUBMITTED</code>. Over-budget after receipt stays in <code>VARIANCE_REVIEW</code> until both acknowledgments, then <code>CLOSED</code>. There is no <code>PENDING_MANAGER</code>, <code>MANUAL_REVIEW</code>, or <code>MANUAL_CLOSE</code>.</p>
+        <p>There is no persisted <code>REJECTED</code> status. Rejection <em>is</em> the transition back to <code>SUBMITTED</code> (Display Status <strong>Needs revise</strong> after a prior <code>SUBMIT</code>). Over-budget after receipt stays in <code>VARIANCE_REVIEW</code> until both acknowledgments, then <code>CLOSED</code>. <code>WITHDRAWN</code> is terminal soft terminate (OM withdraw after Needs revise; history kept). There is no <code>PENDING_MANAGER</code>, <code>MANUAL_REVIEW</code>, or <code>MANUAL_CLOSE</code>.</p>
 
         <h3>7.2 PurchaseRequest</h3>
         <div class="table-wrap">
@@ -686,7 +699,7 @@
               <tr><td><code>financeVarianceNote</code></td><td>String?</td><td>Required note on Finance variance ack.</td></tr>
               <tr><td><code>reviewerNote</code></td><td>String?</td><td>Last Boss, Finance, or Purchasing-refuse note</td></tr>
               <tr><td><code>createdAt</code> / <code>updatedAt</code></td><td>DateTime</td><td>UTC. UI shows Asia/Yangon date and time.</td></tr>
-              <tr><td><code>closedAt</code></td><td>DateTime?</td><td>Set on first <code>CLOSED</code>. Null until then.</td></tr>
+              <tr><td><code>closedAt</code></td><td>DateTime?</td><td>Set on first <code>CLOSED</code> or <code>WITHDRAWN</code>. Null until then.</td></tr>
             </tbody>
           </table>
         </div>
@@ -730,6 +743,7 @@
               <tr><td>POST</td><td><code>/purchase-requests</code></td><td>JWT</td><td>OPERATION_MANAGER create <code>SUBMITTED</code>. Required <code>outletId</code>. Optional <code>submit: true</code> also runs <code>SUBMIT</code></td></tr>
               <tr><td>PATCH</td><td><code>/purchase-requests/:id</code></td><td>JWT</td><td>OPERATION_MANAGER + owner + <code>SUBMITTED</code>. Optional <code>outletId</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/submit</code></td><td>JWT</td><td>OPERATION_MANAGER owner → <code>PENDING_BOSS</code></td></tr>
+              <tr><td>POST</td><td><code>/purchase-requests/:id/withdraw</code></td><td>JWT</td><td>OPERATION_MANAGER owner + Display Status <strong>Needs revise</strong> (<code>SUBMITTED</code> + prior <code>SUBMIT</code>): event <code>WITHDRAW</code> → <code>WITHDRAWN</code>. Sets <code>closedAt</code>. Soft terminate; history kept</td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/boss-review</code></td><td>JWT</td><td>BOSS <code>APPROVE|REJECT</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/finance-review</code></td><td>JWT</td><td>FINANCE_MANAGER <code>APPROVE|REJECT</code></td></tr>
               <tr><td>POST</td><td><code>/purchase-requests/:id/refuse</code></td><td>JWT</td><td>PURCHASING <code>{ note }</code> required. <code>APPROVED_READY</code> → <code>SUBMITTED</code></td></tr>
@@ -744,7 +758,7 @@
               <tr><td>GET</td><td><code>/queues/operations</code></td><td>JWT</td><td>OPERATION_MANAGER. Own <code>SUBMITTED</code> only</td></tr>
               <tr><td>GET</td><td><code>/notifications</code></td><td>JWT</td><td>Current user. <code>{ items, nextCursor, needsActionCount }</code>. Items include <code>needsAction</code></td></tr>
               <tr><td>POST</td><td><code>/notifications/:id/read</code></td><td>JWT</td><td>Owner</td></tr>
-              <tr><td>GET</td><td><code>/reports</code></td><td>JWT</td><td>Any. Required <code>from</code>, <code>to</code> (max 366 days). <code>{ items, totals }</code> — open requests plus closed in period, with snapshot cells and <code>createdAt</code>. Over 5000 rows → <code>422 EXPORT_TOO_LARGE</code></td></tr>
+              <tr><td>GET</td><td><code>/reports</code></td><td>JWT</td><td>Any. Required <code>from</code>, <code>to</code> (max 366 days). <code>{ items, totals }</code> — open requests plus <code>CLOSED</code> / <code>WITHDRAWN</code> in period (by <code>closedAt</code>), with snapshot cells and <code>createdAt</code>. Closed-purchases card counts <code>CLOSED</code> only; ongoing excludes <code>CLOSED</code> and <code>WITHDRAWN</code>. Over 5000 rows → <code>422 EXPORT_TOO_LARGE</code></td></tr>
               <tr><td>GET</td><td><code>/reports/export</code></td><td>JWT</td><td>Any. Same period. CSV</td></tr>
               <tr><td>GET</td><td><code>/health</code></td><td>Public</td><td>Express root, not under <code>/api/v1</code></td></tr>
             </tbody>
@@ -767,45 +781,46 @@
               <tr><td><code>/profile</code></td><td>Name, email, role (read-only), own profile picture upload/replace/remove</td></tr>
               <tr><td><code>/settings</code></td><td>Theme, change password, and display facts (Myanmar time, MMK, English).</td></tr>
               <tr><td><code>/users</code></td><td>User list (avatar + name) + create/edit role / deactivate / delete. Admin or Boss only</td></tr>
-              <tr><td><code>/requests</code></td><td>All requests; Status + From / To (created); Export CSV; actions only for the concerned actor. Columns include outlet, created, updated, closed (date and time)</td></tr>
-              <tr><td><code>/requests/new</code></td><td>New request form with Outlet (shop) dropdown and optional proposal photos (1–5). Currency defaults to <code>MMK</code> (Myanmar Kyat)</td></tr>
-              <tr><td><code>/requests/[id]</code></td><td>Detail + History timeline (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise read-only. Operation Manager in <code>SUBMITTED</code> can change the outlet and proposal photos. Purchasing in <code>APPROVED_READY</code>: RHF amount + 1–5 photos with compress + previews, or refuse to buy with a required note. Over-budget <code>VARIANCE_REVIEW</code>: Boss or Finance Manager who has not acknowledged sees Acknowledge (required note). After log, a receipt gallery. Click a photo to enlarge</td></tr>
+              <tr><td><code>/requests</code></td><td>All requests; Status + From / To (created); Export CSV; actions only for the concerned actor. Columns: title, outlet, status, budget, amount, created, updated, closed (date and time). <strong>No Submitter column.</strong></td></tr>
+              <tr><td><code>/requests/new</code></td><td>New request form with Outlet (shop) dropdown and optional proposal photos (1–5). Currency defaults to <code>MMK</code> (Myanmar Kyat). <strong>Submit</strong> only (no Save draft). Flow: create → optional photos → submit</td></tr>
+              <tr><td><code>/requests/[id]</code></td><td>Detail + History timeline (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise read-only. On <strong>Needs revise</strong>, owning Operation Manager: Save (patch), Submit, Withdraw; may change outlet and proposal photos. Purchasing in <code>APPROVED_READY</code>: RHF amount + 1–5 photos with compress + previews, or refuse to buy with a required note. Over-budget <code>VARIANCE_REVIEW</code>: Boss or Finance Manager who has not acknowledged sees Acknowledge (required note). After log, a receipt gallery. Click a photo to enlarge</td></tr>
               <tr><td><code>/reports</code></td><td>Snapshot table (period picker) + Export CSV. Title opens the request. Columns: Date (<code>createdAt</code>), Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status</td></tr>
             </tbody>
           </table>
         </div>
-        <p>Show Approve / Reject, the receipt form / refuse to buy, or variance <strong>Acknowledge</strong> only when this user is the <strong>concerned actor</strong>. If they are not concerned, omit the panel — the page is read-only. There is no Finance “Ready to Buy” button. If the UI is stale, the API may still return 409; refresh and drop the buttons.</p>
+        <p>Show Approve / Reject, the receipt form / refuse to buy, variance <strong>Acknowledge</strong>, or (on Needs revise) OM Save / Submit / Withdraw only when this user is the <strong>concerned actor</strong>. If they are not concerned, omit the panel — the page is read-only. There is no Finance “Ready to Buy” button. If the UI is stale, the API may still return 409; refresh and drop the buttons.</p>
         <p>Receipt form (Purchasing, <code>APPROVED_READY</code>): React Hook Form — <code>amount</code> plus a multiple file input (1–5). Run compress in <code>src/lib/compress-receipt.ts</code> on each file before <code>FormData</code> submit. Show a thumbnail per file and “Compressing photo…”. Click a thumbnail, stored receipt, proposal photo, or profile photo to enlarge; Esc or click outside closes. Several photos: next/prev. Detail gallery fetches each file with <code>Authorization</code> and uses <code>URL.createObjectURL</code> for <code>&lt;img src&gt;</code>. Same panel: <strong>Refuse to buy</strong> with a required note (<code>POST .../refuse</code>).</p>
-        <p>Yes/No confirm (accessible dialog, not <code>window.confirm</code>) only for account changes: logout, create user, change role, activate/deactivate, delete user, change or set password. Do not confirm Approve, Reject, log receipt, refuse to buy, variance Acknowledge, theme, or save draft.</p>
-        <p><strong>Reports:</strong> snapshot of each request’s latest cycle — Date (<code>createdAt</code>, <code>9 Sep 2026, 4:12 PM</code>), Description (title link), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Open requests always appear; closed rows stay if they closed in the selected period. While open over budget, Status shows Variance review, then Boss acknowledged or Finance Manager acknowledged. Cards: closed, ongoing, over-budget closes, within-budget closes. Over-budget closes count after dual-ack close. Default period: current Myanmar-time month through now. <strong>Export CSV</strong> for the current period.</p>
+        <p>Yes/No confirm (accessible dialog, not <code>window.confirm</code>) only for account changes: logout, create user, change role, activate/deactivate, delete user, change or set password. Do not confirm Approve, Reject, log receipt, refuse to buy, variance Acknowledge, withdraw, theme, or Save.</p>
+        <p><strong>Reports:</strong> snapshot of each request’s latest cycle — Date (<code>createdAt</code>, <code>9 Sep 2026, 4:12 PM</code>), Description (title link), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Open requests always appear; <code>CLOSED</code> / <code>WITHDRAWN</code> rows stay if they closed in the selected period (<code>closedAt</code>). While open over budget, Status shows Variance review, then Boss acknowledged or Finance Manager acknowledged. After reject/refuse, Status shows <strong>Needs revise</strong> (not plain Submitted). Cards: closed (<code>CLOSED</code> only), ongoing (excludes <code>CLOSED</code> and <code>WITHDRAWN</code>), over-budget closes, within-budget closes. Over-budget closes count after dual-ack close. Default period: current Myanmar-time month through now. <strong>Export CSV</strong> for the current period.</p>
         <p><strong>History:</strong> vertical timeline on detail, oldest first. Each row: <code>9 Sep 2026, 4:12 PM</code>, actor avatar (initials fallback) + name, action, note. Color only <code>VARIANCE_WITHIN</code> / <code>VARIANCE_OVER</code> labels. Read-only.</p>
       </section>
 
       <section id="workflows">
         <h2>10. Workflows — finite state machine</h2>
-        <p class="lede">Visual check: the concerned person only gets Approve / Reject, the receipt form / refuse to buy, or variance Acknowledge. Everyone else is read-only. Reject and purchasing refuse loop back to Submit. Boss approve always goes to Finance. Variance is automatic. Within budget closes. Over budget stays in variance review until Boss and Finance Manager both Acknowledge, then closes.</p>
+        <p class="lede">Visual check: the concerned person only gets Approve / Reject, the receipt form / refuse to buy, variance Acknowledge, or (on Needs revise) OM Save / Submit / Withdraw. Everyone else is read-only. Reject and purchasing refuse loop back to Needs revise. Boss approve always goes to Finance. Variance is automatic. Within budget closes. Over budget stays in variance review until Boss and Finance Manager both Acknowledge, then closes. Withdraw → <code>WITHDRAWN</code> (terminal).</p>
 
-        <div class="flow" role="img" aria-label="Purchase approval state machine from submitted through closed">
+        <div class="flow" role="img" aria-label="Purchase approval state machine from submitted through closed or withdrawn">
           <div class="flow-legend">
             <span class="lg-process">Process</span>
             <span class="lg-decision">Decision</span>
-            <span class="lg-end">Closed</span>
+            <span class="lg-end">Closed / Withdrawn</span>
             <span class="lg-reject">Reject loop</span>
           </div>
 
           <div class="col">
-            <div class="node process">1. SUBMITTED<small>Operation Manager submits or resubmits</small></div>
+            <div class="node process">1. SUBMITTED<small>Operation Manager submits or resubmits; Needs revise → Save / Submit / Withdraw</small></div>
+            <div class="loop-note">Withdraw (Needs revise only) → WITHDRAWN (soft terminate; history kept)</div>
             <div class="v"></div>
             <div class="node decision">2. PENDING_BOSS<small>Boss Review — Approve / Reject only</small></div>
-            <div class="loop-note">Rejected → back to SUBMITTED (notify Operation Manager)</div>
+            <div class="loop-note">Rejected → back to SUBMITTED / Needs revise (notify Operation Manager)</div>
             <div class="label">Approved</div>
             <div class="v"></div>
             <div class="node decision">3. PENDING_FINANCE<small>Finance Manager review</small></div>
-            <div class="loop-note">Rejected → back to SUBMITTED (notify Operation Manager)</div>
+            <div class="loop-note">Rejected → back to SUBMITTED / Needs revise (notify Operation Manager)</div>
             <div class="label">Approved</div>
             <div class="v"></div>
             <div class="node process">4. APPROVED_READY<small>Ready to Buy — log receipt or refuse</small></div>
-            <div class="loop-note">Refused (budget not enough) → back to SUBMITTED (notify Operation Manager)</div>
+            <div class="loop-note">Refused (budget not enough) → back to SUBMITTED / Needs revise (notify Operation Manager)</div>
             <div class="v"></div>
             <div class="node process">5. RECEIPT_LOGGED<small>Purchasing logs purchase &amp; 1–5 receipt photos</small></div>
             <div class="v"></div>
@@ -834,6 +849,7 @@
 
         <h3>Legal transitions</h3>
         <pre>SUBMITTED         --SUBMIT-->           PENDING_BOSS
+SUBMITTED         --WITHDRAW-->         WITHDRAWN   (Needs revise only; prior SUBMIT required)
 PENDING_BOSS      --BOSS_APPROVE-->     PENDING_FINANCE
 PENDING_BOSS      --BOSS_REJECT-->      SUBMITTED
 PENDING_FINANCE   --FINANCE_APPROVE-->  APPROVED_READY
@@ -843,15 +859,16 @@ APPROVED_READY    --PURCHASING_REFUSE--> SUBMITTED
 RECEIPT_LOGGED    --RUN_VARIANCE-->     VARIANCE_REVIEW
 VARIANCE_REVIEW   --VARIANCE_WITHIN-->  CLOSED
 VARIANCE_REVIEW   --VARIANCE_OVER-->    VARIANCE_REVIEW   (stay; await acks)
-VARIANCE_REVIEW   --BOSS_VARIANCE_ACK--> VARIANCE_REVIEW | CLOSED
-VARIANCE_REVIEW   --FINANCE_VARIANCE_ACK--> VARIANCE_REVIEW | CLOSED</pre>
+VARIANCE_REVIEW   --BOSS_VARIANCE_ACK--> VARIANCE_REVIEW
+VARIANCE_REVIEW   --FINANCE_VARIANCE_ACK--> VARIANCE_REVIEW
+VARIANCE_REVIEW   --VARIANCE_ACK_COMPLETE--> CLOSED   (when both acks exist)</pre>
 
         <div class="callout warn">
-          <strong>API 409 (not a UI button):</strong> illegal jumps such as <code>PENDING_BOSS</code> + Finance approve or any jump to <code>APPROVED_READY</code>, <code>APPROVED_READY</code> → <code>CLOSED</code> without receipt + variance, <code>SUBMITTED</code> + Boss approve, any event on <code>CLOSED</code>, variance acknowledge when not over-budget <code>VARIANCE_REVIEW</code> or when that role already acknowledged. The concerned actor only sees Approve / Reject for their own step, or Acknowledge when due.
+          <strong>API 409 (not a UI button):</strong> illegal jumps such as <code>PENDING_BOSS</code> + Finance approve or any jump to <code>APPROVED_READY</code>, <code>APPROVED_READY</code> → <code>CLOSED</code> without receipt + variance, <code>SUBMITTED</code> + Boss approve, <code>SUBMITTED</code> + <code>WITHDRAW</code> when not Needs revise (no prior <code>SUBMIT</code>), any event on <code>CLOSED</code> or <code>WITHDRAWN</code>, variance acknowledge when not over-budget <code>VARIANCE_REVIEW</code> or when that role already acknowledged. The concerned actor only sees Approve / Reject for their own step, Acknowledge when due, or OM Save / Submit / Withdraw on Needs revise.
         </div>
-        <p>Receipt HTTP handler applies <code>LOG_RECEIPT</code> then <code>RUN_VARIANCE</code> then <code>VARIANCE_WITHIN</code> (→ <code>CLOSED</code>) or <code>VARIANCE_OVER</code> (stay in <code>VARIANCE_REVIEW</code>) in <strong>one transaction</strong>. <code>BOSS_VARIANCE_ACK</code> / <code>FINANCE_VARIANCE_ACK</code> leave status as <code>VARIANCE_REVIEW</code> until both acknowledgments exist, then close to <code>CLOSED</code>.</p>
-        <p><strong>Reject loop:</strong> after resubmit, the request always returns to Boss — Finance review does not resume mid-stream. Purchasing refuse uses the same restart.</p>
-        <p><strong>Over budget (2026-09-21):</strong> after receipt, <code>amount</code> &gt; <code>budgetAmount</code> → remain <code>VARIANCE_REVIEW</code>. Keep <code>amount</code> and receipts. Boss and Finance Manager each Acknowledge (required note, either order). When both have acknowledged → <code>CLOSED</code> (over-budget close). Display Status: Variance review → Boss acknowledged / Finance Manager acknowledged → Boss and Finance Manager acknowledged → Closed. Large pre-buy gaps use Purchasing refuse instead of logging overspend. Reject and purchasing refuse still return to <code>SUBMITTED</code>.</p>
+        <p>Receipt HTTP handler applies <code>LOG_RECEIPT</code> then <code>RUN_VARIANCE</code> then <code>VARIANCE_WITHIN</code> (→ <code>CLOSED</code>) or <code>VARIANCE_OVER</code> (stay in <code>VARIANCE_REVIEW</code>) in <strong>one transaction</strong>. <code>BOSS_VARIANCE_ACK</code> / <code>FINANCE_VARIANCE_ACK</code> leave status as <code>VARIANCE_REVIEW</code>. When both acknowledgments exist, the service applies <code>VARIANCE_ACK_COMPLETE</code> → <code>CLOSED</code>.</p>
+        <p><strong>Reject loop:</strong> after resubmit, the request always returns to Boss — Finance review does not resume mid-stream. Purchasing refuse uses the same restart. Display Status is <strong>Needs revise</strong>; OM may also Withdraw → <code>WITHDRAWN</code>.</p>
+        <p><strong>Over budget (2026-09-21):</strong> after receipt, <code>amount</code> &gt; <code>budgetAmount</code> → remain <code>VARIANCE_REVIEW</code>. Keep <code>amount</code> and receipts. Boss and Finance Manager each Acknowledge (required note, either order). When both have acknowledged → <code>CLOSED</code> (over-budget close). Display Status: Variance review → Boss acknowledged / Finance Manager acknowledged → Boss and Finance Manager acknowledged → Closed. Large pre-buy gaps use Purchasing refuse instead of logging overspend. Reject and purchasing refuse still return to <code>SUBMITTED</code> / Needs revise.</p>
       </section>
 
       <section id="permissions">
@@ -866,6 +883,7 @@ VARIANCE_REVIEW   --FINANCE_VARIANCE_ACK--> VARIANCE_REVIEW | CLOSED</pre>
               <tr><td>List / read any request</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes (read-only)</td></tr>
               <tr><td>Create / patch own SUBMITTED</td><td class="yes">Yes (owner)</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
               <tr><td>Submit / resubmit</td><td class="yes">Yes (owner)</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+              <tr><td>Withdraw (Needs revise)</td><td class="yes">Yes (owner)</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
               <tr><td>Boss approve / reject</td><td class="no">No</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
               <tr><td>Finance approve / reject</td><td class="no">No</td><td class="no">No</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td></tr>
               <tr><td>Log receipt</td><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="yes">Yes</td><td class="no">No</td></tr>
@@ -887,7 +905,7 @@ VARIANCE_REVIEW   --FINANCE_VARIANCE_ACK--> VARIANCE_REVIEW | CLOSED</pre>
         <div class="callout">Local Postgres is Docker Compose <code>postgres:16</code> (<code>backend/docker-compose.yml</code>). Host port <strong>5434</strong> maps to container 5432. <code>DATABASE_URL</code> uses <code>localhost:5434</code>. Hosted demo uses Supabase Postgres (same Prisma schema). PostgreSQL in development, test, and production. Do not use SQLite. Auth paths are <code>/api/v1/auth/*</code>. <code>GET /health</code> is on the Express root.</div>
         <pre>backend/
   src/server.ts app.ts
-  src/domain/purchase-fsm.ts variance.ts report-snapshot.ts
+  src/domain/purchase-fsm.ts display-status.ts variance.ts report-snapshot.ts
   src/routes/v1/ services/ (incl. outlets) middleware/
   prisma/schema.prisma prisma/seed.ts
   docker-compose.yml            # postgres:16, host 5434
@@ -911,16 +929,17 @@ frontend/
           <div class="phase"><strong>Phase 2</strong><div>RBAC. Concerned-actor actions. Yangon date and time. History timeline. <code>/users</code> for Admin and Boss. Tests: Finance Manager 403 on user create.</div></div>
           <div class="phase"><strong>Phase 3</strong><div>FSM + reject loops + in-app resubmit notification. Tests: Boss approve lands on Finance, not Ready to Buy. API 409 on illegal jumps.</div></div>
           <div class="phase"><strong>Phase 4</strong><div>Receipt <strong>1–5 photos</strong> (multipart + client compress each) then variance: within → <code>CLOSED</code>; over → stay <code>VARIANCE_REVIEW</code> with amount and receipts kept. Boss and Finance Manager each Acknowledge (required note); both → <code>CLOSED</code> over budget. No Operation Manager restart after an over-budget receipt. Missing / too many / non-image → 422. Within/Over Budget unit tests; dual-ack close; single ack does not close.</div></div>
-          <div class="phase"><strong>Phase 5</strong><div>Snapshot report: open requests plus CLOSED in period, with one cell per step. Status while open over budget: Variance review / Boss acknowledged / Finance Manager acknowledged. CSV export on requests and reports. An over-budget dual-ack close increments the over-budget-closes card. Outlet shop list and optional proposal photos on the Operation Manager step.</div></div>
+          <div class="phase"><strong>Phase 5</strong><div>Snapshot report: open requests plus <code>CLOSED</code> / <code>WITHDRAWN</code> in period (by <code>closedAt</code>), with one cell per step. Status: Needs revise / Withdrawn / Variance review / Boss acknowledged / Finance Manager acknowledged. Closed-purchases card counts <code>CLOSED</code> only; ongoing excludes <code>CLOSED</code> and <code>WITHDRAWN</code>. CSV export on requests and reports. An over-budget dual-ack close increments the over-budget-closes card. Outlet shop list and optional proposal photos on the Operation Manager step. No Save draft; no Submitter column on requests list.</div></div>
         </div>
         <h3>Definition of done</h3>
         <ul>
           <li><code>npm run build</code> and tests pass.</li>
           <li>Illegal FSM transitions return 409 on the API (stale or crafted requests). The UI does not offer skip buttons.</li>
-          <li>Rejection notifies the Operation Manager in-app.</li>
+          <li>Rejection notifies the Operation Manager in-app. Display Status <strong>Needs revise</strong>; OM may Save, Submit, or Withdraw → <code>WITHDRAWN</code>.</li>
+          <li>SPA create has <strong>Submit</strong> only (no Save draft). Requests list has no Submitter column.</li>
           <li>Over-budget after receipt stays in <code>VARIANCE_REVIEW</code> until Boss and Finance Manager both Acknowledge, then <code>CLOSED</code>. Amount and receipts are kept.</li>
           <li>Purchasing cannot leave <code>APPROVED_READY</code> without <strong>1–5</strong> receipt photos; compressed JPEG/WebP is stored via <code>FILE_STORAGE</code> (local dir or Supabase <code>receipts</code>). Download names are safe ASCII from the title (or <code>receipt_&lt;id&gt;_NNN</code>); never the device filename.</li>
-          <li>Snapshot report lists open requests plus closed-in-period rows with one cell per workflow step.</li>
+          <li>Snapshot report lists open requests plus <code>CLOSED</code> / <code>WITHDRAWN</code> in-period rows with one cell per workflow step.</li>
           <li>Request detail shows a History timeline as <code>9 Sep 2026, 4:12 PM</code>. CSV export works for list and reports for any authenticated user.</li>
           <li>Admin and Boss can create users; Admin cannot Approve/Reject; last Admin cannot be deactivated or deleted.</li>
           <li>Every role can set and remove their own profile picture; others see it (or initials) in the header, Users, and History. Files live via <code>FILE_STORAGE</code> (local dir or Supabase <code>avatars</code>).</li>

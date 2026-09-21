@@ -11,19 +11,20 @@ This document is the source of truth for the purchase-approval workflow. It supe
 
 Scaffolding skills for this product live in this repo: `.cursor/skills/purchase-approval-frontend/` and `.cursor/skills/purchase-approval-backend/`. Do not keep copies under the personal `~/.cursor/skills/` folder.
 
-Clarifications locked with the product owner (2026-09-19; over-budget ack **2026-09-21**):
+Clarifications locked with the product owner (2026-09-19; over-budget ack / withdraw **2026-09-21**):
 
 - v1 roles are **Operation Manager, Boss, Finance Manager, Purchasing, Admin**. Purchasing is a separate person. Admin stays user-admin only.
 - **ADMIN** manages users (create, set one role, deactivate, delete) so a Boss user-admin mistake can be fixed. **BOSS can do the same user-admin actions.** Admin is **not** a super-approver: Admin never Approve/Reject and never logs receipts.
-- The persisted FSM uses: `SUBMITTED`, `PENDING_BOSS`, `PENDING_FINANCE`, `APPROVED_READY`, `RECEIPT_LOGGED`, `VARIANCE_REVIEW`, `CLOSED`. There is no `PENDING_MANAGER`, `MANUAL_REVIEW`, or `MANUAL_CLOSE`.
-- `budgetAmount` is the approved budget; `amount` is actual spend, set when Purchasing logs the receipt. **Within budget** → `CLOSED`. **Over budget** stays in `VARIANCE_REVIEW` with amount and receipts kept; **Boss** and **Finance Manager** each **Acknowledge** (required note); `CLOSED` only when **both** have acknowledged. Reject and Purchasing refuse still return to Operation Manager (`SUBMITTED`). A large pre-buy gap should be handled by Purchasing **refuse**, not by logging overspend.
+- The persisted FSM uses: `SUBMITTED`, `PENDING_BOSS`, `PENDING_FINANCE`, `APPROVED_READY`, `RECEIPT_LOGGED`, `VARIANCE_REVIEW`, `CLOSED`, `WITHDRAWN`. There is no `PENDING_MANAGER`, `MANUAL_REVIEW`, or `MANUAL_CLOSE`.
+- `budgetAmount` is the approved budget; `amount` is actual spend, set when Purchasing logs the receipt. **Within budget** → `CLOSED`. **Over budget** stays in `VARIANCE_REVIEW` with amount and receipts kept; **Boss** and **Finance Manager** each **Acknowledge** (required note); `CLOSED` only when **both** have acknowledged. Reject and Purchasing refuse still return to Operation Manager (`SUBMITTED`, Display Status **Needs revise**). Owning OM may **Withdraw** → `WITHDRAWN` (terminal, sets `closedAt`; history kept). A large pre-buy gap should be handled by Purchasing **refuse**, not by logging overspend.
 - Architecture: **two independent apps** — `frontend/` (Vite + React SPA) and `backend/` (Express 5 + Prisma + PostgreSQL). Separate `package.json` and dependencies. No npm/pnpm/yarn workspaces, Turborepo, or Nx. The SPA calls `/api/v1` on the API origin (`VITE_API_BASE_URL`).
-- Phase 5 is a **snapshot report**: all open requests plus `CLOSED` rows in the period, with one cell per step (Operation Manager, Boss, Finance Manager, Purchasing) and Status. Cards stay closed / ongoing / over-budget closes / within-budget closes.
+- Phase 5 is a **snapshot report**: all open requests plus `CLOSED` / `WITHDRAWN` rows in the period (by `closedAt`), with one cell per step (Operation Manager, Boss, Finance Manager, Purchasing) and Status. Cards stay closed (`CLOSED` only) / ongoing (excludes `CLOSED` and `WITHDRAWN`) / over-budget closes / within-budget closes.
+- **No Save draft (2026-09-21):** SPA create is always create → optional proposal photos → submit. New-request page has **Submit** only. On **Needs revise**, OM has **Save** (patch) + **Submit** + **Withdraw**. Live badge for `SUBMITTED` is **Draft** (never submitted) or **Needs revise** — never plain “Submitted”. Requests list has **no Submitter column**.
 - **Outlet (2026-09-19):** Operation Manager picks the shop the purchase is for from a seeded outlet list (`Main Shop`, `Downtown`, `North Branch`, `South Branch`). Required on create and submit. `GET /api/v1/outlets` returns active shops. There is no outlets admin page in v1.
 - **Proposal photos (2026-09-19):** Operation Manager may attach optional **1–5** quote/item photos on create/revise (`POST .../proposal-photos`), same picker/compress/enlarge as Purchasing receipts. Not receipts. Kept through variance review and close.
 - Notifications are **in-app only**.
 - **Boss** reviews first (`PENDING_BOSS`). **Finance Manager** reviews second (`PENDING_FINANCE`). **Purchasing** logs the receipt (`APPROVED_READY`) or **refuses to buy** if the approved budget is not enough. Operation Manager owns submit/resubmit (`SUBMITTED`).
-- Everyone may **list and open** requests. **Only the concerned actor** for the current status sees action buttons (Approve / Reject, the Purchasing receipt form, Refuse to buy, or variance Acknowledge). Everyone else is **read-only** on that request.
+- Everyone may **list and open** requests. **Only the concerned actor** for the current status sees action buttons (Approve / Reject, the Purchasing receipt form, Refuse to buy, variance Acknowledge, or OM Save / Submit / Withdraw on Needs revise). Everyone else is **read-only** on that request.
 - Each user has **exactly one role**, so self-approval cannot occur.
 - Step 6 stores **1–5 uploaded receipt photos** (browser auto-compress with `browser-image-compression` when available), not a typed URL. One `amount` for the purchase; extra files are extra slips, not extra spends.
 - **Receipts (2026-09-12):** max **5** photos per request, all in the same Ready-to-buy submit. Cannot add more after the request leaves `APPROVED_READY`. On-disk names stay unguessable. Download / `Content-Disposition` uses a safe ASCII name from the title (`Local_smoke_Paper_001.jpg`) or `receipt_<requestId>_001.jpg` when the title has no Latin letters. Never put the device filename in the header.
@@ -34,8 +35,8 @@ Clarifications locked with the product owner (2026-09-19; over-budget ack **2026
 - **UI language is English only.** Notifications, buttons, validation, API `message` text, and CSV headers are English. No language toggle and no extra locales.
 - **Profile pictures (2026-09-11):** every role may upload, replace, and remove **their own** profile photo. Nobody sets another user’s picture (not even Admin/Boss). Optional; initials fallback when missing. Same MIME/size rules as receipts.
 - **Hosting and file storage (2026-09-12):** demo host is **Render** (static SPA + Express web service) + **Supabase** (Postgres + private Storage). `FILE_STORAGE=local` writes `uploads/receipts/` and `uploads/avatars/` (gitignored) for local/test. Hosted demo sets `FILE_STORAGE=supabase` (private buckets `receipts` / `avatars`). Public JSON still exposes authenticated GET paths only — never a public bucket URL, never `public/`. On Supabase, **RLS is enabled on every public table with no policies** for PostgREST `anon` / `authenticated`; Prisma (table owner) bypasses RLS. Do not put the anon key in the SPA. Do not attach a Render persistent disk. Planned paid step: Render API **Starter (~$7/mo)** so the API does not sleep; keep Supabase for Postgres and photos. Optional `.do/app.yaml` is an alternate host, not the demo default.
-- **Settings and reports (2026-09-19; over-budget ack 2026-09-21):** Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports table is a **snapshot** of each request’s latest cycle (Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status). Rows: every open request plus `CLOSED` in the selected period. Cards: closed in period, ongoing (open now), over-budget closes, within-budget closes. Variance is an **approval routing** check (within budget → close; over budget → dual Acknowledge by Boss and Finance Manager, then close). Over-budget closes count when both have acknowledged and the request is `CLOSED` over budget.
-- **UI polish (2026-09-13):** Click a receipt, proposal, or profile photo to enlarge (overlay; Esc or click outside; next/prev when several). Color only variance lines — green **Within budget**, amber **Over budget** — with the text label so color is not the only cue. Yes/No confirm only for account changes (logout, create user, change role, activate/deactivate, delete user, change or set password). Not for Approve / Reject, receipt log, refuse to buy, variance Acknowledge, theme, or save draft. Reports title opens the request. After you act, a notification with `needsAction` false is muted, not highlighted, and hides Mark as read. Open request stays.
+- **Settings and reports (2026-09-19; over-budget ack / withdraw 2026-09-21):** Settings has theme, change password, and display facts (Myanmar time, MMK, English). Reports table is a **snapshot** of each request’s latest cycle (Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status). Rows: every open request plus `CLOSED` / `WITHDRAWN` whose `closedAt` falls in the selected period. Cards: closed in period (`CLOSED` only), ongoing (not `CLOSED` or `WITHDRAWN`), over-budget closes, within-budget closes. Variance is an **approval routing** check (within budget → close; over budget → dual Acknowledge by Boss and Finance Manager, then close). Over-budget closes count when both have acknowledged and the request is `CLOSED` over budget.
+- **UI polish (2026-09-13; withdraw 2026-09-21):** Click a receipt, proposal, or profile photo to enlarge (overlay; Esc or click outside; next/prev when several). Color only variance lines — green **Within budget**, amber **Over budget** — with the text label so color is not the only cue. Yes/No confirm only for account changes (logout, create user, change role, activate/deactivate, delete user, change or set password). Not for Approve / Reject, receipt log, refuse to buy, variance Acknowledge, withdraw, theme, or Save. Reports title opens the request. After you act, a notification with `needsAction` false is muted, not highlighted, and hides Mark as read. Open request stays.
 - **Over-budget acknowledgment (2026-09-21):** After Purchasing logs a receipt over budget, do **not** restart the Operation Manager. Stay in `VARIANCE_REVIEW`, keep `amount` and receipts. Boss and Finance Manager each Acknowledge with a required note (either order). Display Status while open: **Variance review** → **Boss acknowledged** or **Finance Manager acknowledged** → **Boss and Finance Manager acknowledged** then `CLOSED`.
 - **No public register (2026-09-12):** there is no `/register` page and no `POST /auth/register`. Only **Admin or Boss** create users on `/users` (`POST /api/v1/users`). No email invites. Local seed creates the first Admin. Hosted first-Admin bootstrap is deferred until deploy (see §14).
 - **Approval only:** v1 does not calculate cash, cash equivalents, opening balances, liquidity, or a general ledger. Variance is approval routing, not a cash posting.
@@ -55,7 +56,7 @@ Purchase Approval is a web application that runs a rigid purchase-to-close workf
 6. **Within budget** → auto-close. **Over budget** → short review: Boss and Finance Manager each **Acknowledge**; close only when both have acknowledged (amount and receipts kept).
 7. Every **CLOSED** request appears on the closed-request report (budget vs actual), including over-budget closes after dual acknowledgment.
 
-The workflow is a finite state machine. Each status has concerned actor(s). That person sees only **Approve / Reject**, the Purchasing receipt form / refuse to buy, or variance **Acknowledge**. Anyone who is not concerned is **read-only** — there is no “skip to Ready to Buy” button. The API still returns `409 ILLEGAL_TRANSITION` if a stale or crafted request tries an illegal jump.
+The workflow is a finite state machine. Each status has concerned actor(s). That person sees only **Approve / Reject**, the Purchasing receipt form / refuse to buy, variance **Acknowledge**, or (on Needs revise) OM **Save** / **Submit** / **Withdraw**. Anyone who is not concerned is **read-only** — there is no “skip to Ready to Buy” button. The API still returns `409 ILLEGAL_TRANSITION` if a stale or crafted request tries an illegal jump.
 
 ---
 
@@ -109,7 +110,7 @@ The workflow is a finite state machine. Each status has concerned actor(s). That
 
 | Role | v1 | Display name | Primary actions |
 | --- | --- | --- | --- |
-| `OPERATION_MANAGER` | Yes | Operation Manager | Create/edit/submit only in `SUBMITTED`. Otherwise read-only. |
+| `OPERATION_MANAGER` | Yes | Operation Manager | Create/submit; on **Needs revise** Save (patch), Submit, Withdraw. Otherwise read-only. |
 | `BOSS` | Yes | Boss | Approve/reject only in `PENDING_BOSS`. **Acknowledge** over-budget variance in `VARIANCE_REVIEW` (until acknowledged). **Also** user-admin (same as Admin): create users, set role, deactivate, delete. |
 | `FINANCE_MANAGER` | Yes | Finance Manager | Approve/reject only in `PENDING_FINANCE`. **Acknowledge** over-budget variance in `VARIANCE_REVIEW` (until acknowledged). Otherwise read-only. **Cannot** manage users. |
 | `PURCHASING` | Yes | Purchasing | Receipt **or refuse to buy** only in `APPROVED_READY`. Separate person from Operation Manager. Otherwise read-only. |
@@ -143,7 +144,8 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 | Status | Concerned actor | Buttons / form |
 | --- | --- | --- |
-| `SUBMITTED` | Owning Operation Manager | Edit, submit |
+| `SUBMITTED` (Display **Draft**) | Owning Operation Manager | Legacy/interrupted create only; SPA always submits on create |
+| `SUBMITTED` (Display **Needs revise**) | Owning Operation Manager | **Save** (patch), **Submit**, **Withdraw** |
 | `PENDING_BOSS` | `BOSS` | Approve, Reject |
 | `PENDING_FINANCE` | `FINANCE_MANAGER` | Approve, Reject |
 | `APPROVED_READY` | `PURCHASING` | Log receipt (amount + 1–5 photos), or refuse to buy (required note) |
@@ -151,7 +153,7 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 | `VARIANCE_REVIEW` (within → closes immediately) | None (system) | Not shown as a waiting state |
 | `VARIANCE_REVIEW` (over budget) | `BOSS` and/or `FINANCE_MANAGER` who have not yet acknowledged | **Acknowledge** (required note). The other role is read-only until they acknowledge. |
 | `CLOSED` | None | Read-only |
-| `WITHDRAWN` | None | Read-only (OM withdrew after Needs revise) |
+| `WITHDRAWN` | None | Read-only (OM withdrew after Needs revise; soft terminate, history kept) |
 
 `ADMIN` is never a concerned actor. They may open any request (read-only).
 
@@ -182,8 +184,8 @@ When `CLOSED` after over-budget dual ack, Status shows **Closed** (over-budget v
 - Submit from `SUBMITTED` → `PENDING_BOSS`.
 - Required on submit: title, `budgetAmount` ≥ 0, currency (default `MMK` — Myanmar Kyat), and `outletId` (active shop). Omit currency or send `MMK`. Do not default to `USD`. Missing outlet → `422 VALIDATION_ERROR`.
 - Optional **proposal photos** (0–5): same image rules as receipts (JPEG/PNG/WebP, 5 MB, client compress). `POST /api/v1/purchase-requests/:id/proposal-photos` multipart file field `photo` **1–5** times, Operation Manager owner, only while `SUBMITTED`. Replaces the previous set. Public JSON `proposalPhotos[]` uses authenticated GET `/api/v1/purchase-requests/:id/proposal-photos/:photoId/file`. These are quote/item photos, not receipts. They survive variance review and close.
-- `POST /purchase-requests` may include `submit: true` to create as `SUBMITTED` and run `SUBMIT` in the same call. The SPA may instead create, then `POST .../submit`.
-- After reject or purchasing refuse, the same Operation Manager edits and resubmits. Resubmit uses the same transition as submit. Over-budget after receipt does **not** return here.
+- `POST /purchase-requests` may include `submit: true` to create as `SUBMITTED` and run `SUBMIT` in the same call. The SPA always creates, optionally uploads proposal photos, then `POST .../submit` — **no Save draft** on `/requests/new`.
+- After reject or purchasing refuse (Display Status **Needs revise**), the same Operation Manager may **Save** (patch), **Submit** (resubmit uses the same transition as submit), or **Withdraw**. Over-budget after receipt does **not** return here.
 
 ### FR-4 Boss review (first)
 
@@ -240,8 +242,8 @@ When `CLOSED` after over-budget dual ack, Status shows **Closed** (over-budget v
 
 ### FR-10 Snapshot report (Phase 5)
 
-- `/reports` lists **every open request** plus `CLOSED` requests whose `closedAt` falls in the period. Title is a link to the request. Columns: Date (`createdAt`, Yangon date and time), Description (title), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Each JSON item includes `createdAt`. Actor cells come from the **last `SUBMIT` cycle** (`src/domain/report-snapshot.ts`): Operation Manager `DRAFT` / `SUBMITTED` / `REVISE`; Boss and Finance `null` / `PENDING` / `APPROVED` / `REJECTED`; Purchasing `null` / `PENDING` / `LOGGED` / `REFUSED`. UI shows `—` for `null`. Purchasing `PENDING` displays as **Buy**. Example: Finance reject → OM Revise, Boss Approved, Finance Reject, Purchasing —, Status **Needs revise**.
-- Cards: closed count (period), ongoing count (not `CLOSED`, now), over-budget closes, within-budget closes. Over-budget closes count `CLOSED` rows in the period whose variance was over budget (dual-ack path). Any authenticated role may read and export CSV. `GET /api/v1/reports` **requires** `from` and `to` (ISO). Max span **366 days**; longer → `422 PERIOD_TOO_LONG`. If snapshot rows exceed **5000** → `422 EXPORT_TOO_LARGE` (same for the JSON report and both CSVs). Under the cap, return every snapshot row (no report-table pagination). `{ items, totals }` (`totals` includes `count` = closed in period, `ongoingCount`, `overBudgetCount`, `withinBudgetCount`, `totalActual`, `totalBudget`). The UI default period is the current Myanmar-time month through now.
+- `/reports` lists **every open request** plus `CLOSED` / `WITHDRAWN` requests whose `closedAt` falls in the period. Title is a link to the request. Columns: Date (`createdAt`, Yangon date and time), Description (title), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Each JSON item includes `createdAt`. Actor cells come from the **last `SUBMIT` cycle** (`src/domain/report-snapshot.ts`): Operation Manager `DRAFT` / `SUBMITTED` / `REVISE`; Boss and Finance `null` / `PENDING` / `APPROVED` / `REJECTED`; Purchasing `null` / `PENDING` / `LOGGED` / `REFUSED`. UI shows `—` for `null`. Purchasing `PENDING` displays as **Buy**. Example: Finance reject → OM Revise, Boss Approved, Finance Reject, Purchasing —, Status **Needs revise**.
+- Cards: closed count (`totals.count` = `CLOSED` in period only), ongoing count (not `CLOSED` and not `WITHDRAWN`, now), over-budget closes, within-budget closes. Over-budget closes count `CLOSED` rows in the period whose variance was over budget (dual-ack path). Any authenticated role may read and export CSV. `GET /api/v1/reports` **requires** `from` and `to` (ISO). Max span **366 days**; longer → `422 PERIOD_TOO_LONG`. If snapshot rows exceed **5000** → `422 EXPORT_TOO_LARGE` (same for the JSON report and both CSVs). Under the cap, return every snapshot row (no report-table pagination). `{ items, totals }` (`totals` includes `count` = closed purchases in period, `ongoingCount`, `overBudgetCount`, `withinBudgetCount`, `totalActual`, `totalBudget`). The UI default period is the current Myanmar-time month through now.
 
 ### FR-11 FSM engine
 
@@ -271,7 +273,7 @@ When `CLOSED` after over-budget dual ack, Status shows **Closed** (over-budget v
 
 - Any authenticated user. Same visibility as list/read.
 - `GET /api/v1/purchase-requests/export` — same query filters as the list (ignore `limit`/`cursor`). Count matching rows first; more than **5000** → `422 EXPORT_TOO_LARGE`. UTF-8 with BOM. `Content-Disposition: attachment; filename="purchase-requests.csv"`. Columns include `outletName`, amounts in `MMK`, and **date+time** for created, updated, and closed (empty closed if still open).
-- `GET /api/v1/reports/export?from=&to=` — required period, max 366 days. Snapshot rows (open + closed in period). Same **5000**-row cap. Filename `reports.csv`. Columns: `date` (created, Yangon string), `description`, `outlet`, `operationManager`, `boss`, `financeManager`, `purchasing`, `status`. Empty string when that step has not started.
+- `GET /api/v1/reports/export?from=&to=` — required period, max 366 days. Snapshot rows (open + `CLOSED` / `WITHDRAWN` in period by `closedAt`). Same **5000**-row cap. Filename `reports.csv`. Columns: `date` (created, Yangon string), `description`, `outlet`, `operationManager`, `boss`, `financeManager`, `purchasing`, `status`. Empty string when that step has not started.
 - Columns include amounts in `MMK` and **date+time** for created, updated, and closed (empty closed if still open). No `.xlsx` or PDF in v1.
 - UI: **Export CSV** on `/requests` (current filters) and on `/reports` (current period). Datetimes in CSV use the same Yangon string as the UI.
 
@@ -338,9 +340,10 @@ APPROVED_READY
 RECEIPT_LOGGED
 VARIANCE_REVIEW
 CLOSED
+WITHDRAWN
 ```
 
-Do not persist `REJECTED` as a status; rejection **is** the transition back to `SUBMITTED`. Over-budget after receipt stays in `VARIANCE_REVIEW` until both acknowledgments, then `CLOSED`. There is no `PENDING_MANAGER`, `MANUAL_REVIEW`, or `MANUAL_CLOSE`.
+Do not persist `REJECTED` as a status; rejection **is** the transition back to `SUBMITTED` (Display Status **Needs revise** after a prior `SUBMIT`). Over-budget after receipt stays in `VARIANCE_REVIEW` until both acknowledgments, then `CLOSED`. `WITHDRAWN` is terminal soft terminate (OM withdraw after Needs revise; history kept). There is no `PENDING_MANAGER`, `MANUAL_REVIEW`, or `MANUAL_CLOSE`.
 
 ### 7.2 Prisma models (logical)
 
@@ -383,7 +386,7 @@ Do not persist `REJECTED` as a status; rejection **is** the transition back to `
 | `financeVarianceNote` | String? | Required note on Finance variance ack. |
 | `reviewerNote` | String? | Last Boss, Finance, or Purchasing-refuse note (approve/reject/refuse). |
 | `createdAt` / `updatedAt` | DateTime | UTC. UI shows Asia/Yangon date **and** time. |
-| `closedAt` | DateTime? | Set on first transition into `CLOSED`. Null until then. |
+| `closedAt` | DateTime? | Set on first transition into `CLOSED` or `WITHDRAWN`. Null until then. |
 
 **Receipt** (0–5 rows per request; 1–5 after a successful log)
 
@@ -444,6 +447,7 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | POST | `/purchase-requests` | JWT | `OPERATION_MANAGER` create as `SUBMITTED`. Required `outletId`. Optional `{ submit: true }` also runs `SUBMIT` |
 | PATCH | `/purchase-requests/:id` | JWT | `OPERATION_MANAGER` + `SUBMITTED` + owner. Optional `outletId` |
 | POST | `/purchase-requests/:id/submit` | JWT | `OPERATION_MANAGER` owner: `SUBMITTED` → `PENDING_BOSS` |
+| POST | `/purchase-requests/:id/withdraw` | JWT | `OPERATION_MANAGER` owner + Display Status **Needs revise** (`SUBMITTED` + prior `SUBMIT`): event `WITHDRAW` → `WITHDRAWN`. Sets `closedAt`. Soft terminate; history kept |
 | POST | `/purchase-requests/:id/boss-review` | JWT | `BOSS` `{ decision: APPROVE\|REJECT, note? }` |
 | POST | `/purchase-requests/:id/finance-review` | JWT | `FINANCE_MANAGER` `{ decision: APPROVE\|REJECT, note? }` |
 | POST | `/purchase-requests/:id/refuse` | JWT | `PURCHASING` `{ note }` required. `APPROVED_READY` → `SUBMITTED` |
@@ -458,7 +462,7 @@ Base path: **`/api/v1`**. Auth: `Authorization: Bearer <accessToken>`. Error env
 | GET | `/queues/operations` | JWT | `OPERATION_MANAGER`. Own `SUBMITTED` only. |
 | GET | `/notifications` | JWT | Current user. `{ items, nextCursor, needsActionCount }`. Each item includes `needsAction` |
 | POST | `/notifications/:id/read` | JWT | Owner |
-| GET | `/reports` | JWT | Any. Required `from` and `to` (ISO, max 366 days). `{ items, totals }` — open requests plus closed in period, with snapshot cells and `createdAt`. Over 5000 snapshot rows → `422 EXPORT_TOO_LARGE` |
+| GET | `/reports` | JWT | Any. Required `from` and `to` (ISO, max 366 days). `{ items, totals }` — open requests plus `CLOSED` / `WITHDRAWN` in period (by `closedAt`), with snapshot cells and `createdAt`. Closed-purchases card counts `CLOSED` only; ongoing excludes `CLOSED` and `WITHDRAWN`. Over 5000 snapshot rows → `422 EXPORT_TOO_LARGE` |
 | GET | `/reports/export` | JWT | Any. Same required `from` / `to`. CSV |
 | GET | `/health` | Public | `{ status: "ok" }` on the **Express root** (`http://localhost:3000/health`), not under `/api/v1` |
 
@@ -485,9 +489,9 @@ Stack: Vite + React 19 SPA (`frontend/`), Tailwind CSS v4, shadcn/ui, React Hook
 | `/profile` | Name, email, role (read-only role), **own** profile picture upload/replace/remove |
 | `/settings` | Theme, change password, and display facts (Myanmar time, MMK, English). |
 | `/users` | User list (avatar + name) + create/edit role / deactivate / delete. **`ADMIN` or `BOSS` only.** |
-| `/requests` | Table/list of all requests; filters (Status + From / To on **created**); **Export CSV**; row actions **only for the concerned actor**. Columns include outlet, created, updated, closed (date and time). |
-| `/requests/new` | RHF: title, **outlet** (shop dropdown), optional **proposal photos** (1–5, same picker as receipts), description, `budgetAmount`; currency defaults to `MMK` (Myanmar Kyat); **Submit** only (no Save draft) |
-| `/requests/[id]` | Detail + **History timeline** (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise **read-only**. Operation Manager in `SUBMITTED` can change the outlet and proposal photos. Purchasing in `APPROVED_READY`: RHF amount + **1–5** photos with compress + previews, **or** refuse to buy with a required note. After log, a gallery of stored receipts. Click a photo to enlarge. |
+| `/requests` | Table/list of all requests; filters (Status + From / To on **created**); **Export CSV**; row actions **only for the concerned actor**. Columns: title, outlet, status, budget, amount, created, updated, closed (date and time). **No Submitter column.** |
+| `/requests/new` | RHF: title, **outlet** (shop dropdown), optional **proposal photos** (1–5, same picker as receipts), description, `budgetAmount`; currency defaults to `MMK` (Myanmar Kyat); **Submit** only (no Save draft). Flow: create → optional photos → submit. |
+| `/requests/[id]` | Detail + **History timeline** (date, time, actor avatar + name, action, note). Action panel only if this user is the concerned actor; otherwise **read-only**. On **Needs revise**, owning Operation Manager: **Save** (patch), **Submit**, **Withdraw**; may change outlet and proposal photos. Purchasing in `APPROVED_READY`: RHF amount + **1–5** photos with compress + previews, **or** refuse to buy with a required note. After log, a gallery of stored receipts. Click a photo to enlarge. |
 | `/reports` | Snapshot table (period picker) + **Export CSV**. Title opens the request. Columns: Date (`createdAt`), Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. |
 
 ### 9.3 Action panel rules (UI)
@@ -504,8 +508,8 @@ Yes/No confirm (accessible dialog, not `window.confirm`) only for **account chan
 
 ### 9.4 Reports UI
 
-- **Snapshot table:** Date (`createdAt`, `9 Sep 2026, 4:12 PM`), Description (title link), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Open requests always appear; `CLOSED` rows stay if they closed in the selected period. Actor cells use Draft / Submitted / Revise, Pending / Approved / Reject, Buy / Logged / Refused, or —. Status uses the same badge as the request list.
-- **Period report:** `from` / `to` in Asia/Yangon (include time). Default: current Myanmar-time month start through now. Cards: closed count, ongoing (open now), over-budget closes, within-budget closes.
+- **Snapshot table:** Date (`createdAt`, `9 Sep 2026, 4:12 PM`), Description (title link), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Open requests always appear; `CLOSED` / `WITHDRAWN` rows stay if they closed in the selected period (`closedAt`). Actor cells use Draft / Submitted / Revise, Pending / Approved / Reject, Buy / Logged / Refused, or —. Status uses the same badge as the request list (**Needs revise**, **Withdrawn**, variance ack labels — not plain “Submitted” for live `SUBMITTED`).
+- **Period report:** `from` / `to` in Asia/Yangon (include time). Default: current Myanmar-time month start through now. Cards: closed count (`CLOSED` only), ongoing (excludes `CLOSED` and `WITHDRAWN`), over-budget closes, within-budget closes.
 - **Export CSV** for the current period (snapshot columns).
 
 ### 9.5 History UI
@@ -518,10 +522,11 @@ Vertical timeline on detail, oldest first (**locked: oldest first**). Each row: 
 
 ### 10.1 Finite state machine
 
-Events: `SUBMIT`, `BOSS_APPROVE`, `BOSS_REJECT`, `FINANCE_APPROVE`, `FINANCE_REJECT`, `LOG_RECEIPT`, `PURCHASING_REFUSE`, `RUN_VARIANCE`, `VARIANCE_WITHIN`, `VARIANCE_OVER`, `BOSS_VARIANCE_ACK`, `FINANCE_VARIANCE_ACK`.
+Events: `SUBMIT`, `BOSS_APPROVE`, `BOSS_REJECT`, `FINANCE_APPROVE`, `FINANCE_REJECT`, `LOG_RECEIPT`, `PURCHASING_REFUSE`, `RUN_VARIANCE`, `VARIANCE_WITHIN`, `VARIANCE_OVER`, `BOSS_VARIANCE_ACK`, `FINANCE_VARIANCE_ACK`, `VARIANCE_ACK_COMPLETE`, `WITHDRAW`.
 
 ```text
 SUBMITTED --SUBMIT--> PENDING_BOSS
+SUBMITTED --WITHDRAW--> WITHDRAWN   (Needs revise only; service requires prior SUBMIT)
 PENDING_BOSS --BOSS_APPROVE--> PENDING_FINANCE
 PENDING_BOSS --BOSS_REJECT--> SUBMITTED
 PENDING_FINANCE --FINANCE_APPROVE--> APPROVED_READY
@@ -531,18 +536,20 @@ APPROVED_READY --PURCHASING_REFUSE--> SUBMITTED
 RECEIPT_LOGGED --RUN_VARIANCE--> VARIANCE_REVIEW
 VARIANCE_REVIEW --VARIANCE_WITHIN--> CLOSED
 VARIANCE_REVIEW --VARIANCE_OVER--> VARIANCE_REVIEW   (stay; record over-budget; await acks)
-VARIANCE_REVIEW --BOSS_VARIANCE_ACK--> VARIANCE_REVIEW | CLOSED
-VARIANCE_REVIEW --FINANCE_VARIANCE_ACK--> VARIANCE_REVIEW | CLOSED
+VARIANCE_REVIEW --BOSS_VARIANCE_ACK--> VARIANCE_REVIEW
+VARIANCE_REVIEW --FINANCE_VARIANCE_ACK--> VARIANCE_REVIEW
+VARIANCE_REVIEW --VARIANCE_ACK_COMPLETE--> CLOSED   (when both acks exist)
 ```
 
-`BOSS_VARIANCE_ACK` / `FINANCE_VARIANCE_ACK` leave status as `VARIANCE_REVIEW` until **both** acknowledgments exist, then apply close to `CLOSED`.
+`BOSS_VARIANCE_ACK` / `FINANCE_VARIANCE_ACK` leave status as `VARIANCE_REVIEW`. When **both** acknowledgments exist, the service applies `VARIANCE_ACK_COMPLETE` → `CLOSED`.
 
-Illegal API calls (must 409). These are **not** UI buttons — the concerned actor only sees Approve / Reject for their own step (or Acknowledge when due):
+Illegal API calls (must 409). These are **not** UI buttons — the concerned actor only sees Approve / Reject for their own step (or Acknowledge when due; OM Save / Submit / Withdraw on Needs revise):
 
 - `PENDING_BOSS` + `FINANCE_APPROVE` or any jump to `APPROVED_READY`
 - `APPROVED_READY` → `CLOSED` without receipt + variance
 - `SUBMITTED` + `BOSS_APPROVE`
-- `CLOSED` + any event
+- `SUBMITTED` + `WITHDRAW` when Display Status is not **Needs revise** (no prior `SUBMIT`)
+- `CLOSED` or `WITHDRAWN` + any event
 - Variance acknowledge when not over-budget `VARIANCE_REVIEW`, or when that role already acknowledged
 
 `LOG_RECEIPT` HTTP handler applies `LOG_RECEIPT` then `RUN_VARIANCE` then `VARIANCE_WITHIN` (→ `CLOSED`) or `VARIANCE_OVER` (stay in `VARIANCE_REVIEW`) in one transaction.
@@ -553,7 +560,7 @@ Operation Manager create/submit → Boss approve → Finance approve → Purchas
 
 ### 10.3 Rejection loop
 
-Boss, Finance, or Purchasing refuse → `SUBMITTED` → in-app `RESUBMIT_REQUIRED` → Operation Manager edits `budgetAmount`/title → submit → `PENDING_BOSS` again (Finance review does not resume mid-stream; the Boss always sees it first).
+Boss, Finance, or Purchasing refuse → `SUBMITTED` (Display Status **Needs revise**) → in-app `RESUBMIT_REQUIRED` → Operation Manager Save / Submit / Withdraw. Resubmit → `PENDING_BOSS` again (Finance review does not resume mid-stream; the Boss always sees it first). Withdraw → `WITHDRAWN` (terminal; `closedAt` set; history kept).
 
 ### 10.4 Over budget
 
@@ -563,6 +570,7 @@ After receipt, `amount` > `budgetAmount` → remain `VARIANCE_REVIEW`. Keep `amo
 stateDiagram-v2
   [*] --> SUBMITTED
   SUBMITTED --> PENDING_BOSS: SUBMIT
+  SUBMITTED --> WITHDRAWN: WITHDRAW
   PENDING_BOSS --> PENDING_FINANCE: BOSS_APPROVE
   PENDING_BOSS --> SUBMITTED: BOSS_REJECT
   PENDING_FINANCE --> APPROVED_READY: FINANCE_APPROVE
@@ -585,6 +593,7 @@ Authentication required except login and health.
 | List / read any request | Yes | Yes | Yes | Yes | Yes (read-only actions) |
 | Create / patch own `SUBMITTED` | Yes (owner) | No | No | No | No |
 | Submit / resubmit | Yes (owner) | No | No | No | No |
+| Withdraw (Needs revise) | Yes (owner) | No | No | No | No |
 | Boss approve/reject | No | Yes | No | No | No |
 | Finance approve/reject | No | No | Yes | No | No |
 | Log receipt | No | No | No | Yes | No |
@@ -636,6 +645,7 @@ src/
   db/prisma.ts                 # Prisma 7 + @prisma/adapter-pg
   domain/
     purchase-fsm.ts            # pure transitions
+    display-status.ts          # Draft / Needs revise / variance ack labels
     variance.ts                # pure cents compare
     report-snapshot.ts         # last-SUBMIT-cycle actor cells
     notification-needs-action.ts
@@ -703,19 +713,20 @@ The same domain names (`checkVariance`, status enums, `/api/v1` shapes) must mat
 
 ### Phase 5 — Snapshot report
 
-- `/reports` and `/reports/export` from open requests plus `CLOSED` in the period, with last-cycle actor cells.
-- `/reports` UI: Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status (including Variance review / Boss acknowledged / Finance Manager acknowledged while open over budget).
+- `/reports` and `/reports/export` from open requests plus `CLOSED` / `WITHDRAWN` in the period (by `closedAt`), with last-cycle actor cells.
+- `/reports` UI: Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status (including Needs revise / Withdrawn / Variance review / Boss acknowledged / Finance Manager acknowledged while open over budget).
 - **Export CSV** on `/requests` and `/reports` (any authenticated user). UTF-8 BOM; timestamps include time.
-- A within-budget close appears on the report. An over-budget dual-ack close increments the over-budget-closes card.
+- A within-budget close appears on the report. An over-budget dual-ack close increments the over-budget-closes card. Closed-purchases card counts `CLOSED` only; ongoing excludes `CLOSED` and `WITHDRAWN`.
 
 ### Definition of done (v1)
 
 - `npm run build` and unit/integration tests pass.
 - Illegal FSM transitions return 409 on the API (stale or crafted requests). The UI does not offer skip buttons.
-- Rejection notifies the Operation Manager in-app.
+- Rejection notifies the Operation Manager in-app. Display Status **Needs revise**; OM may Save, Submit, or Withdraw → `WITHDRAWN`.
+- SPA create has **Submit** only (no Save draft). Requests list has no Submitter column.
 - Over-budget after receipt stays in `VARIANCE_REVIEW` until Boss and Finance Manager both Acknowledge, then `CLOSED`. Amount and receipts are kept.
 - Purchasing cannot leave `APPROVED_READY` without **1–5** receipt photos; compressed JPEG/WebP is stored via `FILE_STORAGE` (local dir or Supabase `receipts`). Download names are safe ASCII from the title (or `receipt_<id>_NNN`); never the device filename.
-- Snapshot report lists open requests plus closed-in-period rows with one cell per workflow step.
+- Snapshot report lists open requests plus `CLOSED` / `WITHDRAWN` in-period rows with one cell per workflow step.
 - Request detail shows a History timeline with date and time (`9 Sep 2026, 4:12 PM`). CSV export works for list and reports for any authenticated user.
 - Admin and Boss can create users (the only way to add accounts); Admin cannot Approve/Reject; last Admin cannot be deactivated or deleted. No public register.
 - Every role can set and remove their own profile picture; others see it (or initials) in the header, `/users`, and History. Files live via `FILE_STORAGE` (local dir or Supabase `avatars`).

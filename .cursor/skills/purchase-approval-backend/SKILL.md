@@ -157,12 +157,14 @@ POST /api/v1/purchase-requests
 GET  /api/v1/purchase-requests/:id
 GET  /api/v1/purchase-requests/export              CSV; any authenticated; same filters as list; over 5000 rows → 422 EXPORT_TOO_LARGE
 GET  /api/v1/outlets                               active shops; any authenticated
-GET  /api/v1/reports                               snapshot (open + closed in period); any authenticated; required from/to (max 366 days)
+GET  /api/v1/reports                               snapshot (open + CLOSED/WITHDRAWN in period); any authenticated; required from/to (max 366 days)
 GET  /api/v1/reports/export                        CSV snapshot columns; any authenticated; required from/to
 GET  /api/v1/queues/boss
 GET  /api/v1/queues/finance
 GET  /api/v1/queues/purchasing
 GET  /api/v1/queues/operations
+POST /api/v1/purchase-requests/:id/submit
+POST /api/v1/purchase-requests/:id/withdraw         OPERATION_MANAGER owner + Needs revise → WITHDRAWN
 POST /api/v1/purchase-requests/:id/boss-review
 POST /api/v1/purchase-requests/:id/finance-review
 POST /api/v1/purchase-requests/:id/refuse           PURCHASING; `{ note }` required
@@ -184,7 +186,7 @@ POST /api/v1/notifications/:id/read
 
 `user` is `{ id, name, email, role, isActive, avatarUrl }` — never `passwordHash`. Roles: `OPERATION_MANAGER` | `BOSS` | `FINANCE_MANAGER` | `PURCHASING` | `ADMIN`. **`ADMIN`** manages users only (not Approve/Reject). **`BOSS`** may also manage users. There is **no** public register and **no** email invite. Create users via `POST /users` (`ADMIN` or `BOSS`). Local seed has the first Admin; hosted first-Admin is deferred. Deactivated login or a deactivated JWT → `401 ACCOUNT_DISABLED`. Last Admin cannot be deactivated, deleted, or demoted (`409 LAST_ADMIN`).
 
-List responses: `{ items, nextCursor }` (`limit` default 50, max 100). Mutations: `{ purchaseRequest }`. `GET /purchase-requests` also returns `actionableCount`. Reports require `from`/`to` (max 366 days) and cap at 5000 rows (`422 EXPORT_TOO_LARGE`).
+List responses: `{ items, nextCursor }` (`limit` default 50, max 100). Mutations: `{ purchaseRequest }`. `GET /purchase-requests` also returns `actionableCount`. Reports require `from`/`to` (max 366 days) and cap at 5000 rows (`422 EXPORT_TOO_LARGE`). Snapshot = open + `CLOSED`/`WITHDRAWN` in period.
 
 Error body (all failures):
 
