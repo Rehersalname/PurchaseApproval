@@ -55,7 +55,7 @@ Treat as **accepted / spec-intended** (do not file as findings unless the code v
 - No Render persistent disk. Do not recommend buying disk or putting files on ephemeral web-service disk.
 - Public JSON keeps authenticated GET file paths. Do not recommend public buckets or CDN object URLs.
 - Supabase Free Postgres may pause after idle; that is a demo residual, not a missing PITR feature request unless asked.
-- v1 is approval only: no cash / cash-equivalent accounts, opening balances, or ledger. Reports of closed requests remaining readable by any authenticated role is intended.
+- v1 is approval only: no cash / cash-equivalent accounts, opening balances, or ledger. Reports of open + `CLOSED`/`WITHDRAWN` in period remaining readable by any authenticated role is intended. OM withdraw (Needs revise → `WITHDRAWN`) is soft terminate with history kept — not a hard delete.
 - Hosted first-Admin bootstrap is **deferred until deploy**. Local seed already creates `admin@local.test`. Do not file “no production Admin bootstrap” as a finding, and do not recommend public register to solve it.
 
 Treat as a **finding** if present (these are no longer accepted):
