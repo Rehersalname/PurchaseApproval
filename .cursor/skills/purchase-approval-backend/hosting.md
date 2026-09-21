@@ -23,7 +23,7 @@ No new Render env vars or Supabase buckets. Redeploy API + web so `prisma migrat
 | Value | When | Bytes |
 | --- | --- | --- |
 | `local` (default) | Local, Jest, any machine without Supabase | `UPLOADS_DIR` / `AVATARS_DIR` (gitignored). Tests use temp dirs. |
-| `supabase` | Hosted demo / production | Private buckets. Need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` on the **API only**. Defaults: `receipts`, `avatars`. Proposal photos use the same private `receipts` bucket as receipt images (unguessable object names). |
+| `supabase` | Hosted demo / production | Private buckets. Need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` on the **API only**. Defaults: `receipts`, `avatars`. Proposal photos use the same private `receipts` bucket as receipt images (unguessable object names). On boot (and on upload if missing), the API creates those private buckets when absent — still create them by hand in Supabase if the service role cannot manage Storage. |
 
 Public JSON still exposes authenticated GET paths only:
 
