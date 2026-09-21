@@ -1,6 +1,6 @@
 import { clearAccessToken, getAccessToken } from "@/lib/auth-storage"
 import { getApiBaseUrl } from "@/lib/env"
-import type { ApiErrorBody } from "@/types/api"
+import type { ApiErrorBody, ApiErrorDetail } from "@/types/api"
 
 export class ApiError extends Error {
   readonly status: number
