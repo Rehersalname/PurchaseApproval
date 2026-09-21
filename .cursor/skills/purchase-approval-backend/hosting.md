@@ -23,7 +23,7 @@ No new Render env vars or Supabase buckets. Redeploy API + web so `prisma migrat
 | Value | When | Bytes |
 | --- | --- | --- |
 | `local` (default) | Local, Jest, any machine without Supabase | `UPLOADS_DIR` / `AVATARS_DIR` (gitignored). Tests use temp dirs. |
-| `supabase` | Hosted demo / production | Private buckets. Need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` on the **API only** (legacy `service_role` JWT **or** new `sb_secret_…` key). Defaults: `receipts`, `avatars`. Proposal photos use the same private `receipts` bucket. On boot/upload the API creates missing private buckets when the secret key can manage Storage. New `sb_secret_` keys must not be sent as Bearer JWTs — `file-store` strips that. |
+| `supabase` | Hosted demo / production | Private buckets. **`SUPABASE_SERVICE_ROLE_KEY` must be the legacy `service_role` JWT** (starts with `eyJ`) from Supabase → Settings → API Keys → **Legacy**. New `sb_secret_…` keys are rejected by Storage (needs an Authorization JWT). Also set `SUPABASE_URL`. Defaults buckets: `receipts`, `avatars`. |
 
 Public JSON still exposes authenticated GET paths only:
 

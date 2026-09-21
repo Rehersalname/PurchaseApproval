@@ -46,16 +46,21 @@ function withTimeoutSignal(init?: RequestInit): RequestInit {
 }
 
 /**
- * New Supabase secret/publishable keys are not JWTs. supabase-js still may attach
- * them as Authorization: Bearer, which Storage rejects with Invalid JWT.
- * Keep them on the apikey header only.
+ * Storage still requires an Authorization header. Legacy service_role JWTs
+ * (eyJ…) work as Bearer. New sb_secret_ keys are not JWTs — do not put them
+ * on Bearer (Invalid JWT). Prefer the legacy service_role JWT in
+ * SUPABASE_SERVICE_ROLE_KEY until Storage fully supports sb_secret_.
  */
 function supabaseFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers)
   const key = env.SUPABASE_SERVICE_ROLE_KEY
   if (key && isNewSupabaseApiKey(key)) {
     headers.set("apikey", key)
-    headers.delete("Authorization")
+    // Leave Authorization alone if the SDK set a real user JWT; never send sb_secret as Bearer.
+    const auth = headers.get("Authorization")
+    if (auth && auth.toLowerCase().startsWith("bearer sb_")) {
+      headers.delete("Authorization")
+    }
   }
   return fetch(input, withTimeoutSignal({ ...init, headers }))
 }
@@ -87,8 +92,17 @@ function storageErrorMessage(cause?: unknown): string {
 }
 
 function storageUnavailable(cause?: unknown): HttpError {
-  console.error("File storage error:", storageErrorMessage(cause))
-  return new HttpError(503, "STORAGE_UNAVAILABLE")
+  const message = storageErrorMessage(cause)
+  console.error("File storage error:", message)
+  const lower = message.toLowerCase()
+  const hint =
+    lower.includes("jwt") ||
+    lower.includes("authorization") ||
+    lower.includes("apikey") ||
+    isNewSupabaseApiKey(env.SUPABASE_SERVICE_ROLE_KEY)
+      ? "Use the legacy service_role JWT (starts with eyJ) from Supabase → Settings → API Keys → Legacy as SUPABASE_SERVICE_ROLE_KEY. Storage does not accept sb_secret_ keys as Bearer tokens."
+      : message
+  return new HttpError(503, "STORAGE_UNAVAILABLE", [{ path: "storage", msg: hint }])
 }
 
 function isMissingBucketError(cause: unknown): boolean {
@@ -99,6 +113,11 @@ function isMissingBucketError(cause: unknown): boolean {
 function supabase(): SupabaseClient {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     throw storageUnavailable("Supabase storage is not configured")
+  }
+  if (isNewSupabaseApiKey(env.SUPABASE_SERVICE_ROLE_KEY) && !supabaseClient) {
+    console.warn(
+      "SUPABASE_SERVICE_ROLE_KEY looks like sb_secret_. Prefer the legacy service_role JWT (eyJ…) for Storage uploads.",
+    )
   }
   if (!supabaseClient) {
     supabaseClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
