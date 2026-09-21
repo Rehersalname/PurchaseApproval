@@ -164,6 +164,18 @@ export async function purchasingRefuse(req: Request, res: Response, next: NextFu
   }
 }
 
+export async function varianceAcknowledge(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as { id: string; note: string }
+    const result = await purchaseRequestsService.varianceAcknowledge(actor(req), data.id, {
+      note: data.note,
+    })
+    res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
 export async function logReceipt(req: Request, res: Response, next: NextFunction) {
   try {
     const data = matchedData(req) as { id: string; amount: number }

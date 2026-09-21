@@ -203,7 +203,7 @@ export function ReportsPage() {
                     {snapshotPurchasingLabel(item.purchasing, (key) => t(key))}
                   </td>
                   <td className="px-3 py-2">
-                    <StatusBadge status={item.status} />
+                    <StatusBadge status={item.status} displayStatus={item.displayStatus} />
                   </td>
                 </tr>
               ))}

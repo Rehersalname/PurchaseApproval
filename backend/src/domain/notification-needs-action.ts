@@ -30,7 +30,13 @@ export function latestNotificationIds(
 
 export function notificationNeedsAction(input: {
   type: string
-  request: { status: PurchaseRequestStatus; submitterId: string } | null
+  request: {
+    status: PurchaseRequestStatus
+    submitterId: string
+    varianceResult?: string | null
+    bossVarianceAcknowledgedAt?: Date | string | null
+    financeVarianceAcknowledgedAt?: Date | string | null
+  } | null
   user: { id: string; role: Role }
   id?: string
   latestId?: string
@@ -50,6 +56,15 @@ export function notificationNeedsAction(input: {
       matches = input.user.role === "FINANCE_MANAGER"
     } else if (request.status === "APPROVED_READY") {
       matches = input.user.role === "PURCHASING"
+    } else if (
+      request.status === "VARIANCE_REVIEW" &&
+      request.varianceResult === "OVER_BUDGET"
+    ) {
+      if (input.user.role === "BOSS") {
+        matches = !request.bossVarianceAcknowledgedAt
+      } else if (input.user.role === "FINANCE_MANAGER") {
+        matches = !request.financeVarianceAcknowledgedAt
+      }
     }
   }
 

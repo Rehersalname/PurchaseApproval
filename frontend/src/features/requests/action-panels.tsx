@@ -16,10 +16,12 @@ import {
   purchaseRequestSchema,
   reviewSchema,
   refuseSchema,
+  varianceAcknowledgeSchema,
   type PurchaseRequestInput,
   type PurchaseRequestValues,
   type ReviewValues,
   type RefuseValues,
+  type VarianceAcknowledgeValues,
 } from "@/features/requests/schemas"
 
 type PurchaseForm = UseFormReturn<
@@ -211,6 +213,49 @@ export function PurchasingRefusePanel({
         disabled={isPending}
       >
         {t("requests.refuse")}
+      </Button>
+    </form>
+  )
+}
+
+export function VarianceAcknowledgePanel({
+  onAcknowledge,
+  isPending,
+  errorMessage,
+}: {
+  onAcknowledge: (note: string) => void
+  isPending: boolean
+  errorMessage?: string | null
+}) {
+  const { t } = useTranslation()
+  const form = useForm<VarianceAcknowledgeValues>({
+    resolver: zodResolver(varianceAcknowledgeSchema),
+    defaultValues: { note: "" },
+  })
+
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={form.handleSubmit((values) => onAcknowledge(values.note))}
+    >
+      {errorMessage ? (
+        <p role="alert" className="text-sm text-destructive">
+          {errorMessage}
+        </p>
+      ) : null}
+      <p className="text-sm text-muted-foreground">{t("requests.acknowledgeHint")}</p>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="variance-ack-note">{t("requests.acknowledgeNote")}</Label>
+        <Textarea id="variance-ack-note" {...form.register("note")} />
+        {form.formState.errors.note ? (
+          <p role="alert" className="text-sm text-destructive">
+            {form.formState.errors.note.message}
+          </p>
+        ) : null}
+      </div>
+      <Button type="submit" className="min-h-10" disabled={isPending}>
+        {t("requests.acknowledge")}
       </Button>
     </form>
   )

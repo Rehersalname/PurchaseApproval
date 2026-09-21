@@ -16,6 +16,7 @@ import {
   proposalPhotoValidators,
   refuseValidators,
   reviewValidators,
+  varianceAcknowledgeValidators,
 } from "../../validators/purchase-request.validators"
 
 export const purchaseRequestsRouter = Router()
@@ -104,6 +105,15 @@ purchaseRequestsRouter.post(
   refuseValidators,
   validate,
   purchaseRequestsController.purchasingRefuse,
+)
+
+purchaseRequestsRouter.post(
+  "/:id/variance-acknowledge",
+  authenticate,
+  authorize("BOSS", "FINANCE_MANAGER"),
+  varianceAcknowledgeValidators,
+  validate,
+  purchaseRequestsController.varianceAcknowledge,
 )
 
 purchaseRequestsRouter.post(

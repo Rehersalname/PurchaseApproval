@@ -26,3 +26,5 @@ export type ReceiptInput = z.input<typeof receiptSchema>
 export type ReceiptValues = z.output<typeof receiptSchema>
 export type ReviewValues = z.output<typeof reviewSchema>
 export type RefuseValues = z.output<typeof refuseSchema>
+export const varianceAcknowledgeSchema = refuseSchema
+export type VarianceAcknowledgeValues = RefuseValues

@@ -150,7 +150,7 @@ Use this to try the app at $0. The API **sleeps after ~15 minutes idle** (next c
    - `JWT_SECRET` can be auto-generated
 3. On **purchase-approval-web**, set `VITE_API_BASE_URL` after the API has a URL, e.g. `https://purchase-approval-api-6q3n.onrender.com` (no trailing slash).
 4. After both services are live, set API `CORS_ORIGIN` to the static site URL (`https://purchase-approval-web-6q3n.onrender.com`) and **Manual Deploy** the API.
-5. Redeploy the static site if you set `VITE_API_BASE_URL` after the first build. Redeploy **both** API and web after a reports/status rename so `prisma migrate deploy` runs and the SPA rebuilds `/api/v1/reports`.
+5. Redeploy the static site if you set `VITE_API_BASE_URL` after the first build. Redeploy **both** API and web after schema/status changes so `prisma migrate deploy` runs (including `20260921120000_variance_dual_ack`) and the SPA rebuilds. No new env vars or Storage buckets for dual-ack variance.
 
 This demo:
 

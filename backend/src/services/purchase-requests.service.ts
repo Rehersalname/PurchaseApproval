@@ -1,6 +1,7 @@
 import type { Prisma, PurchaseRequest, PurchaseRequestStatus as DbStatus } from "@prisma/client"
 import { prisma } from "../db/prisma"
 import { checkVariance } from "../domain/variance"
+import { displayStatus } from "../domain/display-status"
 import {
   applyTransition,
   canTransition,
@@ -137,6 +138,21 @@ function toPublicPurchaseRequest(
     receipts: row.receipts.map((item) => publicReceipt(row.id, item)),
     proposalPhotos: row.proposalPhotos.map((item) => publicProposalPhoto(row.id, item)),
     status: row.status,
+    displayStatus: displayStatus({
+      status: row.status,
+      varianceResult: row.varianceResult,
+      bossVarianceAcknowledgedAt: row.bossVarianceAcknowledgedAt,
+      financeVarianceAcknowledgedAt: row.financeVarianceAcknowledgedAt,
+    }),
+    varianceResult: row.varianceResult,
+    bossVarianceAcknowledgedAt: row.bossVarianceAcknowledgedAt
+      ? row.bossVarianceAcknowledgedAt.toISOString()
+      : null,
+    bossVarianceNote: row.bossVarianceNote,
+    financeVarianceAcknowledgedAt: row.financeVarianceAcknowledgedAt
+      ? row.financeVarianceAcknowledgedAt.toISOString()
+      : null,
+    financeVarianceNote: row.financeVarianceNote,
     reviewerNote: row.reviewerNote,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -278,12 +294,17 @@ async function afterStatusNotifications(
     return
   }
   if (event === "VARIANCE_OVER") {
-    await notifyUsers(tx, {
-      userIds: [request.submitterId],
-      type: "RESUBMIT_REQUIRED",
+    await notifyRole(tx, "BOSS", {
+      type: "ACTION_REQUIRED",
       purchaseRequestId: request.id,
-      title: "Resubmit required",
-      body: `Purchase request "${request.title}" was over budget. Please revise and resubmit.`,
+      title: "Over-budget acknowledgment required",
+      body: `Purchase request "${request.title}" is over budget. Please acknowledge.`,
+    })
+    await notifyRole(tx, "FINANCE_MANAGER", {
+      type: "ACTION_REQUIRED",
+      purchaseRequestId: request.id,
+      title: "Over-budget acknowledgment required",
+      body: `Purchase request "${request.title}" is over budget. Please acknowledge.`,
     })
     return
   }
@@ -318,10 +339,28 @@ function actionableWhere(actor: { userId: string; role: string }): Prisma.Purcha
     return { submitterId: actor.userId, status: "SUBMITTED" }
   }
   if (actor.role === "BOSS") {
-    return { status: "PENDING_BOSS" }
+    return {
+      OR: [
+        { status: "PENDING_BOSS" },
+        {
+          status: "VARIANCE_REVIEW",
+          varianceResult: "OVER_BUDGET",
+          bossVarianceAcknowledgedAt: null,
+        },
+      ],
+    }
   }
   if (actor.role === "FINANCE_MANAGER") {
-    return { status: "PENDING_FINANCE" }
+    return {
+      OR: [
+        { status: "PENDING_FINANCE" },
+        {
+          status: "VARIANCE_REVIEW",
+          varianceResult: "OVER_BUDGET",
+          financeVarianceAcknowledgedAt: null,
+        },
+      ],
+    }
   }
   if (actor.role === "PURCHASING") {
     return { status: "APPROVED_READY" }
@@ -662,27 +701,13 @@ export async function logReceipt(
         event: varianceEvent,
         actorId: actor.userId,
         extraData:
-          varianceEvent === "VARIANCE_OVER"
-            ? { amount: null }
-            : undefined,
+          varianceEvent === "VARIANCE_WITHIN"
+            ? { varianceResult: "WITHIN_BUDGET" }
+            : { varianceResult: "OVER_BUDGET" },
       })
-      if (varianceEvent === "VARIANCE_OVER") {
-        await tx.receipt.deleteMany({ where: { purchaseRequestId: row.id } })
-      }
       await afterStatusNotifications(tx, current, varianceEvent)
       return current
     })
-    if (varianceEvent === "VARIANCE_OVER") {
-      await Promise.all(
-        stored.map(async (item) => {
-          try {
-            await deleteReceiptFile(item.storedName)
-          } catch (cleanupError) {
-            console.error("Failed to remove over-budget receipt upload", cleanupError)
-          }
-        }),
-      )
-    }
     const loaded = await loadRequest(updated.id)
     return { purchaseRequest: toPublicPurchaseRequest(loaded) }
   } catch (error) {
@@ -697,6 +722,60 @@ export async function logReceipt(
     )
     throw error
   }
+}
+
+export async function varianceAcknowledge(
+  actor: { userId: string; role: string },
+  id: string,
+  input: { note: string },
+) {
+  if (actor.role !== "BOSS" && actor.role !== "FINANCE_MANAGER") {
+    throw new HttpError(403, "FORBIDDEN")
+  }
+  const row = await loadRequest(id)
+  if (row.status !== "VARIANCE_REVIEW" || row.varianceResult !== "OVER_BUDGET") {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+  const isBoss = actor.role === "BOSS"
+  if (isBoss && row.bossVarianceAcknowledgedAt) {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+  if (!isBoss && row.financeVarianceAcknowledgedAt) {
+    throw new HttpError(409, "ILLEGAL_TRANSITION")
+  }
+
+  const ackEvent: FsmEvent = isBoss ? "BOSS_VARIANCE_ACK" : "FINANCE_VARIANCE_ACK"
+  const now = new Date()
+  const updated = await prisma.$transaction(async (tx) => {
+    let current = await recordTransition(tx, {
+      request: row,
+      event: ackEvent,
+      actorId: actor.userId,
+      note: input.note,
+      extraData: isBoss
+        ? {
+            bossVarianceAcknowledgedAt: now,
+            bossVarianceNote: input.note,
+          }
+        : {
+            financeVarianceAcknowledgedAt: now,
+            financeVarianceNote: input.note,
+          },
+    })
+    const bossDone = Boolean(current.bossVarianceAcknowledgedAt)
+    const financeDone = Boolean(current.financeVarianceAcknowledgedAt)
+    if (bossDone && financeDone) {
+      current = await recordTransition(tx, {
+        request: current,
+        event: "VARIANCE_ACK_COMPLETE",
+        actorId: actor.userId,
+        note: input.note,
+      })
+    }
+    return current
+  })
+  const loaded = await loadRequest(updated.id)
+  return { purchaseRequest: toPublicPurchaseRequest(loaded) }
 }
 
 export async function streamReceiptFile(

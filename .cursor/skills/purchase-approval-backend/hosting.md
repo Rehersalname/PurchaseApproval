@@ -12,6 +12,10 @@ Product lock (`PROJECT_SPEC.md` §12.4 / NFR-15). Do not invent Firebase, public
 
 The $7 step does **not** move files onto Render disk. It does **not** replace Supabase Postgres.
 
+## Redeploy note (variance dual-ack, 2026-09-21)
+
+No new Render env vars or Supabase buckets. Redeploy API + web so `prisma migrate deploy` applies `20260921120000_variance_dual_ack` (adds `varianceResult` + Boss/Finance ack columns). Existing private `receipts` / `avatars` buckets stay.
+
 ## `FILE_STORAGE`
 
 `src/config/env.ts` + `src/services/file-store.ts`. Thin wrappers: `receipt-storage.ts`, `avatar-storage.ts`.

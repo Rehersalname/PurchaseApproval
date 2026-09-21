@@ -13,6 +13,7 @@ import {
   OperationEditPanel,
   PurchasingRefusePanel,
   ReviewPanel,
+  VarianceAcknowledgePanel,
 } from "@/features/requests/action-panels"
 import { isConcernedActor } from "@/features/requests/concerned-actor"
 import { HistoryTimeline } from "@/features/requests/history-timeline"
@@ -132,6 +133,19 @@ export function RequestDetailPage() {
     onError: (error) => handleMutationError(error, t("requests.refuseFailed")),
   })
 
+  const varianceAckMutation = useMutation({
+    mutationFn: (body: RefusePurchaseBody) =>
+      api.post<PurchaseRequestResponse, RefusePurchaseBody>(
+        `/api/v1/purchase-requests/${id}/variance-acknowledge`,
+        body,
+      ),
+    onSuccess: async () => {
+      setActionError(null)
+      await invalidate()
+    },
+    onError: (error) => handleMutationError(error, t("requests.acknowledgeFailed")),
+  })
+
   const proposalPhotosMutation = useMutation({
     mutationFn: (formData: FormData) =>
       api.postForm<PurchaseRequestResponse>(
@@ -154,6 +168,7 @@ export function RequestDetailPage() {
     bossMutation.isPending ||
     receiptMutation.isPending ||
     refuseMutation.isPending ||
+    varianceAckMutation.isPending ||
     proposalPhotosMutation.isPending
 
   async function saveThenSubmit(
@@ -195,7 +210,7 @@ export function RequestDetailPage() {
             <Card>
               <CardHeader className="flex flex-row items-start justify-between gap-3">
                 <CardTitle>{request.title}</CardTitle>
-                <StatusBadge status={request.status} />
+                <StatusBadge status={request.status} displayStatus={request.displayStatus} />
               </CardHeader>
               <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
                 <p>
@@ -361,6 +376,14 @@ export function RequestDetailPage() {
                         onRefuse={(note) => refuseMutation.mutate({ note })}
                       />
                     </div>
+                  ) : null}
+                  {request.status === "VARIANCE_REVIEW" &&
+                  request.varianceResult === "OVER_BUDGET" ? (
+                    <VarianceAcknowledgePanel
+                      isPending={actionPending}
+                      errorMessage={actionError}
+                      onAcknowledge={(note) => varianceAckMutation.mutate({ note })}
+                    />
                   ) : null}
                 </CardContent>
               </Card>

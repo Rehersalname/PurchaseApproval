@@ -8,7 +8,12 @@ describe("purchase FSM", () => {
     expect(applyTransition("APPROVED_READY", "LOG_RECEIPT")).toBe("RECEIPT_LOGGED")
     expect(applyTransition("RECEIPT_LOGGED", "RUN_VARIANCE")).toBe("VARIANCE_REVIEW")
     expect(applyTransition("VARIANCE_REVIEW", "VARIANCE_WITHIN")).toBe("CLOSED")
-    expect(applyTransition("VARIANCE_REVIEW", "VARIANCE_OVER")).toBe("SUBMITTED")
+    expect(applyTransition("VARIANCE_REVIEW", "VARIANCE_OVER")).toBe("VARIANCE_REVIEW")
+    expect(applyTransition("VARIANCE_REVIEW", "BOSS_VARIANCE_ACK")).toBe("VARIANCE_REVIEW")
+    expect(applyTransition("VARIANCE_REVIEW", "FINANCE_VARIANCE_ACK")).toBe(
+      "VARIANCE_REVIEW",
+    )
+    expect(applyTransition("VARIANCE_REVIEW", "VARIANCE_ACK_COMPLETE")).toBe("CLOSED")
   })
 
   it("returns rejects and purchasing refuse to Operation Manager", () => {

@@ -119,7 +119,7 @@ describe("purchase flow", () => {
     expect(detail.body.purchaseRequest.outletId).toBeTruthy()
   })
 
-  it("returns over budget to Operation Manager to start again", async () => {
+  it("keeps over-budget receipts until Boss and Finance Manager both acknowledge", async () => {
     const operations = await createTestUser("OPERATION_MANAGER")
     const boss = await createTestUser("BOSS")
     const finance = await createTestUser("FINANCE_MANAGER")
@@ -137,23 +137,44 @@ describe("purchase flow", () => {
       .attach("receipt", jpeg, { filename: "r.jpg", contentType: "image/jpeg" })
 
     expect(receipt.status).toBe(200)
-    expect(receipt.body.purchaseRequest.status).toBe("SUBMITTED")
-    expect(receipt.body.purchaseRequest.amount).toBeNull()
-    expect(receipt.body.purchaseRequest.receipts).toHaveLength(0)
+    expect(receipt.body.purchaseRequest.status).toBe("VARIANCE_REVIEW")
+    expect(receipt.body.purchaseRequest.amount).toBe(150)
+    expect(receipt.body.purchaseRequest.receipts).toHaveLength(1)
+    expect(receipt.body.purchaseRequest.displayStatus).toBe("VARIANCE_REVIEW")
+    expect(receipt.body.purchaseRequest.varianceResult).toBe("OVER_BUDGET")
 
-    const notes = await request(app)
+    const bossNotes = await request(app)
       .get("/api/v1/notifications")
-      .set("Authorization", `Bearer ${operations.accessToken}`)
-    const resubmitNote = notes.body.items.find(
-      (item: { type: string }) => item.type === "RESUBMIT_REQUIRED",
-    )
-    expect(resubmitNote).toMatchObject({ type: "RESUBMIT_REQUIRED", needsAction: true })
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+    expect(
+      bossNotes.body.items.some(
+        (item: { type: string; needsAction: boolean }) =>
+          item.type === "ACTION_REQUIRED" && item.needsAction,
+      ),
+    ).toBe(true)
 
-    const resubmit = await request(app)
-      .post(`/api/v1/purchase-requests/${id}/submit`)
-      .set("Authorization", `Bearer ${operations.accessToken}`)
-    expect(resubmit.status).toBe(200)
-    expect(resubmit.body.purchaseRequest.status).toBe("PENDING_BOSS")
+    const bossAck = await request(app)
+      .post(`/api/v1/purchase-requests/${id}/variance-acknowledge`)
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+      .send({ note: "Noted overspend" })
+    expect(bossAck.status).toBe(200)
+    expect(bossAck.body.purchaseRequest.status).toBe("VARIANCE_REVIEW")
+    expect(bossAck.body.purchaseRequest.displayStatus).toBe("BOSS_ACKNOWLEDGED")
+
+    const financeAck = await request(app)
+      .post(`/api/v1/purchase-requests/${id}/variance-acknowledge`)
+      .set("Authorization", `Bearer ${finance.accessToken}`)
+      .send({ note: "Finance notes the gap" })
+    expect(financeAck.status).toBe(200)
+    expect(financeAck.body.purchaseRequest.status).toBe("CLOSED")
+    expect(financeAck.body.purchaseRequest.amount).toBe(150)
+    expect(financeAck.body.purchaseRequest.receipts).toHaveLength(1)
+
+    const duplicate = await request(app)
+      .post(`/api/v1/purchase-requests/${id}/variance-acknowledge`)
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+      .send({ note: "Again" })
+    expect(duplicate.status).toBe(409)
   })
 
   it("rejects back to SUBMITTED and notifies the Operation Manager", async () => {
@@ -586,8 +607,8 @@ describe("purchase flow", () => {
       .field("amount", "150")
       .attach("receipt", jpeg, { filename: "r.jpg", contentType: "image/jpeg" })
     expect(over.status).toBe(200)
-    expect(over.body.purchaseRequest.status).toBe("SUBMITTED")
-    expect(over.body.purchaseRequest.receipts).toHaveLength(0)
+    expect(over.body.purchaseRequest.status).toBe("VARIANCE_REVIEW")
+    expect(over.body.purchaseRequest.receipts).toHaveLength(1)
     expect(over.body.purchaseRequest.proposalPhotos).toHaveLength(1)
   })
 })

@@ -70,11 +70,27 @@ function needsActionWhere(userId: string, role: Role): Prisma.NotificationWhereI
       type: "ACTION_REQUIRED",
       purchaseRequest: { status: "PENDING_BOSS" },
     })
+    branches.push({
+      type: "ACTION_REQUIRED",
+      purchaseRequest: {
+        status: "VARIANCE_REVIEW",
+        varianceResult: "OVER_BUDGET",
+        bossVarianceAcknowledgedAt: null,
+      },
+    })
   }
   if (role === "FINANCE_MANAGER") {
     branches.push({
       type: "ACTION_REQUIRED",
       purchaseRequest: { status: "PENDING_FINANCE" },
+    })
+    branches.push({
+      type: "ACTION_REQUIRED",
+      purchaseRequest: {
+        status: "VARIANCE_REVIEW",
+        varianceResult: "OVER_BUDGET",
+        financeVarianceAcknowledgedAt: null,
+      },
     })
   }
   if (role === "PURCHASING") {
@@ -101,7 +117,13 @@ export async function listMyNotifications(
       take: limit + 1,
       include: {
         purchaseRequest: {
-          select: { status: true, submitterId: true },
+          select: {
+            status: true,
+            submitterId: true,
+            varianceResult: true,
+            bossVarianceAcknowledgedAt: true,
+            financeVarianceAcknowledgedAt: true,
+          },
         },
       },
     }),

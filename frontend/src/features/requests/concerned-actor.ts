@@ -18,6 +18,17 @@ export function isConcernedActor(
       return user.role === "FINANCE_MANAGER"
     case "APPROVED_READY":
       return user.role === "PURCHASING"
+    case "VARIANCE_REVIEW":
+      if (request.varianceResult !== "OVER_BUDGET") {
+        return false
+      }
+      if (user.role === "BOSS") {
+        return !request.bossVarianceAcknowledgedAt
+      }
+      if (user.role === "FINANCE_MANAGER") {
+        return !request.financeVarianceAcknowledgedAt
+      }
+      return false
     default:
       return false
   }

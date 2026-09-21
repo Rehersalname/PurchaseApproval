@@ -80,6 +80,14 @@ export const refuseValidators = [
     .withMessage((_value, { req }) => req.t("validation.noteRequired")),
 ]
 
+export const varianceAcknowledgeValidators = [
+  param("id").notEmpty(),
+  body("note")
+    .trim()
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.noteRequired")),
+]
+
 export const listPurchaseRequestValidators = [
   query("status").optional().isString(),
   query("submitterId").optional().isString(),

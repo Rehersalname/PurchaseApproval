@@ -1,5 +1,6 @@
 import { prisma } from "../db/prisma"
 import { checkVariance } from "../domain/variance"
+import { displayStatus } from "../domain/display-status"
 import { reportSnapshot } from "../domain/report-snapshot"
 import { toCsv } from "../utils/csv"
 import { formatYangon } from "../utils/datetime"
@@ -42,7 +43,10 @@ export async function getReports(from: string, to: string) {
     const amount = request.amount === null ? null : Number(request.amount)
     const variance =
       request.status === "CLOSED" && amount !== null
-        ? checkVariance({ budgetAmount, amount })
+        ? request.varianceResult === "OVER_BUDGET" ||
+          request.varianceResult === "WITHIN_BUDGET"
+          ? request.varianceResult
+          : checkVariance({ budgetAmount, amount })
         : null
     const snapshot = reportSnapshot(request.status, request.events)
     return {
@@ -51,6 +55,12 @@ export async function getReports(from: string, to: string) {
       outletName: request.outlet.name,
       submitterName: request.submitter.name,
       status: request.status,
+      displayStatus: displayStatus({
+        status: request.status,
+        varianceResult: request.varianceResult,
+        bossVarianceAcknowledgedAt: request.bossVarianceAcknowledgedAt,
+        financeVarianceAcknowledgedAt: request.financeVarianceAcknowledgedAt,
+      }),
       operationManager: snapshot.operationManager,
       boss: snapshot.boss,
       finance: snapshot.finance,
@@ -109,7 +119,7 @@ export async function exportReportsCsv(from: string, to: string): Promise<string
       item.boss ?? "",
       item.finance ?? "",
       item.purchasing ?? "",
-      item.status,
+      item.displayStatus,
     ]),
   )
 }

@@ -44,7 +44,7 @@ export function RequestsTable({
               </td>
               <td className="px-3 py-2">{item.outletName}</td>
               <td className="px-3 py-2">
-                <StatusBadge status={item.status} />
+                  <StatusBadge status={item.status} displayStatus={item.displayStatus} />
               </td>
               <td className="px-3 py-2">{item.submitterName}</td>
               <td className="px-3 py-2">{formatMmk(item.budgetAmount)}</td>

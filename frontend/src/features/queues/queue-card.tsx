@@ -27,7 +27,7 @@ export function QueueCard({ item, actions }: QueueCardProps) {
               {item.title}
             </Link>
           </CardTitle>
-          <StatusBadge status={item.status} />
+          <StatusBadge status={item.status} displayStatus={item.displayStatus} />
         </div>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">

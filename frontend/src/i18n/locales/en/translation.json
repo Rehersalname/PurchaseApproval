@@ -133,6 +133,9 @@
     "APPROVED_READY": "Ready to buy",
     "RECEIPT_LOGGED": "Receipt logged",
     "VARIANCE_REVIEW": "Variance review",
+    "BOSS_ACKNOWLEDGED": "Boss acknowledged",
+    "FINANCE_ACKNOWLEDGED": "Finance Manager acknowledged",
+    "BOSS_AND_FINANCE_ACKNOWLEDGED": "Boss and Finance Manager acknowledged",
     "CLOSED": "Closed"
   },
   "role": {
@@ -190,6 +193,10 @@
     "refuseHint": "If the approved budget is not enough to buy, refuse and send this back to the Operation Manager. They will revise and restart Boss and Finance review.",
     "refuseNote": "Why the budget is not enough",
     "refuseFailed": "Could not refuse this purchase.",
+    "acknowledge": "Acknowledge",
+    "acknowledgeHint": "This purchase is over the approved budget. Add a note and acknowledge. The request closes only after both Boss and Finance Manager acknowledge.",
+    "acknowledgeNote": "Acknowledgment note",
+    "acknowledgeFailed": "Could not acknowledge this over-budget purchase.",
     "noReceipt": "No receipt photo yet.",
     "receiptCount": "Upload between 1 and 5 receipt photos",
     "receiptTooLarge": "Receipt photo is too large. Use a photo under 5 MB.",

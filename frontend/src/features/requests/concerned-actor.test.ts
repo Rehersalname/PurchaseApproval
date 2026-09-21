@@ -52,5 +52,25 @@ describe("isConcernedActor", () => {
     expect(
       isConcernedActor(makeRequest({ status: "PENDING_FINANCE" }), bossUser),
     ).toBe(false)
+    expect(
+      isConcernedActor(
+        makeRequest({
+          status: "VARIANCE_REVIEW",
+          varianceResult: "OVER_BUDGET",
+          bossVarianceAcknowledgedAt: null,
+        }),
+        bossUser,
+      ),
+    ).toBe(true)
+    expect(
+      isConcernedActor(
+        makeRequest({
+          status: "VARIANCE_REVIEW",
+          varianceResult: "OVER_BUDGET",
+          bossVarianceAcknowledgedAt: "2026-09-21T10:00:00.000Z",
+        }),
+        bossUser,
+      ),
+    ).toBe(false)
   })
 })

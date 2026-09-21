@@ -51,6 +51,14 @@ export type PurchaseRequestStatus =
   | "VARIANCE_REVIEW"
   | "CLOSED"
 
+export type DisplayStatusCode =
+  | PurchaseRequestStatus
+  | "BOSS_ACKNOWLEDGED"
+  | "FINANCE_ACKNOWLEDGED"
+  | "BOSS_AND_FINANCE_ACKNOWLEDGED"
+
+export type VarianceResult = "WITHIN_BUDGET" | "OVER_BUDGET"
+
 export type QueueName = "boss" | "finance" | "purchasing" | "operations"
 
 export interface PurchaseRequestEvent {
@@ -94,6 +102,12 @@ export interface PurchaseRequest {
   amount: number | null
   currency: string
   status: PurchaseRequestStatus
+  displayStatus?: DisplayStatusCode
+  varianceResult?: VarianceResult | null
+  bossVarianceAcknowledgedAt?: string | null
+  bossVarianceNote?: string | null
+  financeVarianceAcknowledgedAt?: string | null
+  financeVarianceNote?: string | null
   receipts: ReceiptPublic[]
   proposalPhotos: RequestPhoto[]
   submitterId: string
@@ -216,6 +230,7 @@ export interface ReportItem {
   outletName: string
   submitterName: string
   status: PurchaseRequestStatus
+  displayStatus?: DisplayStatusCode
   operationManager: ReportSnapshotOm
   boss: ReportSnapshotReview | null
   finance: ReportSnapshotReview | null

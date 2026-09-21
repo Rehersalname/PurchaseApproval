@@ -83,7 +83,7 @@ Active shops the Operation Manager picks when creating or revising a request. Se
 
 ## Purchase requests
 
-Statuses: `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`. Reject, purchasing refuse, or over-budget returns to `SUBMITTED`. There is no persisted `REJECTED`.
+Statuses: `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`. Reject or purchasing refuse returns to `SUBMITTED`. Over-budget after receipt stays in `VARIANCE_REVIEW` until Boss and Finance Manager both acknowledge, then `CLOSED`. There is no persisted `REJECTED`.
 
 `GET /` and `GET /export` query: `status`, `submitterId`, `createdFrom`, `createdTo`, `updatedFrom`, `updatedTo`, `closedFrom`, `closedTo` (ISO datetimes). List also accepts `limit` (1–100, default 50) and opaque `cursor`. Invalid `status` → `422`. Export ignores `limit`/`cursor` and returns `422 EXPORT_TOO_LARGE` if more than 5000 matching rows.
 
@@ -98,7 +98,8 @@ Statuses: `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_REA
 | POST | `/api/v1/purchase-requests/:id/boss-review` | `BOSS` | `{ decision: "APPROVE" \| "REJECT", note? }` |
 | POST | `/api/v1/purchase-requests/:id/finance-review` | `FINANCE_MANAGER` | Same body as boss-review |
 | POST | `/api/v1/purchase-requests/:id/refuse` | `PURCHASING` | `{ note }` required. `APPROVED_READY` → `SUBMITTED`. Empty note → `422`. Notifies Operation Manager to revise and restart |
-| POST | `/api/v1/purchase-requests/:id/receipt` | `PURCHASING` | Multipart `amount` + file field `receipt` **1–5** times. `APPROVED_READY` only. Runs variance in one call: within budget → `CLOSED`; over → `SUBMITTED` (clears amount and receipts, keeps proposal photos) |
+| POST | `/api/v1/purchase-requests/:id/receipt` | `PURCHASING` | Multipart `amount` + file field `receipt` **1–5** times. `APPROVED_READY` only. Runs variance in one call: within budget → `CLOSED`; over → stay `VARIANCE_REVIEW` (keeps amount and receipts). JSON includes `displayStatus`, `varianceResult`, Boss/Finance ack fields |
+| POST | `/api/v1/purchase-requests/:id/variance-acknowledge` | `BOSS` or `FINANCE_MANAGER` | `{ note }` required. Over-budget `VARIANCE_REVIEW` only. Either order. Both acks → `CLOSED`. Duplicate ack → `409` |
 | GET | `/api/v1/purchase-requests/:id/receipts/:receiptId/file` | Any | Image stream for that receipt. `404` if none |
 | POST | `/api/v1/purchase-requests/:id/proposal-photos` | `OPERATION_MANAGER` (owner, `SUBMITTED`) | Multipart file field `photo` **1–5** times. Replaces previous proposal photos. `200` `{ purchaseRequest }` |
 | GET | `/api/v1/purchase-requests/:id/proposal-photos/:photoId/file` | Any | Image stream for that proposal photo. `404` if none |

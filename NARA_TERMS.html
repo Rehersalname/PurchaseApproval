@@ -155,7 +155,7 @@
         </svg>
         <div>
           <h1>Terms and Conditions</h1>
-          <p class="sub">Nara · Last updated 19 September 2026</p>
+          <p class="sub">Nara · Last updated 21 September 2026</p>
         </div>
       </header>
 
@@ -206,8 +206,8 @@
           create users.
         </li>
         <li>
-          Admin manages users only and cannot approve or reject purchases or log
-          receipts.
+          Admin manages users only and cannot approve or reject purchases, log
+          receipts, or acknowledge over-budget variance.
         </li>
         <li>
           The product is English only. Amounts are MMK. Times are Myanmar time
@@ -219,8 +219,9 @@
         </li>
         <li>
           Reports and “within budget / over budget” labels are workflow aids, not
-          audit or tax output. Over budget returns the request to the Operation
-          Manager to start again; it is not a manual finance close.
+          audit or tax output. After a receipt that is over budget, Boss and
+          Finance Manager each acknowledge; the request closes only when both
+          have acknowledged. It is not a full restart to the Operation Manager.
         </li>
       </ul>
       <p>
@@ -260,29 +261,30 @@
           <tr>
             <td>Boss</td>
             <td>
-              Approve or reject at the Boss step, and create or manage users (same
-              user-admin as Admin)
+              Approve or reject at the Boss step; acknowledge over-budget variance
+              after a receipt; and create or manage users (same user-admin as Admin)
             </td>
           </tr>
           <tr>
             <td>Finance Manager</td>
             <td>
-              Approve or reject at the Finance step. Cannot manage users
+              Approve or reject at the Finance step, and acknowledge over-budget
+              variance after a receipt. Cannot manage users
             </td>
           </tr>
           <tr>
             <td>Purchasing</td>
             <td>
               After approval: log the purchase amount and receipt photos, or refuse
-              to buy if the approved budget is not enough (returns the request to
-              the Operation Manager)
+              to buy if the approved budget is not enough (especially a large gap —
+              returns the request to the Operation Manager)
             </td>
           </tr>
           <tr>
             <td>Admin</td>
             <td>
               Create and manage users only. Admin does not approve or reject
-              purchases and does not log receipts
+              purchases, log receipts, or acknowledge over-budget variance
             </td>
           </tr>
         </tbody>
@@ -294,18 +296,20 @@
 
       <h2>4. Approval workflow</h2>
       <p>
-        Every purchase request follows this path. Reject, Purchasing refuse, or
-        over-budget variance returns the request to the Operation Manager to edit
-        and resubmit; after resubmit it starts again at Boss review. Variance is
-        automatic. There is no separate manual-review close. Admin is not on this
+        Every purchase request follows this path. Reject or Purchasing refuse
+        returns the request to the Operation Manager to edit and resubmit; after
+        resubmit it starts again at Boss review. After Purchasing logs a receipt,
+        variance is automatic: within budget closes; over budget needs
+        acknowledgment from <strong>both</strong> Boss and Finance Manager (either
+        order) before close. Amount and receipts are kept. Admin is not on this
         path.
       </p>
       <div
         class="chart-wrap"
         role="img"
-        aria-label="Purchase approval workflow from Operation Manager submit through Boss, Finance Manager, Purchasing, variance, and Closed"
+        aria-label="Purchase approval workflow from Operation Manager submit through Boss, Finance Manager, Purchasing, variance, dual acknowledge, and Closed"
       >
-        <svg viewBox="0 0 640 1100" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 640 1180" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <style>
               .box {
@@ -397,35 +401,40 @@
           <text x="320" y="738" class="title">6. Variance check</text>
           <text x="320" y="756" class="edge">System: amount vs budget</text>
 
-          <text x="130" y="830" class="edge">Within budget</text>
+          <text x="120" y="830" class="edge">Within budget</text>
           <path
             class="line"
-            d="M220,780 C140,820 140,920 250,948"
+            d="M220,780 C120,860 120,1040 250,1078"
             marker-end="url(#arrow)"
           />
-          <text x="520" y="830" class="edge">Over budget</text>
-          <path
-            class="line"
-            d="M420,780 C560,820 580,100 490,75"
-            marker-end="url(#arrow)"
-          />
-          <text x="545" y="100" class="edge">Restart</text>
+          <text x="520" y="820" class="edge">Over budget</text>
+          <line class="line" x1="420" y1="780" x2="470" y2="848" marker-end="url(#arrow)" />
 
-          <rect class="box" x="190" y="958" width="260" height="48" rx="6" />
-          <text x="320" y="988" class="title">7. Closed</text>
+          <rect class="box" x="360" y="858" width="240" height="70" rx="6" />
+          <text x="480" y="886" class="title">7. Acknowledge</text>
+          <text x="480" y="906" class="edge">Boss and Finance Manager</text>
+          <text x="480" y="922" class="edge">(both required)</text>
+
+          <line class="line" x1="480" y1="928" x2="400" y2="1000" marker-end="url(#arrow)" />
+          <text x="500" y="970" class="edge">Both acknowledged</text>
+
+          <rect class="box" x="190" y="1058" width="260" height="48" rx="6" />
+          <text x="320" y="1088" class="title">8. Closed</text>
         </svg>
       </div>
       <p class="chart-caption">
         Operation Manager submits first. Boss, then Finance Manager. Purchasing
-        logs the receipt (or refuses). Variance is automatic: within budget closes;
-        over budget returns to the Operation Manager. Closed is the end of
-        approval, not a cash reconcile.
+        logs the receipt (or refuses if the budget is not enough). Variance is
+        automatic: within budget closes; over budget waits for Boss and Finance
+        Manager acknowledgments (status shows Variance review, Boss acknowledged,
+        Finance Manager acknowledged, then both). Closed is the end of approval,
+        not a cash reconcile.
       </p>
 
       <h2>5. What you submit</h2>
       <p>
         You are responsible for titles, outlets, amounts, notes, proposal photos,
-        and receipt photos you submit. Enter amounts in
+        receipt photos, and acknowledgment notes you submit. Enter amounts in
         <strong>Myanmar Kyat (MMK)</strong>. Times in Nara are shown in
         <strong>Myanmar time (Asia/Yangon)</strong>. The product language is
         <strong>English</strong>.
@@ -448,7 +457,7 @@
         <li>Name, email, role, account status, and a hashed password</li>
         <li>
           Purchase requests (including outlet), amounts, status history, notes,
-          and notifications
+          variance acknowledgments, and notifications
         </li>
         <li>Proposal photos, receipt photos, and optional profile pictures</li>
       </ul>
@@ -484,8 +493,9 @@
 
       <h2>8. No professional advice</h2>
       <p>
-        Approvals, variance labels (within budget / over budget), and reports are
-        workflow aids only. They are not legal, tax, accounting, or audit advice.
+        Approvals, variance labels (within budget / over budget), acknowledgments,
+        and reports are workflow aids only. They are not legal, tax, accounting, or
+        audit advice.
         <strong>Operation Manager</strong>, <strong>Boss</strong>,
         <strong>Finance Manager</strong>, and <strong>Purchasing</strong> — and
         the organization they act for — are responsible for real-world purchasing
