@@ -1,6 +1,6 @@
 # Purchase Approval
 
-Web app for a rigid purchase-approval workflow: an Operation Manager submits a budgeted request, a Boss and then a Finance Manager review it, Purchasing logs a receipt photo, and a variance check either auto-closes the request or sends it back to the Operation Manager to start again. There is no cash ledger or opening-balance dashboard.
+Web app for a rigid purchase-approval workflow: an Operation Manager submits a budgeted request, a Boss and then a Finance Manager review it, Purchasing logs a receipt photo, and a variance check either auto-closes within budget or keeps the request open for Boss and Finance Manager acknowledgment when over budget. There is no cash ledger or opening-balance dashboard.
 
 Product rules (roles, FSM, fields, English-only UI) live in [`PROJECT_SPEC.md`](./PROJECT_SPEC.md). A visual twin is [`PROJECT_SPEC.html`](./PROJECT_SPEC.html).
 
@@ -31,18 +31,19 @@ PostgreSQL 16 (Docker, host port 5434)
 ```text
 SUBMITTED → PENDING_BOSS → PENDING_FINANCE → APPROVED_READY
         → RECEIPT_LOGGED → VARIANCE_REVIEW → CLOSED
-                                      ↘ SUBMITTED (over budget)
+                                      ↘ (over budget) stay VARIANCE_REVIEW
+                                        until Boss + Finance acknowledge → CLOSED
 ```
 
-Reject from Boss or Finance, or an over-budget receipt, returns the request to `SUBMITTED` and notifies the Operation Manager in-app. There is no persisted `REJECTED` status.
+Reject from Boss or Finance, or Purchasing refuse, returns the request to `SUBMITTED` and notifies the Operation Manager in-app. Over-budget after a receipt does **not** restart — both Boss and Finance Manager must Acknowledge. There is no persisted `REJECTED` status.
 
 | Role | Who | Acts when |
 | --- | --- | --- |
 | `OPERATION_MANAGER` | Operation Manager | Own request in `SUBMITTED` (edit/submit) |
-| `BOSS` | Boss | `PENDING_BOSS` (approve/reject), plus the same user-admin as Admin |
-| `FINANCE_MANAGER` | Finance Manager | `PENDING_FINANCE` (approve/reject). Cannot manage users. |
-| `PURCHASING` | Purchasing | `APPROVED_READY` (receipt). Separate person from Operation Manager. |
-| `ADMIN` | Identity admin | Users only. Read-only on purchase requests. Never Approve/Reject/receipt. |
+| `BOSS` | Boss | `PENDING_BOSS` (approve/reject); over-budget `VARIANCE_REVIEW` Acknowledge; same user-admin as Admin |
+| `FINANCE_MANAGER` | Finance Manager | `PENDING_FINANCE` (approve/reject); over-budget `VARIANCE_REVIEW` Acknowledge. Cannot manage users. |
+| `PURCHASING` | Purchasing | `APPROVED_READY` (receipt or refuse). Separate person from Operation Manager. |
+| `ADMIN` | Identity admin | Users only. Read-only on purchase requests. Never Approve/Reject/receipt/Acknowledge. |
 
 There is no public register and no email invite. Admin or Boss create every user on `/users`. Local seed has the first Admin. Hosted first-Admin is deferred until deploy.
 

@@ -205,7 +205,7 @@ Error body (all failures):
 - Every non-public route returns 401 without a token and 403 for the wrong role
 - Invalid bodies return 422
 - Passwords are bcrypt-hashed; JWT is verified on protected routes
-- Purchasing receipt upload calls `checkVariance`; equal/under → `CLOSED`, over → `SUBMITTED` (keeps proposal photos)
+- Purchasing receipt upload calls `checkVariance`; equal/under → `CLOSED`, over → stay `VARIANCE_REVIEW` (keeps amount, receipts, proposal photos); Boss + Finance Acknowledge → `CLOSED`
 - Missing/non-image/oversized/0-or-over-5 receipts → 422; photos stored via `FILE_STORAGE` (`local` → `uploads/receipts/`; `supabase` → private bucket). Public JSON uses authenticated `GET .../receipts/:receiptId/file` only.
 - `GET :id` returns `events`; CSV export endpoints require auth and return `text/csv`
 - Error `message` strings are English only

@@ -8,7 +8,7 @@ Workflow (for UI copy and status filters only — the server owns transitions):
 2. Boss review → reject back to `SUBMITTED`, or `PENDING_FINANCE`
 3. Finance review → reject back to `SUBMITTED`, or `APPROVED_READY`
 4. Purchasing logs purchase + **1–5 receipt photos** (multipart, auto-compress), **or refuses** with a required note → `SUBMITTED`
-5. System variance: within budget → `CLOSED`; over budget → `SUBMITTED` (clear amount/receipts; keep proposal photos; Operation Manager revises)
+5. System variance: within budget → `CLOSED`; over budget → stay `VARIANCE_REVIEW` (keep amount/receipts); Boss and Finance Manager each Acknowledge → `CLOSED`
 
 ## Hooks
 

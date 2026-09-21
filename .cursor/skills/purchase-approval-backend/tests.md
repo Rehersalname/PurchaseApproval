@@ -120,7 +120,7 @@ Seed users: `OPERATION_MANAGER`, `BOSS`, `FINANCE_MANAGER`, `PURCHASING`. Happy 
 
 Also: Boss/Finance reject → `SUBMITTED`; wrong-status approve → 409; receipt without file or with a non-image → 422; missing `outletId` → 422. No ledger row on close.
 
-Proposal photos: empty POST → 422; Purchasing → 403; Operation Manager owner while `SUBMITTED` → 200; unauth GET file → 401; Boss GET file → 200; over-budget keeps `proposalPhotos` and clears receipts.
+Proposal photos: empty POST → 422; Purchasing → 403; Operation Manager owner while `SUBMITTED` → 200; unauth GET file → 401; Boss GET file → 200; over-budget keeps `proposalPhotos` and receipts.
 
 ## Rules
 

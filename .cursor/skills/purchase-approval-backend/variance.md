@@ -34,9 +34,9 @@ function toCents(value: number): number {
 ```
 
 **Within Budget:** `amount <= budgetAmount` (equality is within).  
-**Over Budget:** `amount > budgetAmount`. This only routes approval: within → `CLOSED`; over → `SUBMITTED` (Operation Manager revises and restarts). It does **not** post cash or a ledger. There is no Manager manual-close step.
+**Over Budget:** `amount > budgetAmount`. This only routes approval: within → `CLOSED`; over → stay `VARIANCE_REVIEW` (keep amount and receipts) until Boss and Finance Manager both Acknowledge → `CLOSED`. It does **not** post cash or a ledger. There is no Manager manual-close step and no Operation Manager restart for over-budget after receipt.
 
-The receipt **service** is the only caller. Do not duplicate `if (actual > budget)` in the service. On over-budget, clear `amount` and `Receipt` rows; **keep** `ProposalPhoto` rows.
+The receipt **service** is the only caller of `checkVariance`. Do not duplicate `if (actual > budget)` in the service. On over-budget, **keep** `amount` and `Receipt` rows; **keep** `ProposalPhoto` rows.
 
 ## Unit tests (`tests/unit/variance.test.ts`)
 
@@ -66,4 +66,4 @@ Do not treat these throws as HTTP; the service may wrap them as `422 VALIDATION_
 
 ## Integration (service)
 
-`tests/integration/purchase-flow.test.ts`: as `PURCHASING`, log a receipt under budget (multipart photo + `amount`) → status `CLOSED`; over budget → `SUBMITTED` with empty `receipts` and preserved `proposalPhotos` when present. Missing file or `text/plain` → 422. Assert both numeric cases, not by spying (optional spy is allowed but not required).
+`tests/integration/purchase-flow.test.ts`: as `PURCHASING`, log a receipt under budget (multipart photo + `amount`) → status `CLOSED`; over budget → stay `VARIANCE_REVIEW` with receipts kept and `proposalPhotos` preserved; Boss then Finance (or reverse) `POST .../variance-acknowledge` → `CLOSED`. Missing file or `text/plain` → 422. Assert both numeric cases, not by spying (optional spy is allowed but not required).

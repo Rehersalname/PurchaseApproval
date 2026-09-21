@@ -128,13 +128,14 @@ Server owns transitions via `src/domain/purchase-fsm.ts`. Do not trust a client-
 | Purchasing refuse | `APPROVED_READY` | `SUBMITTED` |
 | Purchasing log receipt | `APPROVED_READY` | variance result |
 | Variance within | via `RECEIPT_LOGGED` / `VARIANCE_REVIEW` | `CLOSED` |
-| Variance over | via `RECEIPT_LOGGED` / `VARIANCE_REVIEW` | `SUBMITTED` (clear amount + receipts; **keep** proposal photos) |
+| Variance over | via `RECEIPT_LOGGED` / `VARIANCE_REVIEW` | stay `VARIANCE_REVIEW` (keep amount + receipts) |
+| Boss / Finance variance ack | `VARIANCE_REVIEW` (over) | stay until both acked, then `CLOSED` |
 
 There is **no** `PENDING_MANAGER`, `MANUAL_REVIEW`, or `manual-review` endpoint.
 
 Purchasing `POST .../receipt` (multipart): persist one `amount` plus **1–5** photos (file field `receipt` repeated). 0 or >5 files → `422`. Store each file via `FILE_STORAGE` (`local` → `uploads/receipts/`; `supabase` → private bucket) with an unguessable filename. Persist a `Receipt` row (`sortOrder` 1–5). Public JSON `receipts[]` uses `/api/v1/purchase-requests/:id/receipts/:receiptId/file`.
 
-Operation Manager `POST .../proposal-photos` (multipart field `photo` 1–5): owner + `SUBMITTED` only. Replaces previous set. Same store as receipts. Public JSON `proposalPhotos[]`. Over-budget restart **keeps** them.
+Operation Manager `POST .../proposal-photos` (multipart field `photo` 1–5): owner + `SUBMITTED` only. Replaces previous set. Same store as receipts. Public JSON `proposalPhotos[]`. Kept through variance review and close.
 
 ```ts
 const result = checkVariance({
@@ -142,7 +143,7 @@ const result = checkVariance({
   amount: Number(amount),
 })
 // WITHIN_BUDGET → CLOSED
-// OVER_BUDGET → SUBMITTED (clear amount + receipts; keep proposal photos)
+// OVER_BUDGET → stay VARIANCE_REVIEW (keep amount + receipts; dual Acknowledge)
 ```
 
 Do not persist a typed URL. Do not put files in `public/`. Do not expose a public bucket URL. File GETs stream stored bytes to anyone who can read the request.

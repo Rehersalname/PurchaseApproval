@@ -33,11 +33,11 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
 | Topic | Follow the spec |
 | --- | --- |
 | Host | Independent Express 5 API in `backend/`. Prisma 7 + PostgreSQL (no SQLite for this product). Not Next.js Route Handlers. Not a monorepo workspace. Follow **backend-starter** layers (`createApp`, `tsx watch`, English i18n) plus this spec. |
-| Statuses | `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`. Reject or over-budget → `SUBMITTED`. No persisted `REJECTED`. |
-| Fields | `budgetAmount` / `amount` / `submitterId`. Not `estimatedBudget` / `actualCost` / `requesterId`. |
+| Statuses | `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_READY` → `RECEIPT_LOGGED` → `VARIANCE_REVIEW` → `CLOSED`. Reject or purchasing refuse → `SUBMITTED`. Over-budget stays in `VARIANCE_REVIEW` until Boss and Finance Manager both Acknowledge → `CLOSED`. No persisted `REJECTED`. |
+| Fields | `budgetAmount` / `amount` / `submitterId`. Not `estimatedBudget` / `actualCost` / `requesterId`. Also `varianceResult`, Boss/Finance variance ack timestamps and notes. |
 | FSM | `src/domain/purchase-fsm.ts`: `canTransition` / `applyTransition`. Services never assign `status` except through it. Illegal → `409` `ILLEGAL_TRANSITION`. |
-| Variance | Pure util (skill location or `src/domain/variance.ts`). Inputs `{ budgetAmount, amount }`. Cents: `Math.round(value * 100)`. Within → `CLOSED`; over → `SUBMITTED` (Operation Manager restart; clear amount and receipts). Persist `VARIANCE_REVIEW` as the audit state in the same receipt use-case. |
-| Close | Over-budget does not close. There is no `manual-review` endpoint. |
+| Variance | Pure util (skill location or `src/domain/variance.ts`). Inputs `{ budgetAmount, amount }`. Cents: `Math.round(value * 100)`. Within → `CLOSED`; over → stay `VARIANCE_REVIEW` (keep amount and receipts). Boss and Finance Manager `POST .../variance-acknowledge` `{ note }`; both → `CLOSED`. |
+| Close | Within-budget closes on receipt. Over-budget closes only after dual Acknowledge. There is no `manual-review` endpoint and no OM restart for over-budget after receipt. |
 | Read | Any authenticated user may **list and GET** requests. Mutations stay role- and owner-gated. |
 | Users | `ADMIN` **or** `BOSS` via `POST /users` — the **only** way to add accounts (any of the five roles). No `POST /auth/register`. No email invites. Cannot change own role, deactivate or delete self, or remove last active Admin by deactivating, deleting, or changing that Admin’s role (`409 LAST_ADMIN`). Users with purchase history cannot be deleted (`409 USER_HAS_HISTORY`). Deactivated login or JWT → `401 ACCOUNT_DISABLED`. Change own password: `POST /users/me/password`. Admin/Boss set another user’s password: `POST /users/:id/password` (not self). Hosted first-Admin is deferred; do not invent public register. |
 | Auth `/me` | Any authenticated role including `ADMIN`. JWT `{ sub, role }`. Ignore a client-supplied `role` on login. |

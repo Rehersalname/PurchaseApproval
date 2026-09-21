@@ -62,13 +62,13 @@ export interface MeResponse {
 
 | Status | Meaning |
 | --- | --- |
-| `SUBMITTED` | Draft or after reject / refuse / over-budget; Operation Manager may edit/submit |
-| `PENDING_BOSS` | Submitted; Boss queue |
-| `PENDING_FINANCE` | Boss approved; Finance queue |
-| `APPROVED_READY` | Finance approved; Purchasing receipt or refuse |
-| `RECEIPT_LOGGED` | Receipt stored; variance about to run |
-| `VARIANCE_REVIEW` | System variance step (audit) |
-| `CLOSED` | Done (within budget) |
+| `SUBMITTED` | Draft or after reject / refuse; Operation Manager may edit/submit |
+| `PENDING_BOSS` | Waiting on Boss |
+| `PENDING_FINANCE` | Waiting on Finance Manager |
+| `APPROVED_READY` | Waiting on Purchasing (receipt or refuse) |
+| `RECEIPT_LOGGED` | Brief system state during variance |
+| `VARIANCE_REVIEW` | Over-budget waiting on Boss and/or Finance Acknowledge (within closes immediately) |
+| `CLOSED` | Done (within budget, or over budget after dual Acknowledge) |
 
 ```ts
 export type PurchaseRequestStatus =
