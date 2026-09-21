@@ -138,7 +138,7 @@ Use this to try the app at $0. The API **sleeps after ~15 minutes idle** (next c
 4. Prisma enables **row-level security** on public tables with **no** `anon` policies. Do not turn RLS off to “fix” the Advisor email, and do not paste the `anon` key into the SPA.
 5. Copy:
    - **Settings → API:** Project URL → `SUPABASE_URL`
-   - **Settings → API:** `service_role` secret → `SUPABASE_SERVICE_ROLE_KEY` (server only, never the frontend)
+   - **Settings → API Keys → Legacy:** `service_role` JWT (starts with `eyJ`, not `sb_secret_` / not `anon`) → `SUPABASE_SERVICE_ROLE_KEY` (server only, never the frontend)
    - **Settings → Database:** URI (pooler, port **6543**, add `?sslmode=require` if missing) → `DATABASE_URL`
    - Same page, **direct** URI (port **5432**, `sslmode=require`) → `DIRECT_URL`
 

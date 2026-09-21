@@ -23,7 +23,7 @@ No new Render env vars or Supabase buckets. Redeploy API + web so `prisma migrat
 | Value | When | Bytes |
 | --- | --- | --- |
 | `local` (default) | Local, Jest, any machine without Supabase | `UPLOADS_DIR` / `AVATARS_DIR` (gitignored). Tests use temp dirs. |
-| `supabase` | Hosted demo / production | Private buckets. **`SUPABASE_SERVICE_ROLE_KEY` must be the legacy `service_role` JWT** (starts with `eyJ`) from Supabase → Settings → API Keys → **Legacy**. New `sb_secret_…` keys are rejected by Storage (needs an Authorization JWT). Also set `SUPABASE_URL`. Defaults buckets: `receipts`, `avatars`. API uses Node **22** (or `ws` transport) because supabase-js boots Realtime and needs a WebSocket. |
+| `supabase` | Hosted demo / production | Private buckets. **`SUPABASE_SERVICE_ROLE_KEY` must be the legacy `service_role` JWT** (starts with `eyJ`, payload `role: "service_role"`) from Supabase → Settings → API Keys → **Legacy**. Do **not** use `sb_secret_…` or the `anon` JWT — Storage then inserts as `anon` and returns `new row violates row-level security policy`. Also set `SUPABASE_URL`. Defaults buckets: `receipts`, `avatars`. API uses Node **22** (or `ws` transport) because supabase-js boots Realtime and needs a WebSocket. |
 
 Public JSON still exposes authenticated GET paths only:
 
@@ -42,7 +42,7 @@ Never persist a public bucket URL. Never put files under `public/`. Stream throu
 
 Enable TLS when `NODE_ENV=production`, the host is Supabase, or the URL has `sslmode=require`.
 
-Supabase still exposes PostgREST on the project URL with the public `anon` key. Enable **RLS on every public table and add no policies** for `anon` / `authenticated`. Prisma (table owner / superuser) bypasses RLS. Do **not** `FORCE ROW LEVEL SECURITY` and do **not** put the anon key in the SPA. Private Storage buckets stay private; photos still stream through the Express API.
+Supabase still exposes PostgREST on the project URL with the public `anon` key. Enable **RLS on every public table and add no policies** for `anon` / `authenticated`. Prisma (table owner / superuser) bypasses RLS. Do **not** `FORCE ROW LEVEL SECURITY` and do **not** put the anon key in the SPA. Private Storage buckets stay private; photos still stream through the Express API. Storage `storage.objects` RLS is separate — the API must call Storage with the **legacy service_role JWT** so uploads bypass that RLS.
 
 ## Render (`render.yaml` at repo root)
 

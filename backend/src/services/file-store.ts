@@ -42,25 +42,49 @@ function isNewSupabaseApiKey(key: string): boolean {
   return key.startsWith("sb_publishable_") || key.startsWith("sb_secret_")
 }
 
+function isLikelyJwt(key: string): boolean {
+  return key.startsWith("eyJ") && key.split(".").length === 3
+}
+
+/** Decode JWT payload without verifying — only for role hints. */
+function jwtRole(key: string): string | undefined {
+  if (!isLikelyJwt(key)) {
+    return undefined
+  }
+  try {
+    const payload = JSON.parse(Buffer.from(key.split(".")[1]!, "base64url").toString("utf8")) as {
+      role?: unknown
+    }
+    return typeof payload.role === "string" ? payload.role : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function withTimeoutSignal(init?: RequestInit): RequestInit {
   return { ...init, signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS) }
 }
 
 /**
- * Storage still requires an Authorization header. Legacy service_role JWTs
- * (eyJ…) work as Bearer. New sb_secret_ keys are not JWTs — do not put them
- * on Bearer (Invalid JWT). Prefer the legacy service_role JWT in
- * SUPABASE_SERVICE_ROLE_KEY until Storage fully supports sb_secret_.
+ * Storage RLS follows the Authorization header. Legacy service_role JWTs
+ * (eyJ…, role=service_role) bypass RLS. New sb_secret_ keys are not JWTs —
+ * stripping Bearer leaves the request as anon → "new row violates row-level
+ * security policy". Prefer the legacy service_role JWT in
+ * SUPABASE_SERVICE_ROLE_KEY.
  */
 function supabaseFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers)
   const key = env.SUPABASE_SERVICE_ROLE_KEY
-  if (key && isNewSupabaseApiKey(key)) {
+  if (key) {
     headers.set("apikey", key)
-    // Leave Authorization alone if the SDK set a real user JWT; never send sb_secret as Bearer.
-    const auth = headers.get("Authorization")
-    if (auth && auth.toLowerCase().startsWith("bearer sb_")) {
-      headers.delete("Authorization")
+    if (isNewSupabaseApiKey(key)) {
+      const auth = headers.get("Authorization")
+      if (auth && auth.toLowerCase().startsWith("bearer sb_")) {
+        headers.delete("Authorization")
+      }
+    } else if (isLikelyJwt(key)) {
+      // Force service_role context so Storage bypasses storage.objects RLS.
+      headers.set("Authorization", `Bearer ${key}`)
     }
   }
   return fetch(input, withTimeoutSignal({ ...init, headers }))
@@ -92,17 +116,24 @@ function storageErrorMessage(cause?: unknown): string {
   }
 }
 
+const LEGACY_SERVICE_ROLE_HINT =
+  "Set SUPABASE_SERVICE_ROLE_KEY to the legacy service_role JWT (starts with eyJ, role service_role) from Supabase → Settings → API Keys → Legacy. Do not use sb_secret_ or the anon key — Storage then hits RLS (\"new row violates row-level security policy\")."
+
 function storageUnavailable(cause?: unknown): HttpError {
   const message = storageErrorMessage(cause)
   console.error("File storage error:", message)
   const lower = message.toLowerCase()
-  const hint =
+  const key = env.SUPABASE_SERVICE_ROLE_KEY
+  const role = jwtRole(key)
+  const needsLegacyKey =
     lower.includes("jwt") ||
     lower.includes("authorization") ||
     lower.includes("apikey") ||
-    isNewSupabaseApiKey(env.SUPABASE_SERVICE_ROLE_KEY)
-      ? "Use the legacy service_role JWT (starts with eyJ) from Supabase → Settings → API Keys → Legacy as SUPABASE_SERVICE_ROLE_KEY. Storage does not accept sb_secret_ keys as Bearer tokens."
-      : message
+    lower.includes("row-level security") ||
+    lower.includes("rls") ||
+    isNewSupabaseApiKey(key) ||
+    (role !== undefined && role !== "service_role")
+  const hint = needsLegacyKey ? LEGACY_SERVICE_ROLE_HINT : message
   return new HttpError(503, "STORAGE_UNAVAILABLE", [{ path: "storage", msg: hint }])
 }
 
@@ -117,7 +148,13 @@ function supabase(): SupabaseClient {
   }
   if (isNewSupabaseApiKey(env.SUPABASE_SERVICE_ROLE_KEY) && !supabaseClient) {
     console.warn(
-      "SUPABASE_SERVICE_ROLE_KEY looks like sb_secret_. Prefer the legacy service_role JWT (eyJ…) for Storage uploads.",
+      "SUPABASE_SERVICE_ROLE_KEY looks like sb_secret_. Storage uploads need the legacy service_role JWT (eyJ…).",
+    )
+  }
+  const role = jwtRole(env.SUPABASE_SERVICE_ROLE_KEY)
+  if (role && role !== "service_role" && !supabaseClient) {
+    console.warn(
+      `SUPABASE_SERVICE_ROLE_KEY JWT role is "${role}", expected "service_role". Anon/authenticated keys hit Storage RLS.`,
     )
   }
   if (!supabaseClient) {
