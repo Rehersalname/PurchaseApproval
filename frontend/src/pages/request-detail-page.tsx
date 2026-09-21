@@ -349,7 +349,9 @@ export function RequestDetailPage() {
                         }
                       }}
                       onSubmitRequest={(values, files) => saveThenSubmit(values, files)}
-                      onWithdraw={() => withdrawMutation.mutateAsync()}
+                      onWithdraw={async () => {
+                        await withdrawMutation.mutateAsync()
+                      }}
                     />
                   ) : null}
                   {request.status === "PENDING_BOSS" ? (
