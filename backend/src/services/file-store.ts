@@ -37,8 +37,27 @@ let bucketsReady: Promise<void> | undefined
 
 const STORAGE_TIMEOUT_MS = 15_000
 
+function isNewSupabaseApiKey(key: string): boolean {
+  return key.startsWith("sb_publishable_") || key.startsWith("sb_secret_")
+}
+
 function withTimeoutSignal(init?: RequestInit): RequestInit {
   return { ...init, signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS) }
+}
+
+/**
+ * New Supabase secret/publishable keys are not JWTs. supabase-js still may attach
+ * them as Authorization: Bearer, which Storage rejects with Invalid JWT.
+ * Keep them on the apikey header only.
+ */
+function supabaseFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers)
+  const key = env.SUPABASE_SERVICE_ROLE_KEY
+  if (key && isNewSupabaseApiKey(key)) {
+    headers.set("apikey", key)
+    headers.delete("Authorization")
+  }
+  return fetch(input, withTimeoutSignal({ ...init, headers }))
 }
 
 function storageErrorMessage(cause?: unknown): string {
@@ -85,7 +104,7 @@ function supabase(): SupabaseClient {
     supabaseClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: {
-        fetch: (input, init) => fetch(input, withTimeoutSignal(init)),
+        fetch: supabaseFetch,
       },
     })
   }

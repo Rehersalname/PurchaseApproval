@@ -23,7 +23,7 @@ No new Render env vars or Supabase buckets. Redeploy API + web so `prisma migrat
 | Value | When | Bytes |
 | --- | --- | --- |
 | `local` (default) | Local, Jest, any machine without Supabase | `UPLOADS_DIR` / `AVATARS_DIR` (gitignored). Tests use temp dirs. |
-| `supabase` | Hosted demo / production | Private buckets. Need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` on the **API only**. Defaults: `receipts`, `avatars`. Proposal photos use the same private `receipts` bucket as receipt images (unguessable object names). On boot (and on upload if missing), the API creates those private buckets when absent — still create them by hand in Supabase if the service role cannot manage Storage. |
+| `supabase` | Hosted demo / production | Private buckets. Need `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` on the **API only** (legacy `service_role` JWT **or** new `sb_secret_…` key). Defaults: `receipts`, `avatars`. Proposal photos use the same private `receipts` bucket. On boot/upload the API creates missing private buckets when the secret key can manage Storage. New `sb_secret_` keys must not be sent as Bearer JWTs — `file-store` strips that. |
 
 Public JSON still exposes authenticated GET paths only:
 
@@ -37,8 +37,8 @@ Never persist a public bucket URL. Never put files under `public/`. Stream throu
 
 | Env | Use |
 | --- | --- |
-| `DATABASE_URL` | App + Prisma Client. Local Docker, or Supabase **pooler** `:6543`. |
-| `DIRECT_URL` | `prisma migrate deploy` against Supabase **direct** `:5432`. Required when `NODE_ENV=production`. Fallback to `DATABASE_URL` locally. |
+| `DATABASE_URL` | App + Prisma Client. Local Docker, or Supabase **transaction pooler** `:6543` (add `?pgbouncer=true` if Prisma warns). |
+| `DIRECT_URL` | `prisma migrate deploy`. Prefer Supabase **direct** `db.<ref>.supabase.co:5432`, or session pooler `:5432` if the host is IPv4-only. Do **not** set both env vars to the exact same string when one should be transaction pooler and the other direct/session. |
 
 Enable TLS when `NODE_ENV=production`, the host is Supabase, or the URL has `sslmode=require`.
 
