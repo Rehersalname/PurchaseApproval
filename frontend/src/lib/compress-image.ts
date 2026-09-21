@@ -8,11 +8,18 @@ export async function compressImageFile(
   tooLargeMessage: string,
 ): Promise<File> {
   try {
-    return await imageCompression(file, {
+    const compressed = await imageCompression(file, {
       maxSizeMB: options.maxSizeMB,
       maxWidthOrHeight: options.maxWidthOrHeight,
       useWebWorker: true,
       fileType: "image/jpeg",
+    })
+    if (compressed.type === "image/jpeg") {
+      return compressed
+    }
+    return new File([compressed], compressed.name || file.name, {
+      type: "image/jpeg",
+      lastModified: compressed.lastModified,
     })
   } catch {
     if (file.size > MAX_UPLOAD_BYTES) {

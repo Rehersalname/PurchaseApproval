@@ -40,9 +40,18 @@ function withTimeoutSignal(init?: RequestInit): RequestInit {
   return { ...init, signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS) }
 }
 
+function storageUnavailable(cause?: unknown): HttpError {
+  if (cause instanceof Error && cause.message) {
+    console.error("File storage error:", cause.message)
+  } else if (cause) {
+    console.error("File storage error:", cause)
+  }
+  return new HttpError(503, "STORAGE_UNAVAILABLE")
+}
+
 function supabase(): SupabaseClient {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error("Supabase storage is not configured")
+    throw storageUnavailable("Supabase storage is not configured")
   }
   if (!supabaseClient) {
     supabaseClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
@@ -59,29 +68,50 @@ export async function saveStoredFile(
   kind: FileKind,
   file: Express.Multer.File,
 ): Promise<string> {
+  if (!file.buffer || file.buffer.length === 0) {
+    throw new HttpError(422, "VALIDATION_ERROR")
+  }
   const storedName = newStoredName(file)
   if (env.FILE_STORAGE === "supabase") {
-    const { error } = await supabase().storage.from(bucket(kind)).upload(storedName, file.buffer, {
-      contentType: file.mimetype,
-      upsert: false,
-    })
-    if (error) {
-      throw new Error(error.message)
+    try {
+      const { error } = await supabase().storage.from(bucket(kind)).upload(storedName, file.buffer, {
+        contentType: file.mimetype,
+        upsert: false,
+      })
+      if (error) {
+        throw storageUnavailable(error)
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        throw error
+      }
+      throw storageUnavailable(error)
     }
     return storedName
   }
-  const dir = localDir(kind)
-  await mkdir(dir, { recursive: true })
-  await writeFile(localPath(kind, storedName), file.buffer)
+  try {
+    const dir = localDir(kind)
+    await mkdir(dir, { recursive: true })
+    await writeFile(localPath(kind, storedName), file.buffer)
+  } catch (error) {
+    throw storageUnavailable(error)
+  }
   return storedName
 }
 
 export async function deleteStoredFile(kind: FileKind, storedName: string): Promise<void> {
   const name = path.basename(storedName)
   if (env.FILE_STORAGE === "supabase") {
-    const { error } = await supabase().storage.from(bucket(kind)).remove([name])
-    if (error) {
-      throw new Error(error.message)
+    try {
+      const { error } = await supabase().storage.from(bucket(kind)).remove([name])
+      if (error) {
+        throw storageUnavailable(error)
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        throw error
+      }
+      throw storageUnavailable(error)
     }
     return
   }
@@ -91,7 +121,7 @@ export async function deleteStoredFile(kind: FileKind, storedName: string): Prom
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return
     }
-    throw error
+    throw storageUnavailable(error)
   }
 }
 

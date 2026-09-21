@@ -268,6 +268,8 @@ function RequestFields({ form }: { form: PurchaseForm }) {
   const outletsQuery = useQuery({
     queryKey: queryKeys.outlets.all,
     queryFn: () => api.get<OutletListResponse>("/api/v1/outlets"),
+    staleTime: 0,
+    refetchOnMount: "always",
   })
   const outlets = outletsQuery.data?.items ?? []
 

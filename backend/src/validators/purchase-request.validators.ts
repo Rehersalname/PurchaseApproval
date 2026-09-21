@@ -1,10 +1,9 @@
 import type { Request } from "express"
 import { body, param, query } from "express-validator"
-import { imageMatchesDeclaredMime } from "../utils/image-bytes"
+import { detectImageMime } from "../utils/image-bytes"
 import { HttpError } from "../utils/http-error"
 import { pageQueryValidators } from "./pagination.validators"
 
-const RECEIPT_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024
 
 export const createPurchaseRequestValidators = [
@@ -133,7 +132,8 @@ function imageFilesValidator(field: "receipt" | "photo") {
       return
     }
     for (const file of files) {
-      if (!RECEIPT_MIME_TYPES.includes(file.mimetype) || !imageMatchesDeclaredMime(file)) {
+      const detected = file.buffer ? detectImageMime(file.buffer) : null
+      if (!detected) {
         next(
           new HttpError(422, "VALIDATION_ERROR", [
             { path: field, msg: req.t(copy.type) },
@@ -141,6 +141,8 @@ function imageFilesValidator(field: "receipt" | "photo") {
         )
         return
       }
+      // Prefer magic-byte MIME; browsers sometimes send image/jpg or an empty type.
+      file.mimetype = detected
       if (file.size > MAX_RECEIPT_BYTES) {
         next(
           new HttpError(422, "VALIDATION_ERROR", [

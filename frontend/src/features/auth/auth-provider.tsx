@@ -9,7 +9,7 @@ import {
 import type { ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "@/features/queues/query-keys"
-import { api, ApiError } from "@/lib/api-client"
+import { api, ApiError, AUTH_LOGOUT_EVENT } from "@/lib/api-client"
 import { clearAccessToken, getAccessToken, setAccessToken } from "@/lib/auth-storage"
 import type { AuthResponse, LoginRequest, MeResponse, User } from "@/types/api"
 
@@ -64,8 +64,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     void boot()
+
+    function onForcedLogout() {
+      setUserState(null)
+      void queryClient.clear()
+    }
+    window.addEventListener(AUTH_LOGOUT_EVENT, onForcedLogout)
+
     return () => {
       cancelled = true
+      window.removeEventListener(AUTH_LOGOUT_EVENT, onForcedLogout)
     }
   }, [queryClient])
 

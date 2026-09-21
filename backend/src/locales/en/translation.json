@@ -13,6 +13,7 @@
     "NOT_FOUND": "Not found",
     "BAD_REQUEST": "Bad request",
     "INTERNAL_ERROR": "Internal server error",
+    "STORAGE_UNAVAILABLE": "Photo storage is temporarily unavailable. Try again.",
     "CONFLICT": "Conflict",
     "EXPORT_TOO_LARGE": "This export has too many rows. Narrow the date range and try again",
     "PERIOD_TOO_LONG": "Choose a period of 366 days or less"

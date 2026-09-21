@@ -13,9 +13,9 @@ export function createApp() {
     app.set("trust proxy", 1)
   }
   app.use(helmet())
+  app.use(cors({ origin: env.CORS_ORIGIN }))
   app.use(i18nMiddleware)
   app.use(express.json())
-  app.use(cors({ origin: env.CORS_ORIGIN }))
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" })
   })

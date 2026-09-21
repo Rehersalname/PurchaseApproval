@@ -1,4 +1,4 @@
-import { getAccessToken } from "@/lib/auth-storage"
+import { clearAccessToken, getAccessToken } from "@/lib/auth-storage"
 import { getApiBaseUrl } from "@/lib/env"
 import type { ApiErrorBody } from "@/types/api"
 
@@ -14,6 +14,8 @@ export class ApiError extends Error {
   }
 }
 
+export const AUTH_LOGOUT_EVENT = "nara:auth-logout"
+
 function isFormData(body: BodyInit | null | undefined): body is FormData {
   return typeof FormData !== "undefined" && body instanceof FormData
 }
@@ -28,6 +30,19 @@ async function parseError(response: Response): Promise<ApiError> {
     )
   } catch {
     return new ApiError(response.status, response.statusText)
+  }
+}
+
+function clearSessionOnUnauthorized(path: string, status: number) {
+  if (status !== 401) {
+    return
+  }
+  if (path.includes("/api/v1/auth/login")) {
+    return
+  }
+  clearAccessToken()
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT))
   }
 }
 
@@ -48,6 +63,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
 
   if (!response.ok) {
+    clearSessionOnUnauthorized(path, response.status)
     throw await parseError(response)
   }
 
@@ -101,6 +117,7 @@ export const api = {
     })
 
     if (!response.ok) {
+      clearSessionOnUnauthorized(path, response.status)
       throw await parseError(response)
     }
 
