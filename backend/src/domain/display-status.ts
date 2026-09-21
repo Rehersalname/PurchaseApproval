@@ -1,6 +1,8 @@
 export type VarianceResultValue = "WITHIN_BUDGET" | "OVER_BUDGET" | null | undefined
 
 export type DisplayStatusCode =
+  | "DRAFT"
+  | "NEEDS_REVISE"
   | "SUBMITTED"
   | "PENDING_BOSS"
   | "PENDING_FINANCE"
@@ -17,7 +19,13 @@ export function displayStatus(input: {
   varianceResult?: VarianceResultValue
   bossVarianceAcknowledgedAt?: Date | string | null
   financeVarianceAcknowledgedAt?: Date | string | null
+  /** Event names in chronological order. Used when status is SUBMITTED. */
+  events?: { event: string }[]
 }): DisplayStatusCode {
+  if (input.status === "SUBMITTED") {
+    const names = (input.events ?? []).map((item) => item.event)
+    return names.includes("SUBMIT") ? "NEEDS_REVISE" : "DRAFT"
+  }
   if (input.status !== "VARIANCE_REVIEW" || input.varianceResult !== "OVER_BUDGET") {
     return input.status as DisplayStatusCode
   }

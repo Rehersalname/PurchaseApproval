@@ -32,6 +32,23 @@ describe("displayStatus", () => {
     ).toBe("BOSS_AND_FINANCE_ACKNOWLEDGED")
   })
 
+  it("maps SUBMITTED to Draft or Needs revise from events", () => {
+    expect(displayStatus({ status: "SUBMITTED" })).toBe("DRAFT")
+    expect(displayStatus({ status: "SUBMITTED", events: [] })).toBe("DRAFT")
+    expect(
+      displayStatus({
+        status: "SUBMITTED",
+        events: [{ event: "SUBMIT" }, { event: "BOSS_REJECT" }],
+      }),
+    ).toBe("NEEDS_REVISE")
+    expect(
+      displayStatus({
+        status: "SUBMITTED",
+        events: [{ event: "SUBMIT" }, { event: "PURCHASING_REFUSE" }],
+      }),
+    ).toBe("NEEDS_REVISE")
+  })
+
   it("passes through other statuses", () => {
     expect(displayStatus({ status: "CLOSED", varianceResult: "OVER_BUDGET" })).toBe(
       "CLOSED",

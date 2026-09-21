@@ -106,7 +106,7 @@ Statuses: `SUBMITTED` → `PENDING_BOSS` → `PENDING_FINANCE` → `APPROVED_REA
 
 Mutations (except GET) return `{ purchaseRequest }`. Closing a request does not post a ledger row.
 
-`purchaseRequest` fields: `id`, `submitterId`, `submitterName`, `outletId`, `outletName`, `title`, `description`, `budgetAmount`, `amount` (null until receipt), `currency`, `receipts`, `proposalPhotos`, `status`, `reviewerNote`, `createdAt`, `updatedAt`, `closedAt`.
+`purchaseRequest` fields: `id`, `submitterId`, `submitterName`, `outletId`, `outletName`, `title`, `description`, `budgetAmount`, `amount` (null until receipt), `currency`, `receipts`, `proposalPhotos`, `status`, `displayStatus`, `reviewerNote`, `createdAt`, `updatedAt`, `closedAt`. While `status` is `SUBMITTED`, `displayStatus` is `DRAFT` (never submitted) or `NEEDS_REVISE` (after reject/refuse). Over-budget variance also uses acknowledgment display codes.
 
 `receipts[]`: `{ id, url, mimeType, downloadName, sortOrder }` (`url` is `/api/v1/purchase-requests/:id/receipts/:receiptId/file`). Empty until Purchasing logs. `downloadName` is a safe ASCII title slug + `_001`…`_005` (or `receipt_<requestId>_001.jpg` when the title has no Latin letters). Device filenames are not returned.
 

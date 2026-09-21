@@ -127,7 +127,9 @@
     "emptyNotifications": "No notifications."
   },
   "status": {
-    "SUBMITTED": "Submitted",
+    "DRAFT": "Draft",
+    "NEEDS_REVISE": "Needs revise",
+    "SUBMITTED": "Draft / Needs revise",
     "PENDING_BOSS": "Pending Boss",
     "PENDING_FINANCE": "Pending Finance",
     "APPROVED_READY": "Ready to buy",
@@ -150,7 +152,7 @@
     "title": "Requests",
     "description": "Every purchase request. Filters change the list; they do not hide records you are not allowed to open.",
     "newTitle": "New request",
-    "newDescription": "Choose the shop this purchase is for, attach optional photos, then save a draft in Submitted or submit it to the Boss.",
+    "newDescription": "Choose the shop this purchase is for, attach optional photos, then save a draft or submit it to the Boss.",
     "detailTitle": "Request",
     "history": "History",
     "filters": "Filters",

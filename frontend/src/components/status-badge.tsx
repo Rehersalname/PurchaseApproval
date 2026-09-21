@@ -3,6 +3,8 @@ import { cn } from "@/lib/utils"
 import type { DisplayStatusCode, PurchaseRequest, PurchaseRequestStatus } from "@/types/api"
 
 const STATUS_CLASS: Record<DisplayStatusCode, string> = {
+  DRAFT: "bg-muted text-muted-foreground",
+  NEEDS_REVISE: "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100",
   SUBMITTED: "bg-muted text-muted-foreground",
   PENDING_BOSS: "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100",
   PENDING_FINANCE: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-100",

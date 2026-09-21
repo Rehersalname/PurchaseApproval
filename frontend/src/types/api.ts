@@ -53,6 +53,8 @@ export type PurchaseRequestStatus =
 
 export type DisplayStatusCode =
   | PurchaseRequestStatus
+  | "DRAFT"
+  | "NEEDS_REVISE"
   | "BOSS_ACKNOWLEDGED"
   | "FINANCE_ACKNOWLEDGED"
   | "BOSS_AND_FINANCE_ACKNOWLEDGED"

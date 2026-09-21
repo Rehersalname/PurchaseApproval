@@ -154,7 +154,16 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 
 `ADMIN` is never a concerned actor. They may open any request (read-only).
 
-**Display Status** (list, detail, reports) while persisted `status` is `VARIANCE_REVIEW` and the outcome is over budget:
+**Display Status** (list, detail, reports) while persisted `status` is `SUBMITTED`:
+
+| History | Display Status |
+| --- | --- |
+| No `SUBMIT` event yet (draft) | **Draft** |
+| After Boss/Finance reject or Purchasing refuse (back in `SUBMITTED`) | **Needs revise** |
+
+Do not show plain **Submitted** as the live badge for `SUBMITTED`.
+
+**Display Status** while persisted `status` is `VARIANCE_REVIEW` and the outcome is over budget:
 
 | Boss ack | Finance ack | Display Status |
 | --- | --- | --- |
@@ -228,7 +237,7 @@ When `CLOSED` after over-budget dual ack, Status shows **Closed** (over-budget v
 
 ### FR-10 Snapshot report (Phase 5)
 
-- `/reports` lists **every open request** plus `CLOSED` requests whose `closedAt` falls in the period. Title is a link to the request. Columns: Date (`createdAt`, Yangon date and time), Description (title), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Each JSON item includes `createdAt`. Actor cells come from the **last `SUBMIT` cycle** (`src/domain/report-snapshot.ts`): Operation Manager `DRAFT` / `SUBMITTED` / `REVISE`; Boss and Finance `null` / `PENDING` / `APPROVED` / `REJECTED`; Purchasing `null` / `PENDING` / `LOGGED` / `REFUSED`. UI shows `—` for `null`. Purchasing `PENDING` displays as **Buy**. Example: Finance reject → OM Revise, Boss Approved, Finance Reject, Purchasing —, Status Submitted.
+- `/reports` lists **every open request** plus `CLOSED` requests whose `closedAt` falls in the period. Title is a link to the request. Columns: Date (`createdAt`, Yangon date and time), Description (title), Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. Each JSON item includes `createdAt`. Actor cells come from the **last `SUBMIT` cycle** (`src/domain/report-snapshot.ts`): Operation Manager `DRAFT` / `SUBMITTED` / `REVISE`; Boss and Finance `null` / `PENDING` / `APPROVED` / `REJECTED`; Purchasing `null` / `PENDING` / `LOGGED` / `REFUSED`. UI shows `—` for `null`. Purchasing `PENDING` displays as **Buy**. Example: Finance reject → OM Revise, Boss Approved, Finance Reject, Purchasing —, Status **Needs revise**.
 - Cards: closed count (period), ongoing count (not `CLOSED`, now), over-budget closes, within-budget closes. Over-budget closes count `CLOSED` rows in the period whose variance was over budget (dual-ack path). Any authenticated role may read and export CSV. `GET /api/v1/reports` **requires** `from` and `to` (ISO). Max span **366 days**; longer → `422 PERIOD_TOO_LONG`. If snapshot rows exceed **5000** → `422 EXPORT_TOO_LARGE` (same for the JSON report and both CSVs). Under the cap, return every snapshot row (no report-table pagination). `{ items, totals }` (`totals` includes `count` = closed in period, `ongoingCount`, `overBudgetCount`, `withinBudgetCount`, `totalActual`, `totalBudget`). The UI default period is the current Myanmar-time month through now.
 
 ### FR-11 FSM engine

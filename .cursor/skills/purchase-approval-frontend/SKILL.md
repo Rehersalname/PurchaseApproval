@@ -166,7 +166,7 @@ Empty shell: `AppLayout` = `Header` + `<main>{children}</main>`. No sidebar, no 
 | `/reports` | Snapshot report. Title opens the request. Columns: Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. | authenticated |
 | `/users` | Users | `ADMIN` or `BOSS` |
 
-Header: app name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, current-user avatar, Login or Logout. No Register. The five roles are locked. Responsive: row on `md+`, stacked/wrapped on small screens. Requests list: Status + From / To (created). Queue API paths exist for role filters; they are not header links.
+Header: app name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, current-user avatar, Login or Logout. No Register. The five roles are locked. Responsive: row on `md+`, stacked/wrapped on small screens. Requests list: Status + From / To (created); no Submitter column. Queue API paths exist for role filters; they are not header links.
 
 Home / Profile / Settings are real product pages (not empty chrome). Profile: name, email, role, own photo (click to enlarge). Settings: theme, change password (Yes/No first), display facts. Requests, detail, reports, and users are the data-heavy surfaces.
 

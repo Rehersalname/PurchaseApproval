@@ -34,6 +34,7 @@ describe("ReportsPage", () => {
                 outletName: "Main Shop",
                 submitterName: buyerUser.name,
                 status: "SUBMITTED",
+                displayStatus: "NEEDS_REVISE",
                 operationManager: "REVISE",
                 boss: "APPROVED",
                 finance: "REJECTED",
@@ -75,6 +76,6 @@ describe("ReportsPage", () => {
     expect(screen.getByText("Approved")).toBeInTheDocument()
     expect(screen.getByText("Reject")).toBeInTheDocument()
     expect(screen.getByText("—")).toBeInTheDocument()
-    expect(screen.getByText("Submitted")).toBeInTheDocument()
+    expect(screen.getByText("Needs revise")).toBeInTheDocument()
   })
 })

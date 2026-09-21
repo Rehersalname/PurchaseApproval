@@ -48,6 +48,10 @@ const requestInclude = {
   outlet: { select: { id: true, name: true } },
   receipts: { orderBy: { sortOrder: "asc" as const } },
   proposalPhotos: { orderBy: { sortOrder: "asc" as const } },
+  events: {
+    orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
+    select: { event: true },
+  },
 }
 
 type RequestWithSubmitter = PurchaseRequest & {
@@ -55,6 +59,7 @@ type RequestWithSubmitter = PurchaseRequest & {
   outlet: { id: string; name: string }
   receipts: ReceiptRow[]
   proposalPhotos: ReceiptRow[]
+  events: { event: string }[]
 }
 
 type EventWithActor = {
@@ -143,6 +148,7 @@ function toPublicPurchaseRequest(
       varianceResult: row.varianceResult,
       bossVarianceAcknowledgedAt: row.bossVarianceAcknowledgedAt,
       financeVarianceAcknowledgedAt: row.financeVarianceAcknowledgedAt,
+      events: events ?? row.events,
     }),
     varianceResult: row.varianceResult,
     bossVarianceAcknowledgedAt: row.bossVarianceAcknowledgedAt
@@ -422,7 +428,7 @@ export async function exportPurchaseRequestsCsv(filters: PurchaseRequestFilters)
     items.map((item) => [
       item.id,
       item.title,
-      item.status,
+      item.displayStatus,
       item.submitterName,
       item.outletName,
       item.budgetAmount,

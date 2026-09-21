@@ -60,6 +60,7 @@ export async function getReports(from: string, to: string) {
         varianceResult: request.varianceResult,
         bossVarianceAcknowledgedAt: request.bossVarianceAcknowledgedAt,
         financeVarianceAcknowledgedAt: request.financeVarianceAcknowledgedAt,
+        events: request.events,
       }),
       operationManager: snapshot.operationManager,
       boss: snapshot.boss,
