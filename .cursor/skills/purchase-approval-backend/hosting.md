@@ -23,7 +23,7 @@ No new Render env vars or Supabase buckets. Redeploy API + web so `prisma migrat
 | Value | When | Bytes |
 | --- | --- | --- |
 | `local` (default) | Local, Jest, any machine without Supabase | `UPLOADS_DIR` / `AVATARS_DIR` (gitignored). Tests use temp dirs. |
-| `supabase` | Hosted demo / production | Private buckets. **`SUPABASE_SERVICE_ROLE_KEY` must be the legacy `service_role` JWT** (starts with `eyJ`) from Supabase → Settings → API Keys → **Legacy**. New `sb_secret_…` keys are rejected by Storage (needs an Authorization JWT). Also set `SUPABASE_URL`. Defaults buckets: `receipts`, `avatars`. |
+| `supabase` | Hosted demo / production | Private buckets. **`SUPABASE_SERVICE_ROLE_KEY` must be the legacy `service_role` JWT** (starts with `eyJ`) from Supabase → Settings → API Keys → **Legacy**. New `sb_secret_…` keys are rejected by Storage (needs an Authorization JWT). Also set `SUPABASE_URL`. Defaults buckets: `receipts`, `avatars`. API uses Node **22** (or `ws` transport) because supabase-js boots Realtime and needs a WebSocket. |
 
 Public JSON still exposes authenticated GET paths only:
 

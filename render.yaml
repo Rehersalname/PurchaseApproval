@@ -13,6 +13,8 @@ services:
     startCommand: npx prisma migrate deploy && npm start
     healthCheckPath: /health
     envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
       - key: NODE_ENV
         value: production
       - key: FILE_STORAGE

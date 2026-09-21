@@ -4,6 +4,7 @@ import { mkdir, unlink, writeFile } from "fs/promises"
 import path from "path"
 import { Readable } from "stream"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
+import WebSocket from "ws"
 import { env } from "../config/env"
 import { HttpError } from "../utils/http-error"
 
@@ -120,10 +121,15 @@ function supabase(): SupabaseClient {
     )
   }
   if (!supabaseClient) {
+    // supabase-js always boots Realtime; Node < 22 has no global WebSocket.
     supabaseClient = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: {
         fetch: supabaseFetch,
+      },
+      realtime: {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- ws vs DOM WebSocket typings
+        transport: WebSocket as any,
       },
     })
   }
