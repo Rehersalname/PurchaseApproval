@@ -12,9 +12,14 @@ Product lock (`PROJECT_SPEC.md` §12.4 / NFR-15). Do not invent Firebase, public
 
 The $7 step does **not** move files onto Render disk. It does **not** replace Supabase Postgres.
 
-## Redeploy note (variance dual-ack, 2026-09-21)
+## Redeploy note (variance dual-ack + withdraw, 2026-09-21)
 
-No new Render env vars or Supabase buckets. Redeploy API + web so `prisma migrate deploy` applies `20260921120000_variance_dual_ack` (adds `varianceResult` + Boss/Finance ack columns). Existing private `receipts` / `avatars` buckets stay.
+No new Render env vars or Supabase buckets. Redeploy **API** (runs `prisma migrate deploy`) + **web** after these migrations:
+
+- `20260921120000_variance_dual_ack` — `varianceResult` + Boss/Finance ack columns
+- `20260921180000_withdrawn_status` — `WITHDRAWN` enum
+
+Existing private `receipts` / `avatars` buckets stay. Demo branch in use: `cursor/api-doc` (keep Render services on that branch, or merge to `main` before switching).
 
 ## `FILE_STORAGE`
 
