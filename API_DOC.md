@@ -40,7 +40,7 @@ Wrong or missing token → **401**. Authenticated but wrong role → **403**. Il
 
 ### Health
 
-`GET /health` → `200` `{ "status": "ok" }` (no auth).
+`GET /health` → no auth. Runs `SELECT 1` against Postgres. `200` `{ "status": "ok" }` when reachable; `503` `{ "status": "unavailable" }` when not.
 
 ---
 

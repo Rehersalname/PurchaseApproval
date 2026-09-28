@@ -10,7 +10,7 @@
 2. `express.json()` (JSON routes only; multer reads multipart on receipt / proposal-photo / avatar routes)
 3. `cors({ origin: env.CORS_ORIGIN })`
 4. Production: `trust proxy` so login rate-limit sees the real client IP
-5. `GET /health` → `{ status: "ok" }`
+5. `GET /health` → async; `SELECT 1` via Prisma; `{ status: "ok" }` (200) or `{ status: "unavailable" }` (503)
 6. `app.use("/api/v1", v1Router)` — `POST /auth/login` is rate-limited (20 / 15 min; looser in test)
 7. `notFound` (404 `NOT_FOUND`)
 8. `errorHandler` (4-arg)

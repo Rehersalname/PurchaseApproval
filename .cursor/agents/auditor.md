@@ -54,7 +54,7 @@ Treat as **accepted / spec-intended** (do not file as findings unless the code v
 - `FILE_STORAGE=supabase` with a **private** bucket + API service role is the hosted file store. Local/tests stay `FILE_STORAGE=local`.
 - No Render persistent disk. Do not recommend buying disk or putting files on ephemeral web-service disk.
 - Public JSON keeps authenticated GET file paths. Do not recommend public buckets or CDN object URLs.
-- Supabase Free Postgres may pause after idle; that is a demo residual, not a missing PITR feature request unless asked.
+- Supabase Free Postgres may pause after idle; weekly GitHub Action `keep-hosted-demo-awake` GETs hosted `/health` (`SELECT 1`) to reduce that risk. Do not file “missing keep-alive” or demand frequent pings (burns Render Free hours). Not a missing PITR feature request unless asked.
 - v1 is approval only: no cash / cash-equivalent accounts, opening balances, or ledger. Reports of open + `CLOSED`/`WITHDRAWN` in period remaining readable by any authenticated role is intended. OM withdraw (Needs revise → `WITHDRAWN`) is soft terminate with history kept — not a hard delete.
 - Hosted first-Admin bootstrap is **deferred until deploy**. Local seed already creates `admin@local.test`. Do not file “no production Admin bootstrap” as a finding, and do not recommend public register to solve it.
 

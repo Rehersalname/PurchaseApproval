@@ -21,6 +21,15 @@ No new Render env vars or Supabase buckets. Redeploy **API** (runs `prisma migra
 
 Existing private `receipts` / `avatars` buckets stay. Demo branch in use: `cursor/api-doc` (keep Render services on that branch, or merge to `main` before switching).
 
+## Weekly keep-awake (Supabase Free pause)
+
+Supabase Free may pause after ~1 week unused. Mitigation (not Render Starter):
+
+- `GET /health` runs `SELECT 1` against Postgres (`200` `{ status: "ok" }` / `503` `{ status: "unavailable" }`).
+- GitHub Action `.github/workflows/keep-hosted-demo-awake.yml` — cron **Mondays 12:00 UTC** + `workflow_dispatch` — GETs hosted `/health` with cold-start retries.
+- Default base URL: `https://purchase-approval-api-6q3n.onrender.com`. Override with repo **Actions variable** `HOSTED_API_BASE_URL` (no trailing slash).
+- **Once per week only.** Frequent pings burn Render Free hours and do not replace Starter for API sleep.
+
 ## `FILE_STORAGE`
 
 `src/config/env.ts` + `src/services/file-store.ts`. Thin wrappers: `receipt-storage.ts`, `avatar-storage.ts`.
