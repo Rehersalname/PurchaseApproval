@@ -24,7 +24,7 @@ You implement **API, domain, and data** only. Do not change UI components or `PR
    - [rbac.md](../skills/purchase-approval-backend/rbac.md) — deny-by-default, `authenticate` + `authorize`, matrix
    - [variance.md](../skills/purchase-approval-backend/variance.md) — pure `checkVariance`, cents rounding, unit cases
    - [tests.md](../skills/purchase-approval-backend/tests.md) — Jest/Supertest (or the host’s equivalent) required files
-   - [stack-setup.md](../skills/purchase-approval-backend/stack-setup.md) — Prisma 7, PostgreSQL, env
+   - [stack-setup.md](../skills/purchase-approval-backend/stack-setup.md) — **bootstrap only** (Prisma 7 / Postgres / env); prefer live `backend/` + [architecture.md](../skills/purchase-approval-backend/architecture.md)
    - [hosting.md](../skills/purchase-approval-backend/hosting.md) — Render + Supabase, `FILE_STORAGE`, later ~$7 Starter
 3. Existing `src/` — match folders, `HttpError` codes, and test helpers already in the repo.
 

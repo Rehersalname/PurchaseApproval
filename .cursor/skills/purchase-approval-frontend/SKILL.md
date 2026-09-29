@@ -15,7 +15,7 @@ This repo’s SPA is **Vite + React** in `frontend/`. Product locks: [purchase-a
 
 Read supporting files only as needed:
 
-- Install and config → [stack-setup.md](stack-setup.md)
+- Install and config → [stack-setup.md](stack-setup.md) (**bootstrap only** — app already shipped)
 - Providers, layout, auth, decoupled components → [architecture.md](architecture.md)
 - Strict API payload interfaces → [api-types.md](api-types.md)
 - Approval queues + React Query loading states → [approval-queues.md](approval-queues.md)
@@ -75,7 +75,7 @@ Progress:
 - [ ] Standard tests + vitest run passing
 ```
 
-1. Scaffold with the Vite React TypeScript CLI. Follow [stack-setup.md](stack-setup.md).
+1. Do not re-scaffold. Follow [stack-setup.md](stack-setup.md) only for a greenfield Vite tree; otherwise extend the existing `frontend/`.
 2. Implement file tree, provider order, layout, and auth from [architecture.md](architecture.md).
 3. Add payload types from [api-types.md](api-types.md). Every `api.get/post` call uses those types — no `any`.
 4. Build lists/detail from [approval-queues.md](approval-queues.md). Pages own `useQuery`; presentational components receive data only.

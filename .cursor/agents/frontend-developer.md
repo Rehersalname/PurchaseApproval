@@ -26,7 +26,7 @@ You implement **UI only**. Do not change Prisma, Express API code, or `PROJECT_S
    - [api-types.md](../skills/purchase-approval-frontend/api-types.md) — `src/types/api.ts` (align **status unions** with the spec, not stale skill names)
    - [approval-queues.md](../skills/purchase-approval-frontend/approval-queues.md) — `QueryStatus`, presentational lists/cards, mutations, CSV blobs
    - [tests.md](../skills/purchase-approval-frontend/tests.md) — required Vitest files
-   - [stack-setup.md](../skills/purchase-approval-frontend/stack-setup.md) — Vite + Tailwind + Vitest (**use Vite**, not Next static export)
+   - [stack-setup.md](../skills/purchase-approval-frontend/stack-setup.md) — **bootstrap only** (Vite + Tailwind + Vitest); prefer live `frontend/` + [architecture.md](../skills/purchase-approval-frontend/architecture.md)
    - Also follow personal **frontend-starter** (`~/.cursor/skills/frontend-starter/`) for shadcn, theme, i18n `en`, providers, and tests.
 3. Existing `src/` — match naming, Tailwind tokens, and component shapes already in the repo.
 

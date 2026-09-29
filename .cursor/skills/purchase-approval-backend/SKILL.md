@@ -13,7 +13,7 @@ This repo’s API is **Express 5** in `backend/`. Product locks: [purchase-appro
 
 Read supporting files only as needed:
 
-- Install and config → [stack-setup.md](stack-setup.md)
+- Install and config → [stack-setup.md](stack-setup.md) (**bootstrap only** — app already shipped)
 - Layers, JWT, errors, Prisma models → [architecture.md](architecture.md)
 - RBAC on every endpoint → [rbac.md](rbac.md)
 - Variance check (pure function) → [variance.md](variance.md)
@@ -75,7 +75,7 @@ Progress:
 ```
 
 1. Scaffold. Keep `createApp()` in `src/app.ts` and `listen()` only in `src/server.ts`.
-2. Follow [stack-setup.md](stack-setup.md).
+2. Follow [stack-setup.md](stack-setup.md) only when bootstrapping a new API tree; otherwise match the existing `backend/` layout.
 3. Implement [architecture.md](architecture.md), [rbac.md](rbac.md), [variance.md](variance.md).
 4. Align HTTP shapes with the sibling skill `purchase-approval-frontend` (`/api/v1`, `{ user, accessToken }`, `{ items, nextCursor }`, `{ purchaseRequest }`).
 5. Write tests from [tests.md](tests.md). Run `npm test` before declaring done.
