@@ -1,0 +1,49 @@
+# Three daily GET /health calls against the hosted Render API.
+# /health runs SELECT 1 so Supabase Free Postgres sees activity and is less
+# likely to pause after ~1 week unused. Supabase recommends a few database
+# requests each day; three cold starts use only a small share of Render Free
+# monthly hours.
+#
+# Override URL: repo Settings → Variables → HOSTED_API_BASE_URL
+# (no trailing slash), e.g. https://purchase-approval-api-6q3n.onrender.com
+#
+# Also: Actions → this workflow → Run workflow (manual).
+
+name: Keep hosted demo awake
+
+on:
+  schedule:
+    # Every 8 hours, offset from the top of the hour to reduce scheduler delay.
+    - cron: "17 0,8,16 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-hosted-demo-awake
+  cancel-in-progress: true
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: GET /health (wake API + poke Postgres)
+        env:
+          API_BASE: ${{ vars.HOSTED_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          API_BASE="${API_BASE:-https://purchase-approval-api-6q3n.onrender.com}"
+          url="${API_BASE%/}/health"
+          echo "Pinging $url"
+          # Free Render may sleep ~15 min; allow several cold-start attempts.
+          for attempt in 1 2 3 4 5 6; do
+            code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 90 "$url" || echo "000")
+            body=$(cat /tmp/health.json 2>/dev/null || true)
+            echo "attempt=$attempt http=$code body=$body"
+            if [ "$code" = "200" ] && echo "$body" | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'; then
+              echo "OK"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "Health check failed after retries"
+          exit 1
