@@ -128,7 +128,7 @@ Receipt and proposal photos are stored under `backend/uploads/receipts/` (gitign
 
 ## Demo (free): Render + Supabase
 
-Use this to try the app at $0. The API **sleeps after ~15 minutes idle** (next click can take 30–60 seconds). The Supabase project **pauses after ~1 week unused**. A weekly GitHub Action (`.github/workflows/keep-hosted-demo-awake.yml`) calls hosted `GET /health` (which runs `SELECT 1`) so the DB is less likely to pause — run manually from Actions if needed. Do not add frequent keep-alive pings (burns Render Free hours). Optional **~$7/mo** Render API **Starter** only fixes API sleep, not Supabase pause.
+Use this to try the app at $0. The API **sleeps after ~15 minutes idle** (next click can take 30–60 seconds). The Supabase project **pauses after ~1 week unused**. A GitHub Action (`.github/workflows/keep-hosted-demo-awake.yml`) calls hosted `GET /health` (which runs `SELECT 1`) three times daily so the DB receives a few requests each day. The workflow must be on the default branch. It prevents inactivity pauses; it cannot resume an already-paused project (the owner must resume that in Supabase first). Run it manually from Actions when needed. Optional **~$7/mo** Render API **Starter** only fixes API sleep, not Supabase pause.
 
 ### 1. Supabase
 

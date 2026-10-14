@@ -1,7 +1,8 @@
-# Weekly GET /health against the hosted Render API.
+# Three daily GET /health calls against the hosted Render API.
 # /health runs SELECT 1 so Supabase Free Postgres sees activity and is less
-# likely to pause after ~1 week unused. One run per week — do not add frequent
-# pings (Render Free monthly hours).
+# likely to pause after ~1 week unused. Supabase recommends a few database
+# requests each day; three cold starts use only a small share of Render Free
+# monthly hours.
 #
 # Override URL: repo Settings → Variables → HOSTED_API_BASE_URL
 # (no trailing slash), e.g. https://purchase-approval-api-6q3n.onrender.com
@@ -12,8 +13,8 @@ name: Keep hosted demo awake
 
 on:
   schedule:
-    # Mondays 12:00 UTC (~ weekly). Adjust if you prefer another day.
-    - cron: "0 12 * * 1"
+    # Every 8 hours, offset from the top of the hour to reduce scheduler delay.
+    - cron: "17 0,8,16 * * *"
   workflow_dispatch:
 
 concurrency:
