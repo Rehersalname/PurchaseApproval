@@ -40,6 +40,31 @@ describe("auth", () => {
     expect(response.body.error.code).toBe("INVALID_CREDENTIALS")
   })
 
+  it("uses the database role on an existing token after a role change", async () => {
+    const boss = await createTestUser("BOSS", "boss-role@example.com")
+    const before = await request(app)
+      .get("/api/v1/queues/boss")
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+    expect(before.status).toBe(200)
+
+    await prisma.user.update({
+      where: { id: boss.user.id },
+      data: { role: "PURCHASING" },
+    })
+
+    const after = await request(app)
+      .get("/api/v1/queues/boss")
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+    expect(after.status).toBe(403)
+    expect(after.body.error.code).toBe("FORBIDDEN")
+
+    const me = await request(app)
+      .get("/api/v1/auth/me")
+      .set("Authorization", `Bearer ${boss.accessToken}`)
+    expect(me.status).toBe(200)
+    expect(me.body.user.role).toBe("PURCHASING")
+  })
+
   it("rejects a still-valid token after the account is deactivated", async () => {
     const created = await createTestUser("OPERATION_MANAGER", "ada@example.com")
     await prisma.user.update({

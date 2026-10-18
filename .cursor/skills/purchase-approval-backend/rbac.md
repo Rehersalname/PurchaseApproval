@@ -23,7 +23,7 @@ There is **no** `POST /auth/register`. Everything else: `authenticate` then `aut
 2. If `req.role` not in `allowed` → `403 FORBIDDEN`
 3. Else `next()`
 
-Do not load the user from the database here (stateless). Role comes from the verified JWT. Password resets / role changes take effect on next login.
+`authorize` itself does not query the database. `authenticate` already reloads `isActive` and `role` on every request. Role changes apply on the next request. Password changes do not revoke an existing token.
 
 Optional `publicRoute` marker is unnecessary if public routes simply omit both middlewares — but then the "every endpoint" audit must treat the two public paths as an allow-list.
 

@@ -32,7 +32,7 @@ export async function getMe(userId: string) {
 export async function assertActiveUser(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { isActive: true },
+    select: { isActive: true, role: true },
   })
   if (!user) {
     throw new HttpError(401, "UNAUTHORIZED")
@@ -40,4 +40,5 @@ export async function assertActiveUser(userId: string) {
   if (!user.isActive) {
     throw new HttpError(401, "ACCOUNT_DISABLED")
   }
+  return user.role
 }

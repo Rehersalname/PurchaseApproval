@@ -541,8 +541,8 @@
           <li>No <code>POST /auth/register</code> and no <code>/register</code> page.</li>
           <li>Login <code>{ email, password }</code> → <code>{ user, accessToken }</code>. Deactivated → <code>401 ACCOUNT_DISABLED</code>. Login is rate-limited (<code>429 TOO_MANY_REQUESTS</code>).</li>
           <li><code>GET /me</code> returns <code>{ user }</code> (<code>id</code>, <code>name</code>, <code>email</code>, <code>role</code>, <code>isActive</code>, <code>avatarUrl</code>). Never <code>passwordHash</code>.</li>
-          <li>Every authenticated request re-checks <code>isActive</code>. A deactivated JWT is rejected with <code>401 ACCOUNT_DISABLED</code>. Role still comes from the token; re-login after a role change.</li>
-          <li>bcrypt passwords. JWT payload <code>{ sub, role }</code>. Default lifetime <code>1d</code> (<code>JWT_EXPIRES_IN</code>).</li>
+          <li>Every authenticated request re-checks <code>isActive</code> and the current database role. A deactivated JWT is rejected with <code>401 ACCOUNT_DISABLED</code>. A role change applies on the next request. The token’s <code>role</code> claim is not used for authorization.</li>
+          <li>bcrypt passwords. JWT payload <code>{ sub, role }</code>. Default lifetime <code>8h</code> (<code>JWT_EXPIRES_IN</code>).</li>
           <li>Change own password on Settings: <code>POST /api/v1/users/me/password</code> <code>{ currentPassword, newPassword }</code> → 204. Wrong current → <code>401 INVALID_CREDENTIALS</code>.</li>
         </ul>
 

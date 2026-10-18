@@ -24,7 +24,7 @@ services:
       - key: SUPABASE_AVATARS_BUCKET
         value: avatars
       - key: JWT_EXPIRES_IN
-        value: 1d
+        value: 8h
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_URL

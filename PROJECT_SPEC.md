@@ -129,8 +129,8 @@ Local seed (`backend/prisma/seed.ts`): `admin@local.test` (**ADMIN**), `boss@loc
 - **No** `POST /auth/register` and **no** `/register` page.
 - Login: `{ email, password }` → `{ user, accessToken }`. Deactivated user → `401 ACCOUNT_DISABLED`. Login is rate-limited (`429 TOO_MANY_REQUESTS`).
 - `GET /me` verifies the Bearer token and returns `{ user }` (`id`, `name`, `email`, `role`, `isActive`, `avatarUrl`).
-- Every authenticated request re-checks `isActive`. A deactivated account’s existing JWT is rejected with `401 ACCOUNT_DISABLED`. Role still comes from the token; re-login is required after a role change.
-- Passwords hashed with bcrypt. JWT payload: `{ sub, role }`. Default lifetime `1d` (`JWT_EXPIRES_IN`).
+- Every authenticated request re-checks `isActive` and the current database role. A deactivated account’s existing JWT is rejected with `401 ACCOUNT_DISABLED`. A role change applies on the next request. The token’s `role` claim is not used for authorization.
+- Passwords hashed with bcrypt. JWT payload: `{ sub, role }`. Default lifetime `8h` (`JWT_EXPIRES_IN`).
 - Change own password on Settings: `POST /api/v1/users/me/password` `{ currentPassword, newPassword }` → **204**. Wrong current password → `401 INVALID_CREDENTIALS`. New password min 8.
 
 ### FR-2 Request CRUD and list

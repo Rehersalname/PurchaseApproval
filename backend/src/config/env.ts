@@ -104,7 +104,7 @@ export function parseEnv(source: NodeJS.Dict<string | undefined>): Env {
     DATABASE_URL: databaseUrl,
     DIRECT_URL: directUrl,
     JWT_SECRET: jwtSecret,
-    JWT_EXPIRES_IN: source.JWT_EXPIRES_IN ?? "1d",
+    JWT_EXPIRES_IN: source.JWT_EXPIRES_IN ?? "8h",
     CORS_ORIGIN: corsOrigin,
     UPLOADS_DIR: source.UPLOADS_DIR ?? "uploads/receipts",
     AVATARS_DIR: source.AVATARS_DIR ?? "uploads/avatars",

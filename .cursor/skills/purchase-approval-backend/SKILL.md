@@ -45,7 +45,7 @@ Official sources:
 | ORM | Prisma **7.x** (`prisma@7` + `@prisma/client@7` + `@prisma/adapter-pg`) |
 | Database | PostgreSQL **15+** (dev, test, and production — no SQLite) |
 | Validation | `express-validator` |
-| Auth | JWT (`jsonwebtoken`) + `bcryptjs`, Bearer, **stateless** (role in token) |
+| Auth | JWT (`jsonwebtoken`) + `bcryptjs`, Bearer, **stateless** (role reloaded from the database on each request) |
 | Security | `helmet` + `cors` |
 | Tests | Jest + ts-jest + Supertest |
 | Lint | ESLint flat config + `typescript-eslint` |

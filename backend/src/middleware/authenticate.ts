@@ -16,9 +16,9 @@ const authenticateHandler: RequestHandler = async (req, _res, next) => {
   }
   try {
     const payload = verifyAccessToken(token)
-    await assertActiveUser(payload.sub)
+    const role = await assertActiveUser(payload.sub)
     req.userId = payload.sub
-    req.role = payload.role
+    req.role = role
     next()
   } catch (error) {
     next(error)

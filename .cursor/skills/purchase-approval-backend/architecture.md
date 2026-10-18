@@ -27,7 +27,7 @@ No sessions, no cookies for auth, no CSRF (Bearer tokens). Stateless JWT only.
 - `PORT`: number, default `3000`
 - `DATABASE_URL`: must start with `postgres`
 - `JWT_SECRET`: min 32 chars
-- `JWT_EXPIRES_IN`: default `1d`
+- `JWT_EXPIRES_IN`: default `8h`
 - `CORS_ORIGIN`: non-empty
 - `UPLOADS_DIR`: optional; default `uploads/receipts`. Tests must use a temp directory. Also stores proposal photos when `FILE_STORAGE=local`.
 - `AVATARS_DIR`: optional; default `uploads/avatars`. Tests must use a temp directory.
@@ -92,7 +92,7 @@ Map API numbers to `Decimal`. Before calling `checkVariance`, convert with `Numb
 - Read `Authorization: Bearer <token>`
 - Missing/malformed → `401 UNAUTHORIZED`
 - Verify JWT, then `assertActiveUser()` (deactivated → `401 ACCOUNT_DISABLED`)
-- Set `req.userId` and `req.role` from the token, `next()`
+- Set `req.userId` from the token `sub`. Set `req.role` from the database row `assertActiveUser()` returns. Do not authorize with the token’s `role` claim.
 
 Augment `Express.Request` with `userId?: string` and `role?: Role`.
 
