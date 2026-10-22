@@ -22,6 +22,7 @@ export function RequestsTable({
       <table className="w-full min-w-[48rem] text-left text-sm">
         <thead className="bg-muted/60 text-muted-foreground">
           <tr>
+            <th className="px-3 py-2 font-medium">{t("requests.number")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.titleLabel")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.outlet")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.status")}</th>
@@ -36,6 +37,7 @@ export function RequestsTable({
         <tbody>
           {items.map((item) => (
             <tr key={item.id} className="border-t">
+              <td className="px-3 py-2 whitespace-nowrap font-medium">{item.requestNumber}</td>
               <td className="px-3 py-2">
                 <Link to={`/requests/${item.id}`} className="font-medium hover:underline">
                   {item.title}

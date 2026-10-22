@@ -19,14 +19,17 @@ export function QueueCard({ item, actions }: QueueCardProps) {
     <Card>
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
-          <CardTitle>
-            <Link
-              to={`/requests/${item.id}`}
-              className="hover:underline"
-            >
-              {item.title}
-            </Link>
-          </CardTitle>
+          <div>
+            <p className="text-xs text-muted-foreground">{item.requestNumber}</p>
+            <CardTitle>
+              <Link
+                to={`/requests/${item.id}`}
+                className="hover:underline"
+              >
+                {item.title}
+              </Link>
+            </CardTitle>
+          </div>
           <StatusBadge status={item.status} displayStatus={item.displayStatus} />
         </div>
       </CardHeader>

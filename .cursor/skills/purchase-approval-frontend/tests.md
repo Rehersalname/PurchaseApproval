@@ -115,7 +115,7 @@ function jsonResponse(data: unknown, status = 200) {
 
 - Cards: closed, ongoing, over-budget closes, within-budget closes — not cash totals
 - Each title is a link to `/requests/:id`
-- Snapshot columns: Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status (example: Finance reject → Revise / Approved / Reject / — / Needs revise; withdraw → Withdrawn)
+- Snapshot columns: Number, Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status (example: Finance reject → Revise / Approved / Reject / — / Needs revise; withdraw → Withdrawn)
 
 ### `src/pages/new-request-page.test.tsx`
 

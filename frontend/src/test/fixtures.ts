@@ -53,6 +53,7 @@ export function makeRequest(
 ): PurchaseRequest {
   return {
     id: "req-1",
+    requestNumber: "N-260909-0001",
     title: "Office chairs",
     description: "Replacement chairs",
     budgetAmount: 150000,

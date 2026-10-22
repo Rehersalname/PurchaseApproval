@@ -99,6 +99,7 @@ export interface OutletListResponse {
 
 export interface PurchaseRequest {
   id: string
+  requestNumber: string
   title: string
   description: string | null
   budgetAmount: number
@@ -229,6 +230,7 @@ export type ReportSnapshotPurchasing = "PENDING" | "LOGGED" | "REFUSED"
 
 export interface ReportItem {
   id: string
+  requestNumber: string
   title: string
   outletName: string
   submitterName: string

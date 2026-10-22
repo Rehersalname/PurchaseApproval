@@ -228,6 +228,12 @@ export function RequestDetailPage() {
               <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
                 <p>
                   <span className="text-muted-foreground">
+                    {t("requests.number")}:{" "}
+                  </span>
+                  {request.requestNumber}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">
                     {t("requests.submitter")}:{" "}
                   </span>
                   {request.submitterName}

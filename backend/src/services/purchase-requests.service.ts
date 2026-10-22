@@ -11,6 +11,7 @@ import {
 import { HttpError } from "../utils/http-error"
 import { toCsv } from "../utils/csv"
 import { formatYangon, formatYangonOrEmpty } from "../utils/datetime"
+import { formatRequestNumber, yangonDateKey } from "../utils/request-number"
 import {
   assertExportSize,
   descCursorWhere,
@@ -132,6 +133,7 @@ function toPublicPurchaseRequest(
 ) {
   return {
     id: row.id,
+    requestNumber: row.requestNumber,
     submitterId: row.submitterId,
     submitterName: row.submitter.name,
     outletId: row.outletId,
@@ -275,6 +277,26 @@ async function recordTransition(
   return updated
 }
 
+async function nextRequestNumber(tx: Prisma.TransactionClient, createdAt: Date): Promise<string> {
+  const dateKey = yangonDateKey(createdAt)
+  const rows = await tx.$queryRaw<Array<{ last: number }>>`
+    INSERT INTO "PurchaseNumberCounter" ("dateKey", "last")
+    VALUES (${dateKey}, 1)
+    ON CONFLICT ("dateKey") DO UPDATE
+    SET "last" = "PurchaseNumberCounter"."last" + 1
+    RETURNING "last"
+  `
+  const last = Number(rows[0]?.last)
+  if (!Number.isInteger(last) || last < 1) {
+    throw new HttpError(500, "INTERNAL_ERROR")
+  }
+  return formatRequestNumber(dateKey, last)
+}
+
+function requestLabel(request: { requestNumber: string; title: string }): string {
+  return `${request.requestNumber} "${request.title}"`
+}
+
 async function afterStatusNotifications(
   tx: Prisma.TransactionClient,
   request: PurchaseRequest,
@@ -286,7 +308,7 @@ async function afterStatusNotifications(
       type: "RESUBMIT_REQUIRED",
       purchaseRequestId: request.id,
       title: "Resubmit required",
-      body: `Your purchase request "${request.title}" was rejected. Please edit and resubmit.`,
+      body: `Your purchase request ${requestLabel(request)} was rejected. Please edit and resubmit.`,
     })
     return
   }
@@ -296,7 +318,7 @@ async function afterStatusNotifications(
       type: "RESUBMIT_REQUIRED",
       purchaseRequestId: request.id,
       title: "Resubmit required",
-      body: `Purchasing cannot buy "${request.title}" within the approved budget. Please revise and resubmit.`,
+      body: `Purchasing cannot buy ${requestLabel(request)} within the approved budget. Please revise and resubmit.`,
     })
     return
   }
@@ -305,13 +327,13 @@ async function afterStatusNotifications(
       type: "ACTION_REQUIRED",
       purchaseRequestId: request.id,
       title: "Over-budget acknowledgment required",
-      body: `Purchase request "${request.title}" is over budget. Please acknowledge.`,
+      body: `Purchase request ${requestLabel(request)} is over budget. Please acknowledge.`,
     })
     await notifyRole(tx, "FINANCE_MANAGER", {
       type: "ACTION_REQUIRED",
       purchaseRequestId: request.id,
       title: "Over-budget acknowledgment required",
-      body: `Purchase request "${request.title}" is over budget. Please acknowledge.`,
+      body: `Purchase request ${requestLabel(request)} is over budget. Please acknowledge.`,
     })
     return
   }
@@ -320,7 +342,7 @@ async function afterStatusNotifications(
       type: "ACTION_REQUIRED",
       purchaseRequestId: request.id,
       title: "Boss review required",
-      body: `Purchase request "${request.title}" is waiting for Boss review.`,
+      body: `Purchase request ${requestLabel(request)} is waiting for Boss review.`,
     })
   }
   if (request.status === "PENDING_FINANCE") {
@@ -328,7 +350,7 @@ async function afterStatusNotifications(
       type: "ACTION_REQUIRED",
       purchaseRequestId: request.id,
       title: "Finance review required",
-      body: `Purchase request "${request.title}" is waiting for Finance Manager review.`,
+      body: `Purchase request ${requestLabel(request)} is waiting for Finance Manager review.`,
     })
   }
   if (request.status === "APPROVED_READY") {
@@ -336,7 +358,7 @@ async function afterStatusNotifications(
       type: "ACTION_REQUIRED",
       purchaseRequestId: request.id,
       title: "Ready to buy",
-      body: `Purchase request "${request.title}" is approved. Log the receipt when purchased.`,
+      body: `Purchase request ${requestLabel(request)} is approved. Log the receipt when purchased.`,
     })
   }
 }
@@ -415,6 +437,7 @@ export async function exportPurchaseRequestsCsv(filters: PurchaseRequestFilters)
   return toCsv(
     [
       "id",
+      "requestNumber",
       "title",
       "status",
       "submitterName",
@@ -428,6 +451,7 @@ export async function exportPurchaseRequestsCsv(filters: PurchaseRequestFilters)
     ],
     items.map((item) => [
       item.id,
+      item.requestNumber,
       item.title,
       item.displayStatus,
       item.submitterName,
@@ -474,9 +498,12 @@ export async function createPurchaseRequest(
     throw new HttpError(403, "FORBIDDEN")
   }
   await requireActiveOutlet(input.outletId)
+  const createdAt = new Date()
   const created = await prisma.$transaction(async (tx) => {
+    const requestNumber = await nextRequestNumber(tx, createdAt)
     let row = await tx.purchaseRequest.create({
       data: {
+        requestNumber,
         submitterId: actor.userId,
         outletId: input.outletId,
         title: input.title,
@@ -484,6 +511,7 @@ export async function createPurchaseRequest(
         budgetAmount: input.budgetAmount,
         currency: input.currency ?? "MMK",
         status: "SUBMITTED",
+        createdAt,
       },
     })
     if (input.submit) {

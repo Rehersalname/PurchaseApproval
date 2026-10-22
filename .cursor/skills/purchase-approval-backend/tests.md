@@ -103,7 +103,7 @@ Create test users with the helper (`ADMIN`/`BOSS` `POST /users` or Prisma insert
 - Missing `from`/`to` on `GET /reports` → 422
 - After a close, `GET /reports?from&to` returns that `CLOSED` row with snapshot cells and `createdAt`
 - Finance reject appears as OM `REVISE`, Boss `APPROVED`, Finance `REJECTED`, Purchasing `null`
-- CSV header starts with `date,description,outlet,...`
+- CSV header starts with `number,date,description,outlet,...`
 - `GET /summary` and `GET /accounts` → 404
 - Reports stay readable by any authenticated role
 

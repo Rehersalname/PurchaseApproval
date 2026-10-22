@@ -65,6 +65,7 @@ export async function getReports(from: string, to: string) {
     const snapshot = reportSnapshot(request.status, request.events)
     return {
       id: request.id,
+      requestNumber: request.requestNumber,
       title: request.title,
       outletName: request.outlet.name,
       submitterName: request.submitter.name,
@@ -117,6 +118,7 @@ export async function exportReportsCsv(from: string, to: string): Promise<string
   const { items } = await getReports(from, to)
   return toCsv(
     [
+      "number",
       "date",
       "description",
       "outlet",
@@ -127,6 +129,7 @@ export async function exportReportsCsv(from: string, to: string): Promise<string
       "status",
     ],
     items.map((item) => [
+      item.requestNumber,
       formatYangon(item.createdAt),
       item.title,
       item.outletName,

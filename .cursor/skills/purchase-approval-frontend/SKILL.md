@@ -11,7 +11,7 @@ description: >-
 
 This repo’s SPA is **Vite + React** in `frontend/`. Product locks: [purchase-approval](../purchase-approval/SKILL.md). `PROJECT_SPEC.md` wins. Do not switch this repo to Next.js.
 
-**This repo (shipped):** Header is Home, Requests, Reports, Profile, Settings, Users (Admin/Boss), bell, avatar, Login or Logout — no Register and no `/queues/:name` nav. Settings is theme, change password, and display facts. Click a receipt, proposal, or profile photo to enlarge. Color only variance lines (green / amber + text). Yes/No confirm only for account changes — not Approve / Reject / receipt / refuse / withdraw / theme / Save. Reports title opens the request. Reports table is Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status (Needs revise / Withdrawn / variance labels). Operation Manager create is Submit only (no Save draft); Needs revise has Save / Submit / Withdraw. Requests list has no Submitter column. After you act, a notification with `needsAction` false is muted and hides Mark as read.
+**This repo (shipped):** Header is Home, Requests, Reports, Profile, Settings, Users (Admin/Boss), bell, avatar, Login or Logout — no Register and no `/queues/:name` nav. Settings is theme, change password, and display facts. Click a receipt, proposal, or profile photo to enlarge. Color only variance lines (green / amber + text). Yes/No confirm only for account changes — not Approve / Reject / receipt / refuse / withdraw / theme / Save. Reports title opens the request. Reports table is Number (`N-YYMMDD-0001`), Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status (Needs revise / Withdrawn / variance labels). Operation Manager create is Submit only (no Save draft); Needs revise has Save / Submit / Withdraw. Requests list has no Submitter column. After you act, a notification with `needsAction` false is muted and hides Mark as read.
 
 Read supporting files only as needed:
 
@@ -163,7 +163,7 @@ Empty shell: `AppLayout` = `Header` + `<main>{children}</main>`. No sidebar, no 
 | `/requests` | All requests | authenticated |
 | `/requests/new` | New request (outlet + optional proposal photos) | `OPERATION_MANAGER` |
 | `/requests/:id` | Request detail. Click a receipt or proposal photo to enlarge. Color only variance history lines. | authenticated |
-| `/reports` | Snapshot report. Title opens the request. Columns: Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. | authenticated |
+| `/reports` | Snapshot report. Title opens the request. Columns: Number, Date, Description, Outlet, Operation Manager, Boss, Finance Manager, Purchasing, Status. | authenticated |
 | `/users` | Users | `ADMIN` or `BOSS` |
 
 Header: app name, Home, Requests, Reports, Profile, Settings, **Users** (Admin and Boss only), notification bell, current-user avatar, Login or Logout. No Register. The five roles are locked. Responsive: row on `md+`, stacked/wrapped on small screens. Requests list: Status + From / To (created); no Submitter column. Queue API paths exist for role filters; they are not header links.

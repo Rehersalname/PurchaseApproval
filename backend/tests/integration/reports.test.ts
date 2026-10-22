@@ -80,7 +80,7 @@ describe("reports", () => {
       .set("Authorization", `Bearer ${operations.accessToken}`)
     expect(reportCsv.status).toBe(200)
     expect(reportCsv.headers["content-disposition"]).toMatch(/reports.csv/)
-    expect(reportCsv.text.replace(/^\uFEFF/, "")).toMatch(/^date,description,outlet,/)
+    expect(reportCsv.text.replace(/^\uFEFF/, "")).toMatch(/^number,date,description,outlet,/)
 
     const summaryGone = await request(app)
       .get("/api/v1/summary")

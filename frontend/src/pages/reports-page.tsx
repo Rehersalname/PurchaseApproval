@@ -165,6 +165,7 @@ export function ReportsPage() {
           <table className="w-full min-w-[56rem] text-left text-sm">
             <thead className="bg-muted/60 text-muted-foreground">
               <tr>
+                <th className="px-3 py-2 font-medium">{t("requests.number")}</th>
                 <th className="px-3 py-2 font-medium">{t("reports.date")}</th>
                 <th className="px-3 py-2 font-medium">{t("requests.descriptionLabel")}</th>
                 <th className="px-3 py-2 font-medium">{t("requests.outlet")}</th>
@@ -178,6 +179,9 @@ export function ReportsPage() {
             <tbody>
               {items.map((item) => (
                 <tr key={item.id} className="border-t">
+                  <td className="px-3 py-2 whitespace-nowrap font-medium">
+                    {item.requestNumber}
+                  </td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     {formatYangon(item.createdAt)}
                   </td>

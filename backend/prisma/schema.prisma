@@ -58,8 +58,14 @@ model Outlet {
   purchaseRequests PurchaseRequest[]
 }
 
+model PurchaseNumberCounter {
+  dateKey String @id
+  last    Int
+}
+
 model PurchaseRequest {
   id                  String                 @id @default(cuid())
+  requestNumber       String                 @unique
   submitterId         String
   outletId            String
   title               String

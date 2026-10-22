@@ -30,6 +30,7 @@ describe("ReportsPage", () => {
             items: [
               {
                 id: "req-1",
+                requestNumber: "N-260909-0001",
                 title: "Rice Cooker",
                 outletName: "Main Shop",
                 submitterName: buyerUser.name,
@@ -66,6 +67,8 @@ describe("ReportsPage", () => {
       "/requests/req-1",
     )
     expect(screen.getByText("Main Shop")).toBeInTheDocument()
+    expect(screen.getByText("Number")).toBeInTheDocument()
+    expect(screen.getByText("N-260909-0001")).toBeInTheDocument()
     expect(screen.getByText("Date")).toBeInTheDocument()
     expect(screen.getByText("9 Sep 2026, 4:12 PM")).toBeInTheDocument()
     expect(screen.getByText("Operation Manager")).toBeInTheDocument()
