@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { ImageLightbox } from "@/components/image-lightbox"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -107,13 +108,19 @@ export function ProfilePage() {
         <CardContent className="space-y-6 pt-(--card-spacing)">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             {previewUrl ? (
-              <img
+              <ImageLightbox
                 src={previewUrl}
                 alt={t("profile.picturePreview")}
                 className="size-24 rounded-full border object-cover"
+                triggerClassName="rounded-full"
               />
             ) : (
-              <UserAvatar avatarUrl={account.avatarUrl} name={account.name} size="lg" />
+              <UserAvatar
+                avatarUrl={account.avatarUrl}
+                name={account.name}
+                size="lg"
+                enlargeable
+              />
             )}
             <div className="space-y-3">
               <p>

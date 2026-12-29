@@ -11,15 +11,24 @@ export function isConcernedActor(
 
   switch (request.status) {
     case "SUBMITTED":
-      return user.role === "BUYER" && user.id === request.submitterId
-    case "PENDING_MANAGER":
-      return user.role === "MANAGER"
+      return user.role === "OPERATION_MANAGER" && user.id === request.submitterId
     case "PENDING_BOSS":
       return user.role === "BOSS"
+    case "PENDING_FINANCE":
+      return user.role === "FINANCE_MANAGER"
     case "APPROVED_READY":
-      return user.role === "BUYER" && user.id === request.submitterId
-    case "MANUAL_REVIEW":
-      return user.role === "MANAGER"
+      return user.role === "PURCHASING"
+    case "VARIANCE_REVIEW":
+      if (request.varianceResult !== "OVER_BUDGET") {
+        return false
+      }
+      if (user.role === "BOSS") {
+        return !request.bossVarianceAcknowledgedAt
+      }
+      if (user.role === "FINANCE_MANAGER") {
+        return !request.financeVarianceAcknowledgedAt
+      }
+      return false
     default:
       return false
   }

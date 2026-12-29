@@ -1,19 +1,28 @@
 import type { PurchaseRequest, User } from "@/types/api"
 
-export const buyerUser: User = {
-  id: "buyer-1",
-  name: "Buyer One",
-  email: "buyer@example.com",
-  role: "BUYER",
+export const operationManagerUser: User = {
+  id: "om-1",
+  name: "Operations One",
+  email: "operations@example.com",
+  role: "OPERATION_MANAGER",
   isActive: true,
   avatarUrl: null,
 }
 
-export const managerUser: User = {
-  id: "manager-1",
-  name: "Manager One",
-  email: "manager@example.com",
-  role: "MANAGER",
+export const financeManagerUser: User = {
+  id: "fm-1",
+  name: "Finance One",
+  email: "finance@example.com",
+  role: "FINANCE_MANAGER",
+  isActive: true,
+  avatarUrl: null,
+}
+
+export const purchasingUser: User = {
+  id: "purch-1",
+  name: "Purchasing One",
+  email: "purchasing@example.com",
+  role: "PURCHASING",
   isActive: true,
   avatarUrl: null,
 }
@@ -36,22 +45,27 @@ export const adminUser: User = {
   avatarUrl: null,
 }
 
+export const buyerUser = operationManagerUser
+export const managerUser = financeManagerUser
+
 export function makeRequest(
   overrides: Partial<PurchaseRequest> = {},
 ): PurchaseRequest {
   return {
     id: "req-1",
+    requestNumber: "N-260909-0001",
     title: "Office chairs",
     description: "Replacement chairs",
     budgetAmount: 150000,
     amount: null,
     currency: "MMK",
-    status: "PENDING_MANAGER",
-    receiptUrl: null,
-    receiptMimeType: null,
-    receiptOriginalName: null,
-    submitterId: buyerUser.id,
-    submitterName: buyerUser.name,
+    status: "PENDING_BOSS",
+    receipts: [],
+    proposalPhotos: [],
+    submitterId: operationManagerUser.id,
+    submitterName: operationManagerUser.name,
+    outletId: "outlet_main",
+    outletName: "Main Shop",
     reviewerNote: null,
     createdAt: "2026-09-09T09:42:00.000Z",
     updatedAt: "2026-09-09T09:42:00.000Z",

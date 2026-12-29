@@ -33,7 +33,7 @@ describe("LoginForm", () => {
               id: "buyer-1",
               name: "Buyer One",
               email: "buyer@example.com",
-              role: "BUYER",
+              role: "OPERATION_MANAGER",
               isActive: true,
               avatarUrl: null,
             },

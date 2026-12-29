@@ -21,36 +21,7 @@ export function requestPath(input: RequestInfo | URL): string {
   return new URL(requestUrl(input), "http://localhost:3000").pathname
 }
 
-export function emptyFinanceSummary() {
-  return {
-    cashBalance: 0,
-    cashEquivalentsBalance: 0,
-    combinedLiquidity: 0,
-  }
-}
-
-export function emptyFinanceAccounts() {
-  return {
-    items: [
-      {
-        id: "cash-1",
-        name: "Cash",
-        kind: "CASH" as const,
-        isDefaultCash: true,
-        openingBalance: 0,
-      },
-      {
-        id: "eq-1",
-        name: "Cash Equivalents",
-        kind: "CASH_EQUIVALENT" as const,
-        isDefaultCash: false,
-        openingBalance: 0,
-      },
-    ],
-  }
-}
-
-export function emptyFinanceReport() {
+export function emptyReports() {
   return {
     items: [],
     totals: {
@@ -58,6 +29,8 @@ export function emptyFinanceReport() {
       totalActual: 0,
       totalBudget: 0,
       overBudgetCount: 0,
+      withinBudgetCount: 0,
+      ongoingCount: 0,
     },
   }
 }
@@ -83,7 +56,7 @@ export function installFetchMock(options: {
       return jsonResponse({ user: options.user })
     }
     if (path.endsWith("/api/v1/notifications")) {
-      return jsonResponse({ items: [] })
+      return jsonResponse({ items: [], nextCursor: null, needsActionCount: 0 })
     }
     if (path.includes("/purchase-requests/export")) {
       return new Response("id,title\n", {
@@ -92,25 +65,27 @@ export function installFetchMock(options: {
       })
     }
     if (path.endsWith("/api/v1/purchase-requests")) {
-      return jsonResponse({ items: [] })
+      return jsonResponse({ items: [], nextCursor: null, actionableCount: 0 })
     }
-    if (path.endsWith("/api/v1/finance/summary")) {
-      return jsonResponse(emptyFinanceSummary())
-    }
-    if (path.endsWith("/api/v1/finance/accounts")) {
-      return jsonResponse(emptyFinanceAccounts())
-    }
-    if (path.includes("/api/v1/finance/reports/export")) {
+    if (path.includes("/api/v1/reports/export")) {
       return new Response("id,title\n", {
         status: 200,
         headers: { "Content-Type": "text/csv" },
       })
     }
-    if (path.includes("/api/v1/finance/reports")) {
-      return jsonResponse(emptyFinanceReport())
+    if (path.includes("/api/v1/reports")) {
+      return jsonResponse(emptyReports())
     }
     if (path.endsWith("/api/v1/users")) {
-      return jsonResponse({ items: [] })
+      return jsonResponse({ items: [], nextCursor: null })
+    }
+    if (path.endsWith("/api/v1/outlets")) {
+      return jsonResponse({
+        items: [
+          { id: "outlet_main", name: "Main Shop", isActive: true },
+          { id: "outlet_downtown", name: "Downtown", isActive: true },
+        ],
+      })
     }
 
     return jsonResponse(

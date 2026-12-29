@@ -2,8 +2,9 @@ import type { Router } from "express"
 import request from "supertest"
 import { createApp } from "../../src/app"
 import { authRouter } from "../../src/routes/v1/auth.routes"
-import { financeRouter } from "../../src/routes/v1/finance.routes"
+import { reportsRouter } from "../../src/routes/v1/reports.routes"
 import { notificationsRouter } from "../../src/routes/v1/notifications.routes"
+import { outletsRouter } from "../../src/routes/v1/outlets.routes"
 import { purchaseRequestsRouter } from "../../src/routes/v1/purchase-requests.routes"
 import { queuesRouter } from "../../src/routes/v1/queues.routes"
 import { usersRouter } from "../../src/routes/v1/users.routes"
@@ -51,62 +52,81 @@ function auditRouter(router: Router, label: string, publicPaths: string[] = []) 
 
 describe("RBAC", () => {
   it("audits that every v1 route is public or authenticate+authorize", () => {
-    auditRouter(authRouter, "auth", ["/register", "/login"])
+    auditRouter(authRouter, "auth", ["/login"])
     auditRouter(usersRouter, "users")
+    auditRouter(outletsRouter, "outlets")
     auditRouter(purchaseRequestsRouter, "purchase-requests")
     auditRouter(queuesRouter, "queues")
     auditRouter(notificationsRouter, "notifications")
-    auditRouter(financeRouter, "finance")
+    auditRouter(reportsRouter, "reports")
   })
 
   it("returns 401 for the manager queue without a token", async () => {
-    const response = await request(app).get("/api/v1/queues/manager")
+    const response = await request(app).get("/api/v1/queues/finance")
     expect(response.status).toBe(401)
     expect(response.body.error.code).toBe("UNAUTHORIZED")
   })
 
-  it("returns 403 when a Buyer hits the manager queue", async () => {
-    const buyer = await createTestUser("BUYER")
+  it("returns 403 when Operation Manager hits the finance queue", async () => {
+    const operations = await createTestUser("OPERATION_MANAGER")
     const response = await request(app)
-      .get("/api/v1/queues/manager")
-      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .get("/api/v1/queues/finance")
+      .set("Authorization", `Bearer ${operations.accessToken}`)
     expect(response.status).toBe(403)
     expect(response.body.error.code).toBe("FORBIDDEN")
   })
 
-  it("returns 200 { items } for a Manager on /queues/manager", async () => {
-    const manager = await createTestUser("MANAGER")
-    const response = await request(app)
-      .get("/api/v1/queues/manager")
-      .set("Authorization", `Bearer ${manager.accessToken}`)
-    expect(response.status).toBe(200)
-    expect(response.body.items).toEqual([])
-  })
-
-  it("returns 200 for a Manager on /queues/finance", async () => {
-    const manager = await createTestUser("MANAGER")
+  it("returns 200 { items } for Finance Manager on /queues/finance", async () => {
+    const finance = await createTestUser("FINANCE_MANAGER")
     const response = await request(app)
       .get("/api/v1/queues/finance")
-      .set("Authorization", `Bearer ${manager.accessToken}`)
+      .set("Authorization", `Bearer ${finance.accessToken}`)
     expect(response.status).toBe(200)
     expect(response.body.items).toEqual([])
   })
 
-  it("returns 403 when a Buyer calls manager-review", async () => {
-    const buyer = await createTestUser("BUYER")
+  it("returns 200 for Purchasing on /queues/purchasing", async () => {
+    const purchasing = await createTestUser("PURCHASING")
     const response = await request(app)
-      .post("/api/v1/purchase-requests/any-id/manager-review")
-      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .get("/api/v1/queues/purchasing")
+      .set("Authorization", `Bearer ${purchasing.accessToken}`)
+    expect(response.status).toBe(200)
+    expect(response.body.items).toEqual([])
+  })
+
+  it("returns 403 when Operation Manager calls finance-review", async () => {
+    const operations = await createTestUser("OPERATION_MANAGER")
+    const response = await request(app)
+      .post("/api/v1/purchase-requests/any-id/finance-review")
+      .set("Authorization", `Bearer ${operations.accessToken}`)
       .send({ decision: "APPROVE" })
     expect(response.status).toBe(403)
   })
 
-  it("returns 403 when an Admin calls manager-review", async () => {
+  it("returns 403 when an Admin calls finance-review", async () => {
     const admin = await createTestUser("ADMIN")
     const response = await request(app)
-      .post("/api/v1/purchase-requests/any-id/manager-review")
+      .post("/api/v1/purchase-requests/any-id/finance-review")
       .set("Authorization", `Bearer ${admin.accessToken}`)
       .send({ decision: "APPROVE" })
+    expect(response.status).toBe(403)
+  })
+
+  it("returns 403 when an Admin calls boss-review", async () => {
+    const admin = await createTestUser("ADMIN")
+    const response = await request(app)
+      .post("/api/v1/purchase-requests/any-id/boss-review")
+      .set("Authorization", `Bearer ${admin.accessToken}`)
+      .send({ decision: "APPROVE" })
+    expect(response.status).toBe(403)
+  })
+
+  it("returns 403 when Operation Manager calls refuse", async () => {
+    const operations = await createTestUser("OPERATION_MANAGER")
+    const response = await request(app)
+      .post("/api/v1/purchase-requests/any-id/refuse")
+      .set("Authorization", `Bearer ${operations.accessToken}`)
+      .send({ note: "Budget is short" })
     expect(response.status).toBe(403)
   })
 

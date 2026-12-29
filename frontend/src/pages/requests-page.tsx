@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router"
 import { useTranslation } from "react-i18next"
 import { PageHeader } from "@/components/page-header"
 import { QueryStatus } from "@/components/query-status"
+import { LoadMore } from "@/components/load-more"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -13,19 +14,19 @@ import { isConcernedActor } from "@/features/requests/concerned-actor"
 import { RequestsTable } from "@/features/requests/requests-table"
 import { downloadCsv } from "@/lib/download"
 import { yangonLocalToIso } from "@/lib/datetime"
-import { buildQuery } from "@/lib/api-client"
+import { ApiError, buildQuery } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
 import type { PurchaseRequestListFilters, PurchaseRequestStatus } from "@/types/api"
 
 const STATUSES: PurchaseRequestStatus[] = [
   "SUBMITTED",
-  "PENDING_MANAGER",
   "PENDING_BOSS",
+  "PENDING_FINANCE",
   "APPROVED_READY",
   "RECEIPT_LOGGED",
-  "FINANCE_REVIEW",
-  "MANUAL_REVIEW",
+  "VARIANCE_REVIEW",
   "CLOSED",
+  "WITHDRAWN",
 ]
 
 export function RequestsPage() {
@@ -34,27 +35,24 @@ export function RequestsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [exportError, setExportError] = useState<string | null>(null)
 
-  const filters = useMemo<PurchaseRequestListFilters>(
-    () => ({
-      status: (searchParams.get("status") as PurchaseRequestStatus | null) ?? "",
-      createdFrom: searchParams.get("createdFrom") ?? "",
-      createdTo: searchParams.get("createdTo") ?? "",
-      updatedFrom: searchParams.get("updatedFrom") ?? "",
-      updatedTo: searchParams.get("updatedTo") ?? "",
-      closedFrom: searchParams.get("closedFrom") ?? "",
-      closedTo: searchParams.get("closedTo") ?? "",
-    }),
-    [searchParams],
-  )
+  const filters = useMemo(() => {
+    const rawStatus = searchParams.get("status") ?? ""
+    const status: PurchaseRequestStatus | "" = STATUSES.includes(
+      rawStatus as PurchaseRequestStatus,
+    )
+      ? (rawStatus as PurchaseRequestStatus)
+      : ""
+    return {
+      status,
+      from: searchParams.get("from") ?? searchParams.get("createdFrom") ?? "",
+      to: searchParams.get("to") ?? searchParams.get("createdTo") ?? "",
+    }
+  }, [searchParams])
 
   const apiFilters: PurchaseRequestListFilters = {
-    status: filters.status || undefined,
-    createdFrom: filters.createdFrom ? yangonLocalToIso(filters.createdFrom) : undefined,
-    createdTo: filters.createdTo ? yangonLocalToIso(filters.createdTo) : undefined,
-    updatedFrom: filters.updatedFrom ? yangonLocalToIso(filters.updatedFrom) : undefined,
-    updatedTo: filters.updatedTo ? yangonLocalToIso(filters.updatedTo) : undefined,
-    closedFrom: filters.closedFrom ? yangonLocalToIso(filters.closedFrom) : undefined,
-    closedTo: filters.closedTo ? yangonLocalToIso(filters.closedTo) : undefined,
+    status: filters.status === "" ? undefined : filters.status,
+    createdFrom: filters.from ? yangonLocalToIso(filters.from) : undefined,
+    createdTo: filters.to ? yangonLocalToIso(filters.to) : undefined,
   }
 
   const listQuery = usePurchaseRequests(apiFilters)
@@ -63,15 +61,7 @@ export function RequestsPage() {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const next = new URLSearchParams()
-    for (const key of [
-      "status",
-      "createdFrom",
-      "createdTo",
-      "updatedFrom",
-      "updatedTo",
-      "closedFrom",
-      "closedTo",
-    ]) {
+    for (const key of ["status", "from", "to"]) {
       const value = String(data.get(key) ?? "")
       if (value) {
         next.set(key, value)
@@ -88,19 +78,17 @@ export function RequestsPage() {
           status: apiFilters.status,
           createdFrom: apiFilters.createdFrom,
           createdTo: apiFilters.createdTo,
-          updatedFrom: apiFilters.updatedFrom,
-          updatedTo: apiFilters.updatedTo,
-          closedFrom: apiFilters.closedFrom,
-          closedTo: apiFilters.closedTo,
         })}`,
         "purchase-requests.csv",
       )
-    } catch {
-      setExportError(t("requests.exportFailed"))
+    } catch (error) {
+      setExportError(
+        error instanceof ApiError ? error.message : t("requests.exportFailed"),
+      )
     }
   }
 
-  const items = listQuery.data?.items ?? []
+  const items = listQuery.items
 
   return (
     <div className="space-y-6">
@@ -109,7 +97,7 @@ export function RequestsPage() {
         description={t("requests.description")}
         actions={
           <div className="flex flex-wrap gap-2">
-            {user?.role === "BUYER" ? (
+            {user?.role === "OPERATION_MANAGER" ? (
               <Link to="/requests/new" className={cn(buttonVariants(), "min-h-10")}>
                 {t("nav.newRequest")}
               </Link>
@@ -135,50 +123,51 @@ export function RequestsPage() {
       ) : null}
 
       <form
-        className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4"
+        key={searchParams.toString()}
+        className="space-y-3 rounded-xl border bg-card p-4"
         onSubmit={applyFilters}
       >
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="status">{t("requests.status")}</Label>
-          <select
-            id="status"
-            name="status"
-            defaultValue={filters.status ?? ""}
-            className="min-h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-          >
-            <option value="">{t("requests.allStatuses")}</option>
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {t(`status.${status}`)}
-              </option>
-            ))}
-          </select>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FilterDate id="from" label={t("requests.from")} defaultValue={filters.from} />
+          <FilterDate id="to" label={t("requests.to")} defaultValue={filters.to} />
         </div>
-        <FilterDate id="createdFrom" label={t("requests.createdFrom")} defaultValue={filters.createdFrom} />
-        <FilterDate id="createdTo" label={t("requests.createdTo")} defaultValue={filters.createdTo} />
-        <FilterDate id="updatedFrom" label={t("requests.updatedFrom")} defaultValue={filters.updatedFrom} />
-        <FilterDate id="updatedTo" label={t("requests.updatedTo")} defaultValue={filters.updatedTo} />
-        <FilterDate id="closedFrom" label={t("requests.closedFrom")} defaultValue={filters.closedFrom} />
-        <FilterDate id="closedTo" label={t("requests.closedTo")} defaultValue={filters.closedTo} />
-        <div className="flex items-end gap-2">
-          <Button type="submit" className="min-h-10">
-            {t("requests.applyFilters")}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-10"
-            onClick={() => setSearchParams({})}
-          >
-            {t("requests.clearFilters")}
-          </Button>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="status">{t("requests.status")}</Label>
+            <select
+              id="status"
+              name="status"
+              defaultValue={filters.status ?? ""}
+              className="min-h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
+            >
+              <option value="">{t("requests.allStatuses")}</option>
+              {STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {t(`status.${status}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-end gap-2">
+            <Button type="submit" className="min-h-10">
+              {t("requests.applyFilters")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-10"
+              onClick={() => setSearchParams({})}
+            >
+              {t("requests.clearFilters")}
+            </Button>
+          </div>
         </div>
       </form>
 
       <QueryStatus
         isPending={listQuery.isPending}
         isError={listQuery.isError}
-        isFetching={listQuery.isFetching}
+        isFetching={listQuery.isFetching && !listQuery.isFetchingNextPage}
         errorMessage={listQuery.error?.message}
         isEmpty={items.length === 0}
         emptyLabel={t("query.emptyRequests")}
@@ -207,6 +196,13 @@ export function RequestsPage() {
           <div className="hidden md:block">
             <RequestsTable items={items} user={user} />
           </div>
+          <LoadMore
+            hasNextPage={Boolean(listQuery.hasNextPage)}
+            isFetchingNextPage={listQuery.isFetchingNextPage}
+            onLoadMore={() => {
+              void listQuery.fetchNextPage()
+            }}
+          />
         </div>
       </QueryStatus>
     </div>

@@ -10,22 +10,24 @@ import { useAuth } from "@/features/auth/use-auth"
 import { queryKeys } from "@/features/queues/query-keys"
 import { usePurchaseRequest } from "@/features/queues/use-queue"
 import {
-  BuyerEditPanel,
-  ManualClosePanel,
+  OperationEditPanel,
+  PurchasingRefusePanel,
   ReviewPanel,
+  VarianceAcknowledgePanel,
 } from "@/features/requests/action-panels"
 import { isConcernedActor } from "@/features/requests/concerned-actor"
 import { HistoryTimeline } from "@/features/requests/history-timeline"
 import { ReceiptForm } from "@/features/requests/receipt-form"
-import { ReceiptImage } from "@/features/requests/receipt-image"
+import { RequestPhotos } from "@/features/requests/receipt-image"
+import { proposalPhotosFormData } from "@/features/requests/photo-files-field"
 import type { PurchaseRequestValues } from "@/features/requests/schemas"
 import { api, ApiError } from "@/lib/api-client"
 import { formatYangon } from "@/lib/datetime"
 import { formatMmk } from "@/lib/money"
 import type {
-  ManualReviewBody,
   PatchPurchaseRequestBody,
   PurchaseRequestResponse,
+  RefusePurchaseBody,
   ReviewDecisionBody,
 } from "@/types/api"
 
@@ -44,7 +46,7 @@ export function RequestDetailPage() {
     await queryClient.invalidateQueries({ queryKey: queryKeys.purchaseRequests.all })
     await queryClient.invalidateQueries({ queryKey: queryKeys.queues.all })
     await queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all })
-    await queryClient.invalidateQueries({ queryKey: queryKeys.finance.all })
+    await queryClient.invalidateQueries({ queryKey: queryKeys.reports.all })
   }
 
   function handleMutationError(error: unknown, fallback: string) {
@@ -79,10 +81,22 @@ export function RequestDetailPage() {
     onError: (error) => handleMutationError(error, t("requests.submitFailed")),
   })
 
-  const managerMutation = useMutation({
+  const withdrawMutation = useMutation({
+    mutationFn: () =>
+      api.post<PurchaseRequestResponse, undefined>(
+        `/api/v1/purchase-requests/${id}/withdraw`,
+      ),
+    onSuccess: async () => {
+      setActionError(null)
+      await invalidate()
+    },
+    onError: (error) => handleMutationError(error, t("requests.withdrawFailed")),
+  })
+
+  const financeMutation = useMutation({
     mutationFn: (body: ReviewDecisionBody) =>
       api.post<PurchaseRequestResponse, ReviewDecisionBody>(
-        `/api/v1/purchase-requests/${id}/manager-review`,
+        `/api/v1/purchase-requests/${id}/finance-review`,
         body,
       ),
     onSuccess: async () => {
@@ -118,17 +132,43 @@ export function RequestDetailPage() {
     onError: (error) => handleMutationError(error, t("requests.receiptFailed")),
   })
 
-  const manualMutation = useMutation({
-    mutationFn: (body: ManualReviewBody) =>
-      api.post<PurchaseRequestResponse, ManualReviewBody>(
-        `/api/v1/purchase-requests/${id}/manual-review`,
+  const refuseMutation = useMutation({
+    mutationFn: (body: RefusePurchaseBody) =>
+      api.post<PurchaseRequestResponse, RefusePurchaseBody>(
+        `/api/v1/purchase-requests/${id}/refuse`,
         body,
       ),
     onSuccess: async () => {
       setActionError(null)
       await invalidate()
     },
-    onError: (error) => handleMutationError(error, t("requests.closeFailed")),
+    onError: (error) => handleMutationError(error, t("requests.refuseFailed")),
+  })
+
+  const varianceAckMutation = useMutation({
+    mutationFn: (body: RefusePurchaseBody) =>
+      api.post<PurchaseRequestResponse, RefusePurchaseBody>(
+        `/api/v1/purchase-requests/${id}/variance-acknowledge`,
+        body,
+      ),
+    onSuccess: async () => {
+      setActionError(null)
+      await invalidate()
+    },
+    onError: (error) => handleMutationError(error, t("requests.acknowledgeFailed")),
+  })
+
+  const proposalPhotosMutation = useMutation({
+    mutationFn: (formData: FormData) =>
+      api.postForm<PurchaseRequestResponse>(
+        `/api/v1/purchase-requests/${id}/proposal-photos`,
+        formData,
+      ),
+    onSuccess: async () => {
+      setActionError(null)
+      await invalidate()
+    },
+    onError: (error) => handleMutationError(error, t("requests.proposalFailed")),
   })
 
   const request = detailQuery.data?.purchaseRequest
@@ -136,18 +176,28 @@ export function RequestDetailPage() {
   const actionPending =
     patchMutation.isPending ||
     submitMutation.isPending ||
-    managerMutation.isPending ||
+    withdrawMutation.isPending ||
+    financeMutation.isPending ||
     bossMutation.isPending ||
     receiptMutation.isPending ||
-    manualMutation.isPending
+    refuseMutation.isPending ||
+    varianceAckMutation.isPending ||
+    proposalPhotosMutation.isPending
 
-  async function saveThenSubmit(values: PurchaseRequestValues): Promise<void> {
+  async function saveThenSubmit(
+    values: PurchaseRequestValues,
+    files: File[],
+  ): Promise<void> {
     await patchMutation.mutateAsync({
       title: values.title,
       description: values.description,
       budgetAmount: values.budgetAmount,
       currency: "MMK",
+      outletId: values.outletId,
     })
+    if (files.length > 0) {
+      await proposalPhotosMutation.mutateAsync(proposalPhotosFormData(files))
+    }
     void (await submitMutation.mutateAsync())
   }
 
@@ -173,14 +223,26 @@ export function RequestDetailPage() {
             <Card>
               <CardHeader className="flex flex-row items-start justify-between gap-3">
                 <CardTitle>{request.title}</CardTitle>
-                <StatusBadge status={request.status} />
+                <StatusBadge status={request.status} displayStatus={request.displayStatus} />
               </CardHeader>
               <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
+                <p>
+                  <span className="text-muted-foreground">
+                    {t("requests.number")}:{" "}
+                  </span>
+                  {request.requestNumber}
+                </p>
                 <p>
                   <span className="text-muted-foreground">
                     {t("requests.submitter")}:{" "}
                   </span>
                   {request.submitterName}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">
+                    {t("requests.outlet")}:{" "}
+                  </span>
+                  {request.outletName}
                 </p>
                 <p>
                   <span className="text-muted-foreground">
@@ -236,13 +298,33 @@ export function RequestDetailPage() {
               </CardContent>
             </Card>
 
-            {request.receiptUrl ? (
+            {request.proposalPhotos.length > 0 &&
+            !(concerned && request.status === "SUBMITTED") ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>{t("requests.proposalPhotos")}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <RequestPhotos
+                    photos={request.proposalPhotos}
+                    label={t("requests.proposalPhotos")}
+                    emptyLabel={t("requests.noProposalPhotos")}
+                  />
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {request.receipts.length > 0 ? (
               <Card>
                 <CardHeader>
                   <CardTitle>{t("requests.receipt")}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <ReceiptImage requestId={request.id} />
+                  <RequestPhotos
+                    photos={request.receipts}
+                    label={t("requests.receipt")}
+                    emptyLabel={t("requests.noReceipt")}
+                  />
                 </CardContent>
               </Card>
             ) : null}
@@ -254,31 +336,28 @@ export function RequestDetailPage() {
                 </CardHeader>
                 <CardContent>
                   {request.status === "SUBMITTED" ? (
-                    <BuyerEditPanel
+                    <OperationEditPanel
                       request={request}
                       isPending={actionPending}
                       errorMessage={actionError}
-                      onSave={async (values) => {
+                      onSave={async (values, files) => {
                         await patchMutation.mutateAsync({
                           title: values.title,
                           description: values.description,
                           budgetAmount: values.budgetAmount,
                           currency: "MMK",
+                          outletId: values.outletId,
                         })
+                        if (files.length > 0) {
+                          await proposalPhotosMutation.mutateAsync(
+                            proposalPhotosFormData(files),
+                          )
+                        }
                       }}
-                      onSubmitRequest={(values) => saveThenSubmit(values)}
-                    />
-                  ) : null}
-                  {request.status === "PENDING_MANAGER" ? (
-                    <ReviewPanel
-                      isPending={actionPending}
-                      errorMessage={actionError}
-                      onApprove={(note) =>
-                        managerMutation.mutate({ decision: "APPROVE", note })
-                      }
-                      onReject={(note) =>
-                        managerMutation.mutate({ decision: "REJECT", note })
-                      }
+                      onSubmitRequest={(values, files) => saveThenSubmit(values, files)}
+                      onWithdraw={async () => {
+                        await withdrawMutation.mutateAsync()
+                      }}
                     />
                   ) : null}
                   {request.status === "PENDING_BOSS" ? (
@@ -293,20 +372,39 @@ export function RequestDetailPage() {
                       }
                     />
                   ) : null}
-                  {request.status === "APPROVED_READY" ? (
-                    <ReceiptForm
+                  {request.status === "PENDING_FINANCE" ? (
+                    <ReviewPanel
                       isPending={actionPending}
                       errorMessage={actionError}
-                      onSubmit={async (formData) => {
-                        await receiptMutation.mutateAsync(formData)
-                      }}
+                      onApprove={(note) =>
+                        financeMutation.mutate({ decision: "APPROVE", note })
+                      }
+                      onReject={(note) =>
+                        financeMutation.mutate({ decision: "REJECT", note })
+                      }
                     />
                   ) : null}
-                  {request.status === "MANUAL_REVIEW" ? (
-                    <ManualClosePanel
+                  {request.status === "APPROVED_READY" ? (
+                    <div className="space-y-4">
+                      <ReceiptForm
+                        isPending={actionPending}
+                        errorMessage={actionError}
+                        onSubmit={async (formData) => {
+                          await receiptMutation.mutateAsync(formData)
+                        }}
+                      />
+                      <PurchasingRefusePanel
+                        isPending={actionPending}
+                        onRefuse={(note) => refuseMutation.mutate({ note })}
+                      />
+                    </div>
+                  ) : null}
+                  {request.status === "VARIANCE_REVIEW" &&
+                  request.varianceResult === "OVER_BUDGET" ? (
+                    <VarianceAcknowledgePanel
                       isPending={actionPending}
                       errorMessage={actionError}
-                      onClose={(note) => manualMutation.mutate({ note })}
+                      onAcknowledge={(note) => varianceAckMutation.mutate({ note })}
                     />
                   ) : null}
                 </CardContent>

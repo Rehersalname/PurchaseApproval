@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nara — Cursor skills guide</title>
+  <style>
+    :root {
+      --bg: #f7f4ef;
+      --ink: #1c1917;
+      --muted: #57534e;
+      --card: #fffdf9;
+      --line: #e7e0d5;
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --warn: #9a3412;
+      --warn-soft: #ffedd5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #dbeafe 0%, transparent 55%),
+        radial-gradient(900px 400px at 100% 0%, #ccfbf1 0%, transparent 50%),
+        var(--bg);
+      line-height: 1.55;
+    }
+    main {
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+    h1 {
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      letter-spacing: -0.02em;
+      margin: 0 0 0.4rem;
+    }
+    .lead {
+      color: var(--muted);
+      font-size: 1.05rem;
+      margin: 0 0 1.75rem;
+    }
+    .map {
+      display: grid;
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+      padding: 1rem 1.15rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .map strong { color: var(--accent); }
+    .map ol { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+    .skill {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1.25rem 1.35rem 1.4rem;
+      margin-bottom: 1.25rem;
+    }
+    .skill header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.5rem 0.85rem;
+      margin-bottom: 0.75rem;
+    }
+    .skill h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: -0.01em;
+    }
+    .tag {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .tag.product { background: #e0e7ff; color: #3730a3; }
+    .tag.test { background: var(--warn-soft); color: var(--warn); }
+    .path {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .skill p { margin: 0.45rem 0; }
+    .skill ul { margin: 0.35rem 0 0; padding-left: 1.2rem; }
+    .skill li { margin: 0.25rem 0; }
+    .files {
+      margin-top: 0.9rem;
+      padding-top: 0.85rem;
+      border-top: 1px dashed var(--line);
+    }
+    .files h3 {
+      margin: 0 0 0.45rem;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.4rem 0.5rem 0.4rem 0;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; width: 38%; }
+    code {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.88em;
+      background: #f0ebe3;
+      padding: 0.1em 0.35em;
+      border-radius: 4px;
+    }
+    .note {
+      margin-top: 1.5rem;
+      padding: 1rem 1.15rem;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff7ed;
+      color: #7c2d12;
+      font-size: 0.95rem;
+    }
+    footer {
+      margin-top: 2rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Nara Cursor skills</h1>
+    <p class="lead">
+      Four skills teach the AI how to work in this repo. They sit under
+      <code>.cursor/skills/</code>. <strong>PROJECT_SPEC.md</strong> still wins
+      if anything conflicts.
+    </p>
+
+    <div class="map">
+      <div><strong>How they fit together</strong></div>
+      <ol>
+        <li><strong>purchase-approval</strong> — product locks (what Nara is / is not).</li>
+        <li><strong>purchase-approval-backend</strong> — how to change <code>backend/</code>.</li>
+        <li><strong>purchase-approval-frontend</strong> — how to change <code>frontend/</code>.</li>
+        <li><strong>test</strong> — how to write and run a small, high-value test set.</li>
+      </ol>
+    </div>
+
+    <article class="skill" id="product">
+      <header>
+        <h2>1. purchase-approval</h2>
+        <span class="tag product">Product</span>
+      </header>
+      <p class="path">.cursor/skills/purchase-approval/SKILL.md</p>
+      <p>
+        Short <strong>product lock</strong> file. Agents read this for every
+        change so they do not invent cash ledgers, public register, or wrong roles.
+      </p>
+      <p><strong>Includes:</strong></p>
+      <ul>
+        <li>Approval-only (no cash / opening balance / ledger).</li>
+        <li>Five roles: Operation Manager, Boss, Finance Manager, Purchasing, Admin.</li>
+        <li>FSM statuses through close, plus Needs revise and Withdraw → <code>WITHDRAWN</code>.</li>
+        <li>Variance as routing (within → close; over → Boss + Finance acknowledge).</li>
+        <li>UI locks: MMK, Asia/Yangon, English, Submit-only create, no Submitter column,
+            Yes/No only for account changes, reports snapshot rules.</li>
+        <li>Stack reminder: Vite SPA + Express API (not Next / Nest / FastAPI).</li>
+        <li>Pointers to the backend, frontend, and test skills.</li>
+      </ul>
+      <div class="files">
+        <h3>Files in this skill</h3>
+        <table>
+          <tr><th><code>SKILL.md</code></th><td>Only file — the product locks.</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <article class="skill" id="backend">
+      <header>
+        <h2>2. purchase-approval-backend</h2>
+        <span class="tag">API</span>
+      </header>
+      <p class="path">.cursor/skills/purchase-approval-backend/</p>
+      <p>
+        How to implement and maintain the <strong>Express 5</strong> API in
+        <code>backend/</code>: layers, JWT, RBAC, Prisma, FSM, receipts, hosting.
+      </p>
+      <p><strong>Includes (main skill):</strong></p>
+      <ul>
+        <li>Locked stack (Express, Prisma 7, Postgres, JWT Bearer, Jest).</li>
+        <li>Folder layout (routes → controllers → services → domain).</li>
+        <li>API versioning under <code>/api/v1</code>, error envelope, endpoint checklist.</li>
+        <li>No public register; Admin/Boss create users.</li>
+      </ul>
+      <div class="files">
+        <h3>Supporting files</h3>
+        <table>
+          <tr><th><code>SKILL.md</code></th><td>Entry point + workflow + API overview.</td></tr>
+          <tr><th><code>architecture.md</code></th><td>Boot, env, Prisma models, FSM, services, errors.</td></tr>
+          <tr><th><code>rbac.md</code></th><td>Who may call each endpoint.</td></tr>
+          <tr><th><code>variance.md</code></th><td>Pure <code>checkVariance</code> (within / over budget).</td></tr>
+          <tr><th><code>hosting.md</code></th><td>Render + Supabase, <code>FILE_STORAGE</code>, three-times-daily pause-prevention Action.</td></tr>
+          <tr><th><code>tests.md</code></th><td>Required backend unit/integration cases.</td></tr>
+          <tr><th><code>stack-setup.md</code></th><td><em>Bootstrap only</em> — do not re-scaffold the shipped app.</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <article class="skill" id="frontend">
+      <header>
+        <h2>3. purchase-approval-frontend</h2>
+        <span class="tag">SPA</span>
+      </header>
+      <p class="path">.cursor/skills/purchase-approval-frontend/</p>
+      <p>
+        How to implement and maintain the <strong>Vite + React</strong> SPA in
+        <code>frontend/</code>: layout, auth, React Query, forms, typed API calls.
+      </p>
+      <p><strong>Includes (main skill):</strong></p>
+      <ul>
+        <li>Locked stack (Vite, React 19, Tailwind v4, React Query, RHF + Zod, Vitest).</li>
+        <li>Shipped UI facts (header routes, Submit-only create, Withdraw on Needs revise, etc.).</li>
+        <li>Provider order, file tree, pages / role guards.</li>
+        <li><code>fetch</code> api-client (no axios); multipart for photos.</li>
+      </ul>
+      <div class="files">
+        <h3>Supporting files</h3>
+        <table>
+          <tr><th><code>SKILL.md</code></th><td>Entry point + workflow + routes.</td></tr>
+          <tr><th><code>architecture.md</code></th><td>Providers, layout, auth, forms, header, api-client.</td></tr>
+          <tr><th><code>api-types.md</code></th><td>TypeScript shapes for <code>src/types/api.ts</code> (statuses, DTOs).</td></tr>
+          <tr><th><code>approval-queues.md</code></th><td>Lists, React Query loading UI, OM Save/Submit/Withdraw.</td></tr>
+          <tr><th><code>tests.md</code></th><td>Required Vitest / Testing Library cases.</td></tr>
+          <tr><th><code>stack-setup.md</code></th><td><em>Bootstrap only</em> — do not re-scaffold the shipped SPA.</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <article class="skill" id="test">
+      <header>
+        <h2>4. test</h2>
+        <span class="tag test">Quality</span>
+      </header>
+      <p class="path">.cursor/skills/test/SKILL.md</p>
+      <p>
+        How agents should <strong>add and run tests</strong>: small set, high value,
+        behavior-focused — not coverage hunting.
+      </p>
+      <p><strong>Includes:</strong></p>
+      <ul>
+        <li>Workflow: find existing tests → extend → run only relevant files.</li>
+        <li>What to cover (FSM, variance, RBAC, multipart 422, UI labels) and what to skip.</li>
+        <li>Where tests live: Jest under <code>backend/tests/</code>, Vitest colocated in <code>frontend/</code>.</li>
+        <li>Commands and a short report format for the agent reply.</li>
+        <li>Pointers to backend/frontend <code>tests.md</code> checklists.</li>
+      </ul>
+      <div class="files">
+        <h3>Files in this skill</h3>
+        <table>
+          <tr><th><code>SKILL.md</code></th><td>Only file — testing policy for the whole repo.</td></tr>
+        </table>
+      </div>
+    </article>
+
+    <div class="note">
+      <strong>Tip:</strong> For day-to-day work, start with
+      <code>purchase-approval</code> + either backend or frontend.
+      Use <code>test</code> when writing or running tests.
+      Ignore <code>stack-setup.md</code> unless you are rebuilding from zero.
+    </div>
+
+    <footer>
+      Generated for local reading. Source of truth for product behavior remains
+      <code>PROJECT_SPEC.md</code>.
+    </footer>
+  </main>
+</body>
+</html>

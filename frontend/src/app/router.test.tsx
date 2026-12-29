@@ -1,4 +1,4 @@
-import { buyerUser } from "@/test/fixtures"
+import { buyerUser, managerUser } from "@/test/fixtures"
 import { renderApp, screen } from "@/test/render"
 
 describe("router", () => {
@@ -19,5 +19,13 @@ describe("router", () => {
     expect(
       await screen.findByRole("heading", { name: "Settings" }),
     ).toBeInTheDocument()
+  })
+
+  it("keeps the Buyer-only new request page hidden from a Manager", async () => {
+    await renderApp(null, { route: "/requests/new", user: managerUser })
+    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "New request" }),
+    ).not.toBeInTheDocument()
   })
 })

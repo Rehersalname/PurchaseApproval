@@ -2,10 +2,15 @@ import type { Request, Response, NextFunction } from "express"
 import type { Role } from "@prisma/client"
 import { matchedData } from "express-validator"
 import * as usersService from "../services/users.service"
+import { inlineContentDisposition } from "../utils/content-disposition"
 
 export async function list(req: Request, res: Response, next: NextFunction) {
   try {
-    const result = await usersService.listUsers()
+    const { limit, cursor } = matchedData(req, { locations: ["query"] }) as {
+      limit?: number
+      cursor?: string
+    }
+    const result = await usersService.listUsers({ limit, cursor })
     res.status(200).json(result)
   } catch (error) {
     next(error)
@@ -27,6 +32,16 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export async function remove(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = matchedData(req) as { id: string }
+    await usersService.deleteUser(req.userId as string, id)
+    res.status(204).send()
+  } catch (error) {
+    next(error)
+  }
+}
+
 export async function patch(req: Request, res: Response, next: NextFunction) {
   try {
     const data = matchedData(req) as {
@@ -41,6 +56,26 @@ export async function patch(req: Request, res: Response, next: NextFunction) {
       isActive: data.isActive,
     })
     res.status(200).json(result)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function changeOwnPassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as { currentPassword: string; newPassword: string }
+    await usersService.changeOwnPassword(req.userId as string, data)
+    res.status(204).send()
+  } catch (error) {
+    next(error)
+  }
+}
+
+export async function resetPassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    const data = matchedData(req) as { id: string; password: string }
+    await usersService.resetUserPassword(req.userId as string, data.id, data.password)
+    res.status(204).send()
   } catch (error) {
     next(error)
   }
@@ -72,7 +107,7 @@ export async function avatarFile(req: Request, res: Response, next: NextFunction
     const { id } = matchedData(req) as { id: string }
     const { stream, mimeType, originalName } = await usersService.streamAvatarFile(id)
     res.setHeader("Content-Type", mimeType)
-    res.setHeader("Content-Disposition", `inline; filename="${originalName}"`)
+    res.setHeader("Content-Disposition", inlineContentDisposition(originalName))
     stream.on("error", next)
     stream.pipe(res)
   } catch (error) {

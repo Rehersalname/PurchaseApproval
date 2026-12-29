@@ -11,7 +11,12 @@ export interface ApiErrorDetail {
   message: string
 }
 
-export type Role = "BUYER" | "MANAGER" | "BOSS" | "ADMIN"
+export type Role =
+  | "OPERATION_MANAGER"
+  | "BOSS"
+  | "FINANCE_MANAGER"
+  | "PURCHASING"
+  | "ADMIN"
 
 export interface User {
   id: string
@@ -21,12 +26,6 @@ export interface User {
   isActive: boolean
   createdAt?: string
   avatarUrl: string | null
-}
-
-export interface RegisterRequest {
-  name: string
-  email: string
-  password: string
 }
 
 export interface LoginRequest {
@@ -45,15 +44,25 @@ export interface MeResponse {
 
 export type PurchaseRequestStatus =
   | "SUBMITTED"
-  | "PENDING_MANAGER"
   | "PENDING_BOSS"
+  | "PENDING_FINANCE"
   | "APPROVED_READY"
   | "RECEIPT_LOGGED"
-  | "FINANCE_REVIEW"
-  | "MANUAL_REVIEW"
+  | "VARIANCE_REVIEW"
   | "CLOSED"
+  | "WITHDRAWN"
 
-export type QueueName = "manager" | "boss" | "buyer" | "finance"
+export type DisplayStatusCode =
+  | PurchaseRequestStatus
+  | "DRAFT"
+  | "NEEDS_REVISE"
+  | "BOSS_ACKNOWLEDGED"
+  | "FINANCE_ACKNOWLEDGED"
+  | "BOSS_AND_FINANCE_ACKNOWLEDGED"
+
+export type VarianceResult = "WITHIN_BUDGET" | "OVER_BUDGET"
+
+export type QueueName = "boss" | "finance" | "purchasing" | "operations"
 
 export interface PurchaseRequestEvent {
   id: string
@@ -68,19 +77,47 @@ export interface PurchaseRequestEvent {
   actorAvatarUrl: string | null
 }
 
+export interface RequestPhoto {
+  id: string
+  url: string
+  mimeType: string
+  downloadName: string
+  sortOrder: number
+}
+
+export type ReceiptPublic = RequestPhoto
+
+export interface Outlet {
+  id: string
+  name: string
+  isActive: boolean
+}
+
+export interface OutletListResponse {
+  items: Outlet[]
+}
+
 export interface PurchaseRequest {
   id: string
+  requestNumber: string
   title: string
   description: string | null
   budgetAmount: number
   amount: number | null
   currency: string
   status: PurchaseRequestStatus
-  receiptUrl: string | null
-  receiptMimeType: string | null
-  receiptOriginalName: string | null
+  displayStatus?: DisplayStatusCode
+  varianceResult?: VarianceResult | null
+  bossVarianceAcknowledgedAt?: string | null
+  bossVarianceNote?: string | null
+  financeVarianceAcknowledgedAt?: string | null
+  financeVarianceNote?: string | null
+  receipts: ReceiptPublic[]
+  proposalPhotos: RequestPhoto[]
   submitterId: string
   submitterName: string
+  outletId: string
+  outletName: string
   reviewerNote: string | null
   createdAt: string
   updatedAt: string
@@ -101,6 +138,8 @@ export interface PurchaseRequestListFilters {
 
 export interface PurchaseRequestListResponse {
   items: PurchaseRequest[]
+  nextCursor: string | null
+  actionableCount: number
 }
 
 export interface PurchaseRequestResponse {
@@ -112,6 +151,7 @@ export interface CreatePurchaseRequestBody {
   description?: string
   budgetAmount: number
   currency?: string
+  outletId: string
 }
 
 export interface PatchPurchaseRequestBody {
@@ -119,6 +159,7 @@ export interface PatchPurchaseRequestBody {
   description?: string
   budgetAmount?: number
   currency?: string
+  outletId?: string
 }
 
 export interface ReviewDecisionBody {
@@ -126,13 +167,13 @@ export interface ReviewDecisionBody {
   note?: string
 }
 
-export interface LogReceiptFormFields {
-  amount: number
-  receipt: File
+export interface RefusePurchaseBody {
+  note: string
 }
 
-export interface ManualReviewBody {
-  note: string
+export interface LogReceiptFormFields {
+  amount: number
+  receipt: File[]
 }
 
 export interface CreateUserBody {
@@ -148,8 +189,18 @@ export interface PatchUserBody {
   isActive?: boolean
 }
 
+export interface ChangePasswordBody {
+  currentPassword: string
+  newPassword: string
+}
+
+export interface ResetPasswordBody {
+  password: string
+}
+
 export interface UserListResponse {
   items: User[]
+  nextCursor: string | null
 }
 
 export interface UserResponse {
@@ -164,52 +215,48 @@ export interface AppNotification {
   body: string
   readAt: string | null
   createdAt: string
+  needsAction: boolean
 }
 
 export interface NotificationListResponse {
   items: AppNotification[]
+  nextCursor: string | null
+  needsActionCount: number
 }
 
-export interface FinanceSummaryResponse {
-  cashBalance: number
-  cashEquivalentsBalance: number
-  combinedLiquidity: number
-}
+export type ReportSnapshotOm = "DRAFT" | "SUBMITTED" | "REVISE"
+export type ReportSnapshotReview = "PENDING" | "APPROVED" | "REJECTED"
+export type ReportSnapshotPurchasing = "PENDING" | "LOGGED" | "REFUSED"
 
-export interface FinancialAccount {
+export interface ReportItem {
   id: string
-  name: string
-  kind: "CASH" | "CASH_EQUIVALENT" | "EXPENSE"
-  isDefaultCash: boolean
-  openingBalance: number
-}
-
-export interface FinancialAccountListResponse {
-  items: FinancialAccount[]
-}
-
-export interface PatchAccountBody {
-  openingBalance: number
-}
-
-export interface ClosedPurchase {
-  id: string
+  requestNumber: string
   title: string
+  outletName: string
   submitterName: string
+  status: PurchaseRequestStatus
+  displayStatus?: DisplayStatusCode
+  operationManager: ReportSnapshotOm
+  boss: ReportSnapshotReview | null
+  finance: ReportSnapshotReview | null
+  purchasing: ReportSnapshotPurchasing | null
   budgetAmount: number
-  amount: number
-  varianceAmount: number
-  withinBudget: boolean
+  amount: number | null
+  varianceAmount: number | null
+  withinBudget: boolean | null
+  createdAt: string
   closedAt: string | null
   currency: string
 }
 
-export interface FinanceReportsResponse {
-  items: ClosedPurchase[]
+export interface ReportsResponse {
+  items: ReportItem[]
   totals: {
     count: number
     totalActual: number
     totalBudget: number
     overBudgetCount: number
+    withinBudgetCount: number
+    ongoingCount: number
   }
 }

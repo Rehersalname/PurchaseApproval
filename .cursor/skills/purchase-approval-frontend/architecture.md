@@ -23,13 +23,13 @@ Responsive: mobile-first Tailwind. Header wraps (`flex-col gap-3 md:flex-row md:
 </div>
 ```
 
-Vite: `{children}` is `<Outlet />`. Next: `{children}` is the App Router `children` from the root layout (Header lives in the client layout wrapper).
+Vite: `{children}` is `<Outlet />`.
 
-Pages are empty on purpose except queues: an `<h1>` and one sentence. No charts, no fake stats.
+Do not add charts or fake stats. Home, Profile, Settings, Requests, Reports, and Users are real product pages — not empty chrome.
 
 ## Providers
 
-`src/app/providers.tsx` accepts `children` (and on Vite, optional `queryClient` for tests):
+`src/app/providers.tsx` accepts `children` (and optional `queryClient` for tests):
 
 ```tsx
 <QueryClientProvider client={queryClient}>
@@ -37,7 +37,7 @@ Pages are empty on purpose except queues: an `<h1>` and one sentence. No charts,
 </QueryClientProvider>
 ```
 
-**Vite `src/main.tsx`:**
+**`src/main.tsx`:**
 
 ```tsx
 createRoot(document.getElementById("root")!).render(
@@ -49,19 +49,18 @@ createRoot(document.getElementById("root")!).render(
 )
 ```
 
-**Next `src/app/layout.tsx`:** Server Component. Import `globals.css`. Wrap `<body>` with `<AppProviders>`. Put `AppLayout` inside providers (client wrapper) so `Header` can call `useAuth`.
-
 ## API client
 
 `src/lib/api-client.ts` — thin `fetch` wrapper:
 
-- `baseURL` from `getApiBaseUrl()`
+- `baseURL` from `getApiBaseUrl()` (local default `http://localhost:3000`; Render static sets `VITE_API_BASE_URL` at build time)
 - JSON headers
 - If `getAccessToken()` is set, send `Authorization: Bearer ${token}`
+- Receipt and avatar bytes: `api.getBlob` on authenticated GET paths. Do not use public bucket URLs or put Supabase keys in the SPA.
 - Throw a typed `ApiError` on non-OK (`status`, `code?`, `message` from `{ error: { code, message } }` when present)
 - Helpers: `api.get<T>(path)`, `api.post<T, B>(path, body?)` with explicit generics from `src/types/api.ts`
 - `api.postForm<T>(path, formData: FormData)` — same auth/error handling; **do not** set `Content-Type` (browser sets multipart boundary). Used for receipt photo upload.
-- `api.getBlob(path)` — returns `Blob` (receipt-file). Not JSON.
+- `api.getBlob(path)` — returns `Blob` (`.../receipts/:receiptId/file`). Not JSON.
 
 Never return `Response.json()` as `any`.
 
@@ -86,8 +85,8 @@ Boot:
 Actions:
 
 - `login(body: LoginRequest)` → `POST /api/v1/auth/login` → store token → set user → invalidate `queryKeys.auth.me`
-- `register(body: RegisterRequest)` → `POST /api/v1/auth/register` → same
 - `logout()` → clear token, `queryClient.removeQueries({ queryKey: ["auth"] })`, `user = null`
+- There is **no** `register` action. Admin/Boss create users on `/users` (`POST /api/v1/users`) and stay signed in as themselves
 
 `useAuth()` throws if used outside `AuthProvider`.
 
@@ -98,13 +97,13 @@ While `!isReady`, guards render a small centered "Loading…" label, not the pag
 Zod schemas in `src/features/auth/schemas.ts`:
 
 - Login: `email` (email), `password` (min 1)
-- Register: `name` (min 1), `email` (email), `password` (min 8)
+- Create user (`/users`, Admin/Boss): `name` (min 1), `email` (email), `password` (min 8), `role`
 
 `useForm` + `zodResolver`. Do **not** pass a single generic `useForm<z.infer<typeof schema>>()` when input and output differ (`z.coerce` / `.transform`). Omit the generic or pass `useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>()`.
 
-Native `<form noValidate>` + `register()`. Submit calls `login` / `register`, then navigate to `/`. Map API errors to a form-level message.
+Native `<form noValidate>` + `register()`. Login submit calls `login`, then navigate to `/`. Map API errors to a form-level message. Do not add a public register form.
 
-Receipt logging (Buyer, ready-to-buy): Zod + RHF for `amount` (≥ 0) plus a file field. Before submit, `await compressReceipt(file)` from `src/lib/compress-receipt.ts`. Show “Compressing photo…” and a thumbnail of the compressed result. Build `FormData` with `amount` and `receipt` (the compressed `File`). JPEG/PNG/WebP only.
+Receipt logging (Purchasing, `APPROVED_READY`): Zod + RHF for one `amount` (≥ 0) plus **1–5** files via shared `photo-files-field` / compress helper. Show “Compressing photo…” and a thumbnail per file. Build `FormData` with `amount` and file field `receipt` appended 1–5 times. JPEG/PNG/WebP only. Cannot add photos after the request leaves `APPROVED_READY`. Same panel may **refuse to buy** with a required note.
 
 ```ts
 import imageCompression from "browser-image-compression"
@@ -143,11 +142,11 @@ export function formatYangon(iso: string): string {
     minute: "2-digit",
     hour12: true,
   }).format(new Date(iso))
-  return `${body} (Yangon)`
+  return `${body}`
 }
 ```
 
-Always include date **and** time plus the `(Yangon)` label, e.g. `9 Sep 2026, 4:12 PM (Yangon)`. Do not use the browser’s local zone in v1. Do not show UTC in the UI.
+Always include date **and** time, e.g. `9 Sep 2026, 4:12 PM`. Settings states that times are Myanmar time. Do not append `(Yangon)`. Do not use the browser’s local zone in v1. Do not show UTC in the UI.
 
 ## Routes
 
@@ -166,19 +165,22 @@ createBrowserRouter([
           { path: "profile", element: <ProfilePage /> },
           { path: "settings", element: <SettingsPage /> },
           {
-            element: <RoleRoute allow={["MANAGER"]} />,
-            children: [
-              { path: "queues/manager", element: <ManagerQueuePage /> },
-              { path: "queues/finance", element: <FinanceQueuePage /> },
-            ],
+            element: <RoleRoute allow={["OPERATION_MANAGER"]} />,
+            children: [{ path: "requests/new", element: <NewRequestPage /> }],
           },
+          {
+            element: <RoleRoute allow={["ADMIN", "BOSS"]} />,
+            children: [{ path: "users", element: <UsersPage /> }],
+          },
+          { path: "requests", element: <RequestsPage /> },
+          { path: "requests/:id", element: <RequestDetailPage /> },
+          { path: "reports", element: <ReportsPage /> },
         ],
       },
       {
         element: <GuestRoute />,
         children: [
           { path: "login", element: <LoginPage /> },
-          { path: "register", element: <RegisterPage /> },
         ],
       },
     ],
@@ -192,10 +194,8 @@ createBrowserRouter([
 
 `RoleRoute`: if `user.role` not in `allow` → `<Navigate to="/" replace />`, else `<Outlet />`.
 
-**Next.js:** same rules in small client wrappers (`ProtectedRoute`, `GuestRoute`, `RoleRoute`) around each page. Use `useRouter().replace(...)` from `next/navigation`. Static export cannot use `next.config` redirects.
-
 ## Header
 
-Flex wrap. Links: Home, Profile, Settings. If authenticated, queue links for that role: `BUYER` → buyer queue; `BOSS` → boss queue; **`MANAGER` (Finance Manager) → both manager and finance queues**. **`ADMIN` or `BOSS` → Users** (`/users`). `ADMIN` has no Approve/Reject queues. Logged out: Login + Register. Logged in: Logout.
+Flex wrap. Links: Home, Requests, Reports, Profile, Settings. **`ADMIN` or `BOSS` → Users** (`/users`). No `/queues/:name` header links. Logged out: Login only (no Register). Logged in: Logout with Yes/No confirm. Requests list filters: Status + From / To (created).
 
 Active link: `aria-current="page"` plus a visible underline/weight change.

@@ -22,9 +22,10 @@ export function RequestsTable({
       <table className="w-full min-w-[48rem] text-left text-sm">
         <thead className="bg-muted/60 text-muted-foreground">
           <tr>
+            <th className="px-3 py-2 font-medium">{t("requests.number")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.titleLabel")}</th>
+            <th className="px-3 py-2 font-medium">{t("requests.outlet")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.status")}</th>
-            <th className="px-3 py-2 font-medium">{t("requests.submitter")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.budgetAmount")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.amount")}</th>
             <th className="px-3 py-2 font-medium">{t("requests.created")}</th>
@@ -36,15 +37,16 @@ export function RequestsTable({
         <tbody>
           {items.map((item) => (
             <tr key={item.id} className="border-t">
+              <td className="px-3 py-2 whitespace-nowrap font-medium">{item.requestNumber}</td>
               <td className="px-3 py-2">
                 <Link to={`/requests/${item.id}`} className="font-medium hover:underline">
                   {item.title}
                 </Link>
               </td>
+              <td className="px-3 py-2">{item.outletName}</td>
               <td className="px-3 py-2">
-                <StatusBadge status={item.status} />
+                  <StatusBadge status={item.status} displayStatus={item.displayStatus} />
               </td>
-              <td className="px-3 py-2">{item.submitterName}</td>
               <td className="px-3 py-2">{formatMmk(item.budgetAmount)}</td>
               <td className="px-3 py-2">
                 {item.amount === null ? t("common.none") : formatMmk(item.amount)}

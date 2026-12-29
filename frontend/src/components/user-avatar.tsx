@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { ImageLightbox } from "@/components/image-lightbox"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { api } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
@@ -21,11 +22,13 @@ export function UserAvatar({
   name,
   size = "default",
   className,
+  enlargeable = true,
 }: {
   avatarUrl: string | null
   name: string
   size?: "sm" | "default" | "lg"
   className?: string
+  enlargeable?: boolean
 }) {
   const [src, setSrc] = useState<string | null>(null)
   const initials = getInitials(name)
@@ -65,7 +68,7 @@ export function UserAvatar({
     }
   }, [avatarUrl])
 
-  return (
+  const avatar = (
     <Avatar
       size={size}
       className={cn(
@@ -80,4 +83,14 @@ export function UserAvatar({
       </AvatarFallback>
     </Avatar>
   )
+
+  if (enlargeable && src) {
+    return (
+      <ImageLightbox src={src} alt={name} triggerClassName="rounded-full">
+        {avatar}
+      </ImageLightbox>
+    )
+  }
+
+  return avatar
 }

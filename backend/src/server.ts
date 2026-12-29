@@ -1,9 +1,13 @@
 import { env } from "./config/env"
 import { createApp } from "./app"
-import { ensureDefaultAccounts } from "./services/ledger.service"
+import { ensureStorageReady } from "./services/file-store"
 
 async function main() {
-  await ensureDefaultAccounts()
+  try {
+    await ensureStorageReady()
+  } catch (error) {
+    console.error("Supabase storage bootstrap failed; photo uploads will retry on demand", error)
+  }
   const app = createApp()
   app.listen(env.PORT, "0.0.0.0", () => {
     console.log(`Purchase Approval API listening on port ${env.PORT}`)

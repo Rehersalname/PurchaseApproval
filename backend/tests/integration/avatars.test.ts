@@ -6,6 +6,7 @@ import { env } from "../../src/config/env"
 import { prisma } from "../../src/db/prisma"
 import type { Role } from "../../src/types/role"
 import { createTestUser } from "../helpers/users"
+import { createTestOutlet } from "../helpers/outlets"
 
 const app = createApp()
 
@@ -15,7 +16,13 @@ const png = Buffer.from(
   "base64",
 )
 
-const ROLES: Role[] = ["BUYER", "MANAGER", "BOSS", "ADMIN"]
+const ROLES: Role[] = [
+  "OPERATION_MANAGER",
+  "BOSS",
+  "FINANCE_MANAGER",
+  "PURCHASING",
+  "ADMIN",
+]
 
 function avatarPath(userId: string) {
   return `/api/v1/users/${userId}/avatar-file`
@@ -24,9 +31,9 @@ function avatarPath(userId: string) {
 describe("profile pictures", () => {
   it.each(ROLES)("lets a %s upload their own avatar", async (role) => {
     const account = await createTestUser(role)
-    const file = role === "MANAGER" ? png : jpeg
-    const filename = role === "MANAGER" ? "a.png" : "a.jpg"
-    const contentType = role === "MANAGER" ? "image/png" : "image/jpeg"
+    const file = role === "FINANCE_MANAGER" ? png : jpeg
+    const filename = role === "FINANCE_MANAGER" ? "a.png" : "a.jpg"
+    const contentType = role === "FINANCE_MANAGER" ? "image/png" : "image/jpeg"
 
     const uploaded = await request(app)
       .post("/api/v1/users/me/avatar")
@@ -46,7 +53,7 @@ describe("profile pictures", () => {
 
   it("lets another authenticated user GET the avatar file", async () => {
     const admin = await createTestUser("ADMIN")
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
 
     const uploaded = await request(app)
       .post("/api/v1/users/me/avatar")
@@ -62,7 +69,7 @@ describe("profile pictures", () => {
   })
 
   it("returns 404 for a missing avatar or unknown user", async () => {
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const missingFile = await request(app)
       .get(avatarPath(buyer.user.id))
       .set("Authorization", `Bearer ${buyer.accessToken}`)
@@ -82,7 +89,7 @@ describe("profile pictures", () => {
   })
 
   it("returns 422 for a missing file or non-image", async () => {
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const missing = await request(app)
       .post("/api/v1/users/me/avatar")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
@@ -98,10 +105,30 @@ describe("profile pictures", () => {
       })
     expect(plaintext.status).toBe(422)
     expect(plaintext.body.error.code).toBe("VALIDATION_ERROR")
+
+    const spoofed = await request(app)
+      .post("/api/v1/users/me/avatar")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .attach("avatar", Buffer.from("hello"), {
+        filename: "a.jpg",
+        contentType: "image/jpeg",
+      })
+    expect(spoofed.status).toBe(422)
+    expect(spoofed.body.error.code).toBe("VALIDATION_ERROR")
+
+    const oversized = await request(app)
+      .post("/api/v1/users/me/avatar")
+      .set("Authorization", `Bearer ${buyer.accessToken}`)
+      .attach("avatar", Buffer.alloc(5 * 1024 * 1024 + 1), {
+        filename: "large.jpg",
+        contentType: "image/jpeg",
+      })
+    expect(oversized.status).toBe(422)
+    expect(oversized.body.error.code).toBe("VALIDATION_ERROR")
   })
 
   it("DELETE clears the file and /me avatarUrl", async () => {
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const uploaded = await request(app)
       .post("/api/v1/users/me/avatar")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
@@ -126,7 +153,7 @@ describe("profile pictures", () => {
   })
 
   it("replace deletes the previous stored file", async () => {
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
     const first = await request(app)
       .post("/api/v1/users/me/avatar")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
@@ -157,7 +184,8 @@ describe("profile pictures", () => {
   })
 
   it("includes actorAvatarUrl on purchase-request events", async () => {
-    const buyer = await createTestUser("BUYER")
+    const buyer = await createTestUser("OPERATION_MANAGER")
+    const outlet = await createTestOutlet()
     await request(app)
       .post("/api/v1/users/me/avatar")
       .set("Authorization", `Bearer ${buyer.accessToken}`)
@@ -171,6 +199,7 @@ describe("profile pictures", () => {
         budgetAmount: 10,
         currency: "MMK",
         submit: true,
+        outletId: outlet.id,
       })
     expect(created.status).toBe(201)
 

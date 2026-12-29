@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { queryKeys } from "@/features/queues/query-keys"
 import { api, buildQuery } from "@/lib/api-client"
+import { PAGE_LIMIT } from "@/lib/pagination"
 import type {
   PurchaseRequestListFilters,
   PurchaseRequestListResponse,
@@ -9,27 +10,40 @@ import type {
 } from "@/types/api"
 
 const QUEUE_STATUS: Record<QueueName, PurchaseRequestListFilters["status"]> = {
-  manager: "PENDING_MANAGER",
   boss: "PENDING_BOSS",
-  buyer: "APPROVED_READY",
-  finance: "MANUAL_REVIEW",
+  finance: "PENDING_FINANCE",
+  purchasing: "APPROVED_READY",
+  operations: "SUBMITTED",
 }
 
 export function useQueue(name: QueueName) {
   const status = QUEUE_STATUS[name]
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: queryKeys.queues.byName(name),
-    queryFn: () =>
+    queryFn: ({ pageParam }) =>
       api.get<PurchaseRequestListResponse>(
-        `/api/v1/purchase-requests${buildQuery({ status })}`,
+        `/api/v1/purchase-requests${buildQuery({
+          status,
+          limit: PAGE_LIMIT,
+          cursor: pageParam,
+        })}`,
       ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   })
+  return {
+    ...query,
+    items: query.data?.pages.flatMap((page) => page.items) ?? [],
+  }
 }
 
-export function usePurchaseRequests(filters: PurchaseRequestListFilters = {}) {
-  return useQuery({
+export function usePurchaseRequests(
+  filters: PurchaseRequestListFilters = {},
+  options: { enabled?: boolean } = {},
+) {
+  const query = useInfiniteQuery({
     queryKey: queryKeys.purchaseRequests.list(filters),
-    queryFn: () =>
+    queryFn: ({ pageParam }) =>
       api.get<PurchaseRequestListResponse>(
         `/api/v1/purchase-requests${buildQuery({
           status: filters.status,
@@ -40,9 +54,19 @@ export function usePurchaseRequests(filters: PurchaseRequestListFilters = {}) {
           updatedTo: filters.updatedTo,
           closedFrom: filters.closedFrom,
           closedTo: filters.closedTo,
+          limit: PAGE_LIMIT,
+          cursor: pageParam,
         })}`,
       ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: options.enabled ?? true,
   })
+  return {
+    ...query,
+    items: query.data?.pages.flatMap((page) => page.items) ?? [],
+    actionableCount: query.data?.pages[0]?.actionableCount ?? 0,
+  }
 }
 
 export function usePurchaseRequest(id: string | undefined) {

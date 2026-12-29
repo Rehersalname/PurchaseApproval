@@ -1,4 +1,4 @@
-import { loginSchema, registerSchema } from "@/features/auth/schemas"
+import { changePasswordSchema, loginSchema, registerSchema } from "@/features/auth/schemas"
 
 describe("auth schemas", () => {
   it("rejects empty and invalid login emails", () => {
@@ -10,7 +10,7 @@ describe("auth schemas", () => {
     ).toBe(false)
   })
 
-  it("rejects a register password shorter than 8 characters", () => {
+  it("rejects a create-user password shorter than 8 characters", () => {
     const result = registerSchema.safeParse({
       name: "Ada",
       email: "ada@example.com",
@@ -28,6 +28,23 @@ describe("auth schemas", () => {
         name: "Ada",
         email: "ada@example.com",
         password: "password1",
+      }).success,
+    ).toBe(true)
+  })
+
+  it("requires matching new passwords", () => {
+    expect(
+      changePasswordSchema.safeParse({
+        currentPassword: "Password123!",
+        newPassword: "Newpass123!",
+        confirmPassword: "Different1!",
+      }).success,
+    ).toBe(false)
+    expect(
+      changePasswordSchema.safeParse({
+        currentPassword: "Password123!",
+        newPassword: "Newpass123!",
+        confirmPassword: "Newpass123!",
       }).success,
     ).toBe(true)
   })

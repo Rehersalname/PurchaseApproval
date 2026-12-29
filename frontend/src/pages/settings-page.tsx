@@ -1,75 +1,54 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
+import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ModeToggle } from "@/components/mode-toggle"
 import { PageHeader } from "@/components/page-header"
-import { QueryStatus } from "@/components/query-status"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { queryKeys } from "@/features/queues/query-keys"
+import {
+  changePasswordSchema,
+  type ChangePasswordValues,
+} from "@/features/auth/schemas"
 import { api, ApiError } from "@/lib/api-client"
-import type { FinancialAccount, FinancialAccountListResponse } from "@/types/api"
+import type { ChangePasswordBody } from "@/types/api"
 
 export function SettingsPage() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const [cash, setCash] = useState("")
-  const [equivalents, setEquivalents] = useState("")
-  const [message, setMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const accountsQuery = useQuery({
-    queryKey: queryKeys.finance.accounts,
-    queryFn: async () => {
-      const data = await api.get<FinancialAccountListResponse>("/api/v1/finance/accounts")
-      const cashAccount = data.items.find((item) => item.kind === "CASH" && item.isDefaultCash)
-      const cashEqAccount = data.items.find((item) => item.kind === "CASH_EQUIVALENT")
-      setCash(String(cashAccount?.openingBalance ?? 0))
-      setEquivalents(String(cashEqAccount?.openingBalance ?? 0))
-      return data
-    },
-  })
-
-  const cashAccount = accountsQuery.data?.items.find(
-    (item) => item.kind === "CASH" && item.isDefaultCash,
+  const [passwordMessage, setPasswordMessage] = useState<string | null>(null)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [pendingPassword, setPendingPassword] = useState<ChangePasswordBody | null>(
+    null,
   )
-  const cashEqAccount = accountsQuery.data?.items.find((item) => item.kind === "CASH_EQUIVALENT")
 
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      const patches: Array<Promise<unknown>> = []
-      if (cashAccount) {
-        patches.push(
-          api.patch<{ financialAccount: FinancialAccount }, { openingBalance: number }>(
-            `/api/v1/finance/accounts/${cashAccount.id}`,
-            { openingBalance: Number(cash) },
-          ),
-        )
-      }
-      if (cashEqAccount) {
-        patches.push(
-          api.patch<{ financialAccount: FinancialAccount }, { openingBalance: number }>(
-            `/api/v1/finance/accounts/${cashEqAccount.id}`,
-            { openingBalance: Number(equivalents) },
-          ),
-        )
-      }
-      await Promise.all(patches)
-    },
-    onSuccess: async () => {
-      setMessage(t("settings.saved"))
-      setError(null)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.finance.all })
-    },
-    onError: (err: unknown) => {
-      setMessage(null)
-      setError(err instanceof ApiError ? err.message : t("settings.saveFailed"))
+  const form = useForm<ChangePasswordValues>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
     },
   })
 
-  const canSave = Boolean(cashAccount || cashEqAccount)
+  const changePassword = useMutation({
+    mutationFn: (body: ChangePasswordBody) =>
+      api.post<void, ChangePasswordBody>("/api/v1/users/me/password", body),
+    onSuccess: () => {
+      setPasswordError(null)
+      setPasswordMessage(t("settings.passwordChanged"))
+      form.reset()
+    },
+    onError: (error) => {
+      setPasswordMessage(null)
+      setPasswordError(
+        error instanceof ApiError ? error.message : t("settings.passwordFailed"),
+      )
+    },
+  })
 
   return (
     <div className="space-y-6">
@@ -84,70 +63,112 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <QueryStatus
-        isPending={accountsQuery.isPending}
-        isError={accountsQuery.isError}
-        isFetching={accountsQuery.isFetching}
-        errorMessage={accountsQuery.error?.message}
-        isEmpty={false}
-        pendingLabel={t("common.loading")}
-        onRetry={() => {
-          void accountsQuery.refetch()
-        }}
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("settings.openingBalances")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              className="grid max-w-md gap-4"
-              onSubmit={(event) => {
-                event.preventDefault()
-                saveMutation.mutate()
-              }}
-            >
-              {message ? <p className="text-sm">{message}</p> : null}
-              {error ? (
+      <Card className="max-w-xl">
+        <CardHeader>
+          <CardTitle>{t("settings.passwordTitle")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form
+            noValidate
+            className="grid gap-3"
+            onSubmit={(event) => {
+              void form.handleSubmit((values) =>
+                setPendingPassword({
+                  currentPassword: values.currentPassword,
+                  newPassword: values.newPassword,
+                }),
+              )(event)
+            }}
+          >
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="currentPassword">{t("settings.currentPassword")}</Label>
+              <Input
+                id="currentPassword"
+                type="password"
+                className="min-h-10"
+                autoComplete="current-password"
+                {...form.register("currentPassword")}
+              />
+              {form.formState.errors.currentPassword ? (
                 <p role="alert" className="text-sm text-destructive">
-                  {error}
+                  {form.formState.errors.currentPassword.message}
                 </p>
               ) : null}
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="cash">{t("settings.cash")}</Label>
-                <Input
-                  id="cash"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  className="min-h-10"
-                  value={cash}
-                  onChange={(event) => setCash(event.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="cash-equivalents">{t("settings.cashEquivalents")}</Label>
-                <Input
-                  id="cash-equivalents"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  className="min-h-10"
-                  value={equivalents}
-                  onChange={(event) => setEquivalents(event.target.value)}
-                />
-              </div>
-              <Button
-                type="submit"
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="newPassword">{t("settings.newPassword")}</Label>
+              <Input
+                id="newPassword"
+                type="password"
                 className="min-h-10"
-                disabled={saveMutation.isPending || !canSave}
-              >
-                {t("common.save")}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </QueryStatus>
+                autoComplete="new-password"
+                {...form.register("newPassword")}
+              />
+              {form.formState.errors.newPassword ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {form.formState.errors.newPassword.message}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="confirmPassword">{t("settings.confirmPassword")}</Label>
+              <Input
+                id="confirmPassword"
+                type="password"
+                className="min-h-10"
+                autoComplete="new-password"
+                {...form.register("confirmPassword")}
+              />
+              {form.formState.errors.confirmPassword ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {form.formState.errors.confirmPassword.message}
+                </p>
+              ) : null}
+            </div>
+            {passwordError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {passwordError}
+              </p>
+            ) : null}
+            {passwordMessage ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {passwordMessage}
+              </p>
+            ) : null}
+            <Button type="submit" className="min-h-10" disabled={changePassword.isPending}>
+              {t("settings.changePassword")}
+            </Button>
+          </form>
+          <ConfirmDialog
+            open={pendingPassword !== null}
+            onOpenChange={(open) => {
+              if (!open) {
+                setPendingPassword(null)
+              }
+            }}
+            title={t("confirm.changePassword")}
+            pending={changePassword.isPending}
+            onConfirm={() => {
+              if (pendingPassword) {
+                changePassword.mutate(pendingPassword)
+              }
+            }}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("settings.displayTitle")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className="grid gap-2 text-sm text-muted-foreground">
+            <li>{t("settings.displayTime")}</li>
+            <li>{t("settings.displayCurrency")}</li>
+            <li>{t("settings.displayLanguage")}</li>
+          </ul>
+        </CardContent>
+      </Card>
     </div>
   )
 }

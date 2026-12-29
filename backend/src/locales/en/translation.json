@@ -5,13 +5,18 @@
     "FORBIDDEN": "You do not have permission to perform this action",
     "INVALID_CREDENTIALS": "Invalid email or password",
     "ACCOUNT_DISABLED": "This account has been deactivated",
+    "TOO_MANY_REQUESTS": "Too many attempts. Try again in a few minutes",
     "EMAIL_TAKEN": "An account with this email already exists",
-    "LAST_ADMIN": "Cannot deactivate the last remaining active Admin",
+    "LAST_ADMIN": "Cannot remove the last remaining active Admin",
+    "USER_HAS_HISTORY": "This user has purchase history. Deactivate the account instead",
     "ILLEGAL_TRANSITION": "This action is not allowed in the current status",
     "NOT_FOUND": "Not found",
     "BAD_REQUEST": "Bad request",
     "INTERNAL_ERROR": "Internal server error",
-    "CONFLICT": "Conflict"
+    "STORAGE_UNAVAILABLE": "Photo storage is temporarily unavailable. Try again.",
+    "CONFLICT": "Conflict",
+    "EXPORT_TOO_LARGE": "This export has too many rows. Narrow the date range and try again",
+    "PERIOD_TOO_LONG": "Choose a period of 366 days or less"
   },
   "validation": {
     "nameRequired": "Name is required",
@@ -20,18 +25,23 @@
     "passwordRequired": "Password is required",
     "passwordMin": "Password must be at least 8 characters",
     "titleRequired": "Title is required",
+    "outletRequired": "Choose an outlet",
     "budgetAmountInvalid": "Budget amount must be a number greater than or equal to 0",
     "amountInvalid": "Amount must be a number greater than or equal to 0",
     "currencyInvalid": "Currency must be MMK",
     "decisionInvalid": "Decision must be APPROVE or REJECT",
     "noteRequired": "Note is required",
-    "roleInvalid": "Role must be BUYER, MANAGER, BOSS, or ADMIN",
+    "roleInvalid": "Role must be OPERATION_MANAGER, BOSS, FINANCE_MANAGER, PURCHASING, or ADMIN",
     "receiptRequired": "A receipt photo is required",
+    "receiptCountInvalid": "Upload between 1 and 5 receipt photos",
     "receiptTypeInvalid": "Receipt must be a JPEG, PNG, or WebP image",
     "receiptTooLarge": "Receipt must be 5 MB or smaller",
+    "proposalPhotoRequired": "A proposal photo is required",
+    "proposalPhotoCountInvalid": "Upload between 1 and 5 proposal photos",
+    "proposalPhotoTypeInvalid": "Proposal photo must be a JPEG, PNG, or WebP image",
+    "proposalPhotoTooLarge": "Proposal photo must be 5 MB or smaller",
     "avatarRequired": "A profile picture is required",
     "avatarTypeInvalid": "Profile picture must be a JPEG, PNG, or WebP image",
-    "avatarTooLarge": "Profile picture must be 5 MB or smaller",
-    "openingBalanceInvalid": "Opening balance must be a number greater than or equal to 0"
+    "avatarTooLarge": "Profile picture must be 5 MB or smaller"
   }
 }

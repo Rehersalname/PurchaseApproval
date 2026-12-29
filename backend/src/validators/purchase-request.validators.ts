@@ -1,8 +1,9 @@
 import type { Request } from "express"
 import { body, param, query } from "express-validator"
+import { detectImageMime } from "../utils/image-bytes"
 import { HttpError } from "../utils/http-error"
+import { pageQueryValidators } from "./pagination.validators"
 
-const RECEIPT_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"]
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024
 
 export const createPurchaseRequestValidators = [
@@ -20,6 +21,10 @@ export const createPurchaseRequestValidators = [
     .isIn(["MMK"])
     .withMessage((_value, { req }) => req.t("validation.currencyInvalid")),
   body("submit").optional().isBoolean().toBoolean(),
+  body("outletId")
+    .trim()
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.outletRequired")),
 ]
 
 export const patchPurchaseRequestValidators = [
@@ -39,9 +44,24 @@ export const patchPurchaseRequestValidators = [
     .optional()
     .isIn(["MMK"])
     .withMessage((_value, { req }) => req.t("validation.currencyInvalid")),
+  body("outletId")
+    .optional()
+    .trim()
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.outletRequired")),
 ]
 
 export const idParamValidators = [param("id").notEmpty()]
+
+export const receiptFileValidators = [
+  param("id").notEmpty(),
+  param("receiptId").notEmpty(),
+]
+
+export const proposalPhotoFileValidators = [
+  param("id").notEmpty(),
+  param("photoId").notEmpty(),
+]
 
 export const reviewValidators = [
   param("id").notEmpty(),
@@ -51,7 +71,15 @@ export const reviewValidators = [
   body("note").optional({ nullable: true }).isString(),
 ]
 
-export const manualReviewValidators = [
+export const refuseValidators = [
+  param("id").notEmpty(),
+  body("note")
+    .trim()
+    .notEmpty()
+    .withMessage((_value, { req }) => req.t("validation.noteRequired")),
+]
+
+export const varianceAcknowledgeValidators = [
   param("id").notEmpty(),
   body("note")
     .trim()
@@ -68,7 +96,65 @@ export const listPurchaseRequestValidators = [
   query("updatedTo").optional().isISO8601(),
   query("closedFrom").optional().isISO8601(),
   query("closedTo").optional().isISO8601(),
+  ...pageQueryValidators,
 ]
+
+function imageFilesValidator(field: "receipt" | "photo") {
+  const messages = {
+    receipt: {
+      required: "validation.receiptRequired",
+      count: "validation.receiptCountInvalid",
+      type: "validation.receiptTypeInvalid",
+      tooLarge: "validation.receiptTooLarge",
+    },
+    photo: {
+      required: "validation.proposalPhotoRequired",
+      count: "validation.proposalPhotoCountInvalid",
+      type: "validation.proposalPhotoTypeInvalid",
+      tooLarge: "validation.proposalPhotoTooLarge",
+    },
+  } as const
+  const copy = messages[field]
+  return (req: Request, _res: unknown, next: (err?: unknown) => void) => {
+    const files = Array.isArray(req.files) ? req.files : []
+    if (files.length < 1 || files.length > 5) {
+      next(
+        new HttpError(422, "VALIDATION_ERROR", [
+          {
+            path: field,
+            msg:
+              files.length === 0
+                ? req.t(copy.required)
+                : req.t(copy.count),
+          },
+        ]),
+      )
+      return
+    }
+    for (const file of files) {
+      const detected = file.buffer ? detectImageMime(file.buffer) : null
+      if (!detected) {
+        next(
+          new HttpError(422, "VALIDATION_ERROR", [
+            { path: field, msg: req.t(copy.type) },
+          ]),
+        )
+        return
+      }
+      // Prefer magic-byte MIME; browsers sometimes send image/jpg or an empty type.
+      file.mimetype = detected
+      if (file.size > MAX_RECEIPT_BYTES) {
+        next(
+          new HttpError(422, "VALIDATION_ERROR", [
+            { path: field, msg: req.t(copy.tooLarge) },
+          ]),
+        )
+        return
+      }
+    }
+    next()
+  }
+}
 
 export const receiptValidators = [
   param("id").notEmpty(),
@@ -76,32 +162,10 @@ export const receiptValidators = [
     .isFloat({ min: 0 })
     .withMessage((_value, { req }) => req.t("validation.amountInvalid"))
     .toFloat(),
-  (req: Request, _res: unknown, next: (err?: unknown) => void) => {
-    const file = req.file
-    if (!file) {
-      next(
-        new HttpError(422, "VALIDATION_ERROR", [
-          { path: "receipt", msg: req.t("validation.receiptRequired") },
-        ]),
-      )
-      return
-    }
-    if (!RECEIPT_MIME_TYPES.includes(file.mimetype)) {
-      next(
-        new HttpError(422, "VALIDATION_ERROR", [
-          { path: "receipt", msg: req.t("validation.receiptTypeInvalid") },
-        ]),
-      )
-      return
-    }
-    if (file.size > MAX_RECEIPT_BYTES) {
-      next(
-        new HttpError(422, "VALIDATION_ERROR", [
-          { path: "receipt", msg: req.t("validation.receiptTooLarge") },
-        ]),
-      )
-      return
-    }
-    next()
-  },
+  imageFilesValidator("receipt"),
+]
+
+export const proposalPhotoValidators = [
+  param("id").notEmpty(),
+  imageFilesValidator("photo"),
 ]

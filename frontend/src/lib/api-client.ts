@@ -1,18 +1,27 @@
-import { getAccessToken } from "@/lib/auth-storage"
+import { clearAccessToken, getAccessToken } from "@/lib/auth-storage"
 import { getApiBaseUrl } from "@/lib/env"
-import type { ApiErrorBody } from "@/types/api"
+import type { ApiErrorBody, ApiErrorDetail } from "@/types/api"
 
 export class ApiError extends Error {
   readonly status: number
   readonly code?: string
+  readonly details?: ApiErrorDetail[]
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    details?: ApiErrorDetail[],
+  ) {
     super(message)
     this.name = "ApiError"
     this.status = status
     this.code = code
+    this.details = details
   }
 }
+
+export const AUTH_LOGOUT_EVENT = "nara:auth-logout"
 
 function isFormData(body: BodyInit | null | undefined): body is FormData {
   return typeof FormData !== "undefined" && body instanceof FormData
@@ -21,13 +30,37 @@ function isFormData(body: BodyInit | null | undefined): body is FormData {
 async function parseError(response: Response): Promise<ApiError> {
   try {
     const body = (await response.json()) as ApiErrorBody
-    return new ApiError(
-      response.status,
-      body.error?.message ?? response.statusText,
-      body.error?.code,
-    )
+    const rawDetails = body.error?.details
+    const details = Array.isArray(rawDetails)
+      ? rawDetails.map((item) => {
+          const row = item as { path?: string; msg?: string; field?: string; message?: string }
+          return {
+            field: row.field ?? row.path,
+            message: row.message ?? row.msg ?? "",
+          }
+        })
+      : undefined
+    const detailMessage = details?.find((item) => item.message)?.message
+    const message =
+      body.error?.code === "STORAGE_UNAVAILABLE" && detailMessage
+        ? detailMessage
+        : (body.error?.message ?? response.statusText)
+    return new ApiError(response.status, message, body.error?.code, details)
   } catch {
     return new ApiError(response.status, response.statusText)
+  }
+}
+
+function clearSessionOnUnauthorized(path: string, status: number) {
+  if (status !== 401) {
+    return
+  }
+  if (path.includes("/api/v1/auth/login")) {
+    return
+  }
+  clearAccessToken()
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT))
   }
 }
 
@@ -48,6 +81,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
 
   if (!response.ok) {
+    clearSessionOnUnauthorized(path, response.status)
     throw await parseError(response)
   }
 
@@ -101,6 +135,7 @@ export const api = {
     })
 
     if (!response.ok) {
+      clearSessionOnUnauthorized(path, response.status)
       throw await parseError(response)
     }
 

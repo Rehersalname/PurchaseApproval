@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router"
 import { useTranslation } from "react-i18next"
 import { PageHeader } from "@/components/page-header"
@@ -12,22 +11,15 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { useAuth } from "@/features/auth/use-auth"
-import { queryKeys } from "@/features/queues/query-keys"
-import { countActionable } from "@/features/requests/concerned-actor"
-import { api } from "@/lib/api-client"
+import { usePurchaseRequests } from "@/features/queues/use-queue"
 import { cn } from "@/lib/utils"
-import type { PurchaseRequestListResponse } from "@/types/api"
 
 export function HomePage() {
   const { t } = useTranslation()
   const { user, isAuthenticated } = useAuth()
-  const listQuery = useQuery({
-    queryKey: queryKeys.purchaseRequests.list({}),
-    queryFn: () => api.get<PurchaseRequestListResponse>("/api/v1/purchase-requests"),
-    enabled: isAuthenticated,
-  })
+  const listQuery = usePurchaseRequests({}, { enabled: isAuthenticated })
 
-  const actionable = countActionable(listQuery.data?.items ?? [], user)
+  const actionable = listQuery.actionableCount
 
   return (
     <div>
@@ -43,19 +35,13 @@ export function HomePage() {
             <Link to="/login" className={cn(buttonVariants(), "min-h-10")}>
               {t("nav.login")}
             </Link>
-            <Link
-              to="/register"
-              className={cn(buttonVariants({ variant: "outline" }), "min-h-10")}
-            >
-              {t("nav.register")}
-            </Link>
           </CardContent>
         </Card>
       ) : (
         <QueryStatus
           isPending={listQuery.isPending}
           isError={listQuery.isError}
-          isFetching={listQuery.isFetching}
+          isFetching={listQuery.isFetching && !listQuery.isFetchingNextPage}
           errorMessage={listQuery.error?.message}
           isEmpty={false}
           onRetry={() => {
@@ -78,7 +64,7 @@ export function HomePage() {
                 </Link>
               </CardContent>
             </Card>
-            {user?.role === "BUYER" ? (
+            {user?.role === "OPERATION_MANAGER" ? (
               <Card>
                 <CardHeader>
                   <CardTitle>{t("nav.newRequest")}</CardTitle>

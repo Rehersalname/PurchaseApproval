@@ -9,10 +9,14 @@ import {
   createPurchaseRequestValidators,
   idParamValidators,
   listPurchaseRequestValidators,
-  manualReviewValidators,
+  receiptFileValidators,
+  proposalPhotoFileValidators,
   patchPurchaseRequestValidators,
   receiptValidators,
+  proposalPhotoValidators,
+  refuseValidators,
   reviewValidators,
+  varianceAcknowledgeValidators,
 } from "../../validators/purchase-request.validators"
 
 export const purchaseRequestsRouter = Router()
@@ -43,7 +47,7 @@ purchaseRequestsRouter.get(
 purchaseRequestsRouter.post(
   "/",
   authenticate,
-  authorize("BUYER"),
+  authorize("OPERATION_MANAGER"),
   createPurchaseRequestValidators,
   validate,
   purchaseRequestsController.create,
@@ -61,7 +65,7 @@ purchaseRequestsRouter.get(
 purchaseRequestsRouter.patch(
   "/:id",
   authenticate,
-  authorize("BUYER"),
+  authorize("OPERATION_MANAGER"),
   patchPurchaseRequestValidators,
   validate,
   purchaseRequestsController.patch,
@@ -70,19 +74,19 @@ purchaseRequestsRouter.patch(
 purchaseRequestsRouter.post(
   "/:id/submit",
   authenticate,
-  authorize("BUYER"),
+  authorize("OPERATION_MANAGER"),
   idParamValidators,
   validate,
   purchaseRequestsController.submit,
 )
 
 purchaseRequestsRouter.post(
-  "/:id/manager-review",
+  "/:id/withdraw",
   authenticate,
-  authorize("MANAGER"),
-  reviewValidators,
+  authorize("OPERATION_MANAGER"),
+  idParamValidators,
   validate,
-  purchaseRequestsController.managerReview,
+  purchaseRequestsController.withdraw,
 )
 
 purchaseRequestsRouter.post(
@@ -95,29 +99,66 @@ purchaseRequestsRouter.post(
 )
 
 purchaseRequestsRouter.post(
+  "/:id/finance-review",
+  authenticate,
+  authorize("FINANCE_MANAGER"),
+  reviewValidators,
+  validate,
+  purchaseRequestsController.financeReview,
+)
+
+purchaseRequestsRouter.post(
+  "/:id/refuse",
+  authenticate,
+  authorize("PURCHASING"),
+  refuseValidators,
+  validate,
+  purchaseRequestsController.purchasingRefuse,
+)
+
+purchaseRequestsRouter.post(
+  "/:id/variance-acknowledge",
+  authenticate,
+  authorize("BOSS", "FINANCE_MANAGER"),
+  varianceAcknowledgeValidators,
+  validate,
+  purchaseRequestsController.varianceAcknowledge,
+)
+
+purchaseRequestsRouter.post(
   "/:id/receipt",
   authenticate,
-  authorize("BUYER"),
-  receiptUpload.single("receipt"),
+  authorize("PURCHASING"),
+  receiptUpload.array("receipt", 5),
   receiptValidators,
   validate,
   purchaseRequestsController.logReceipt,
 )
 
-purchaseRequestsRouter.get(
-  "/:id/receipt-file",
+purchaseRequestsRouter.post(
+  "/:id/proposal-photos",
   authenticate,
-  authorize(...AUTHENTICATED_ROLES),
-  idParamValidators,
+  authorize("OPERATION_MANAGER"),
+  receiptUpload.array("photo", 5),
+  proposalPhotoValidators,
   validate,
-  purchaseRequestsController.receiptFile,
+  purchaseRequestsController.replaceProposalPhotos,
 )
 
-purchaseRequestsRouter.post(
-  "/:id/manual-review",
+purchaseRequestsRouter.get(
+  "/:id/proposal-photos/:photoId/file",
   authenticate,
-  authorize("MANAGER"),
-  manualReviewValidators,
+  authorize(...AUTHENTICATED_ROLES),
+  proposalPhotoFileValidators,
   validate,
-  purchaseRequestsController.manualReview,
+  purchaseRequestsController.proposalPhotoFile,
+)
+
+purchaseRequestsRouter.get(
+  "/:id/receipts/:receiptId/file",
+  authenticate,
+  authorize(...AUTHENTICATED_ROLES),
+  receiptFileValidators,
+  validate,
+  purchaseRequestsController.receiptFile,
 )

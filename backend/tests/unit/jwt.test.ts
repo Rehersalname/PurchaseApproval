@@ -3,8 +3,8 @@ import { signAccessToken, verifyAccessToken } from "../../src/utils/jwt"
 
 describe("jwt", () => {
   it("round-trips sub and role", () => {
-    const token = signAccessToken({ sub: "user-1", role: "BUYER" })
-    expect(verifyAccessToken(token)).toEqual({ sub: "user-1", role: "BUYER" })
+    const token = signAccessToken({ sub: "user-1", role: "OPERATION_MANAGER" })
+    expect(verifyAccessToken(token)).toEqual({ sub: "user-1", role: "OPERATION_MANAGER" })
   })
 
   it("throws 401 UNAUTHORIZED for garbage tokens", () => {
@@ -19,7 +19,7 @@ describe("jwt", () => {
   })
 
   it("throws 401 UNAUTHORIZED for tampered tokens", () => {
-    const token = signAccessToken({ sub: "user-1", role: "BUYER" })
+    const token = signAccessToken({ sub: "user-1", role: "OPERATION_MANAGER" })
     try {
       verifyAccessToken(`${token}x`)
       throw new Error("expected throw")
@@ -31,7 +31,7 @@ describe("jwt", () => {
 
   it("throws 401 UNAUTHORIZED for expired tokens", async () => {
     const token = signAccessToken(
-      { sub: "user-1", role: "MANAGER" },
+      { sub: "user-1", role: "FINANCE_MANAGER" },
       { expiresIn: "1ms" },
     )
     await new Promise((resolve) => setTimeout(resolve, 20))

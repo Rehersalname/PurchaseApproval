@@ -11,12 +11,17 @@ function t(req: Request, key: string, fallback: string) {
 }
 
 function multerFieldPath(field?: string): string {
-  return field === "avatar" || field === "receipt" ? field : (field ?? "file")
+  return field === "avatar" || field === "receipt" || field === "photo"
+    ? field
+    : (field ?? "file")
 }
 
 function multerTooLargeMessage(req: Request, field?: string): string {
   if (field === "avatar") {
     return t(req, "validation.avatarTooLarge", "Profile picture must be 5 MB or smaller")
+  }
+  if (field === "photo") {
+    return t(req, "validation.proposalPhotoTooLarge", "Proposal photo must be 5 MB or smaller")
   }
   return t(req, "validation.receiptTooLarge", "Receipt must be 5 MB or smaller")
 }
@@ -56,6 +61,16 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return
   }
 
+  if (err instanceof Error && err.message === "ILLEGAL_TRANSITION") {
+    res.status(409).json({
+      error: {
+        code: "ILLEGAL_TRANSITION",
+        message: t(req, "errors.ILLEGAL_TRANSITION", "This action is not allowed in the current status"),
+      },
+    })
+    return
+  }
+
   if (err instanceof SyntaxError && "body" in err) {
     res.status(400).json({
       error: {
@@ -67,10 +82,12 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   }
 
   console.error(err)
+  const isDev = process.env.NODE_ENV !== "production"
+  const message = t(req, "errors.INTERNAL_ERROR", "Internal server error")
   res.status(500).json({
     error: {
       code: "INTERNAL_ERROR",
-      message: t(req, "errors.INTERNAL_ERROR", "Internal server error"),
+      message: isDev && err instanceof Error && err.message ? err.message : message,
     },
   })
 }

@@ -5,38 +5,40 @@ import { jsonResponse, requestPath } from "@/test/fetch"
 import { buyerUser, makeRequest, managerUser } from "@/test/fixtures"
 import { renderApp, screen } from "@/test/render"
 
-function ManagerQueuePage() {
-  const query = useQueue("manager")
+function FinanceQueuePage() {
+  const query = useQueue("finance")
   return (
     <div>
-      <h1>Manager queue</h1>
+      <h1>Finance queue</h1>
       <QueryStatus
         isPending={query.isPending}
         isError={query.isError}
-        isFetching={query.isFetching}
+        isFetching={query.isFetching && !query.isFetchingNextPage}
         errorMessage={query.error?.message}
-        isEmpty={(query.data?.items.length ?? 0) === 0}
+        isEmpty={query.items.length === 0}
         onRetry={() => {
           void query.refetch()
         }}
       >
-        <QueueList items={query.data?.items ?? []} />
+        <QueueList items={query.items} />
       </QueryStatus>
     </div>
   )
 }
 
-describe("Manager queue (status filter)", () => {
-  it("lets a Finance Manager see pending-manager items", async () => {
-    await renderApp(<ManagerQueuePage />, {
+describe("Finance queue (status filter)", () => {
+  it("lets a Finance Manager see pending-finance items", async () => {
+    await renderApp(<FinanceQueuePage />, {
       user: managerUser,
       fetchHandler: (url) => {
         if (requestPath(url).includes("/api/v1/purchase-requests")) {
-          return jsonResponse({ items: [makeRequest({ title: "Office chairs" })] })
+          return jsonResponse({
+            items: [makeRequest({ title: "Office chairs", status: "PENDING_FINANCE" })],
+          })
         }
       },
     })
-    expect(await screen.findByRole("heading", { name: "Manager queue" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Finance queue" })).toBeInTheDocument()
     expect(await screen.findByText("Office chairs")).toBeInTheDocument()
   })
 

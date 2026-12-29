@@ -1,25 +1,19 @@
 import { Router } from "express"
 import * as authController from "../../controllers/auth.controller"
+import { authRateLimit } from "../../middleware/auth-rate-limit"
 import { authenticate } from "../../middleware/authenticate"
 import { authorize } from "../../middleware/authorize"
 import { publicRoute } from "../../middleware/public-route"
 import { validate } from "../../middleware/validate"
 import { AUTHENTICATED_ROLES } from "../../types/role"
-import { loginValidators, registerValidators } from "../../validators/auth.validators"
+import { loginValidators } from "../../validators/auth.validators"
 
 export const authRouter = Router()
 
 authRouter.post(
-  "/register",
-  publicRoute,
-  registerValidators,
-  validate,
-  authController.register,
-)
-
-authRouter.post(
   "/login",
   publicRoute,
+  authRateLimit,
   loginValidators,
   validate,
   authController.login,

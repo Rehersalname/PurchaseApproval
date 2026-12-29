@@ -28,7 +28,7 @@ If `audit/reports/` is missing, create that directory only so the report can be 
 ## When invoked
 
 1. Identify scope from the parent prompt (paths, PR/diff, feature). If omitted, audit the current uncommitted and branch diff versus the default branch, plus the touched modules.
-2. Read `PROJECT_SPEC.md` for intended auth, RBAC, FSM, and API contracts so you can separate **spec-accepted behavior**, **implementation bugs**, and **spec-level residual risk**.
+2. Read `PROJECT_SPEC.md` and `.cursor/skills/purchase-approval/SKILL.md` for intended auth, RBAC, FSM, API contracts, and hosting/storage (NFR-15 / §12.4) so you can separate **spec-accepted behavior**, **implementation bugs**, and **spec-level residual risk**. Approval-only is intended: no cash ledger.
 3. Inspect the relevant code (and tests only as evidence). Confirm findings; do not guess.
 4. Check the areas below. Skip noise (style, naming, coverage hunting) unless it creates a real production risk.
 5. Write the report, then return the same summary to the parent with the file path.
@@ -42,11 +42,27 @@ If `audit/reports/` is missing, create that directory only so the report can be 
 | Input validation | Unvalidated bodies/query/files, type/range/size, extra fields that change control flow |
 | Performance | N+1 queries, missing filters/indexes, unbounded lists, hot-path extra round-trips, expensive algorithms |
 | Reliability | Missing error handling, partial writes, non-idempotent side effects, poison-message / retry hazards |
-| Concurrency | Lost updates, double-submit, TOCTOU, duplicate ledger posts, race on status transitions |
+| Concurrency | Lost updates, double-submit, TOCTOU, race on status transitions |
 | Resources | Unbounded memory/disk (uploads, blobs), connection exhaustion, missing timeouts |
-| Scalability | Work that will not hold under concurrent users or growing request/ledger volume |
+| Scalability | Work that will not hold under concurrent users or growing request volume |
 
 Cite file paths (and line ranges when useful). Do not include secrets, tokens, passwords, or PII in the report.
+
+Treat as **accepted / spec-intended** (do not file as findings unless the code violates them):
+
+- Free Render API may sleep (~15 min idle). Planned fix is Render Starter (~$7), not a rewrite.
+- `FILE_STORAGE=supabase` with a **private** bucket + API service role is the hosted file store. Local/tests stay `FILE_STORAGE=local`.
+- No Render persistent disk. Do not recommend buying disk or putting files on ephemeral web-service disk.
+- Public JSON keeps authenticated GET file paths. Do not recommend public buckets or CDN object URLs.
+- Supabase Free Postgres may pause after idle; GitHub Action `keep-hosted-demo-awake` GETs hosted `/health` (`SELECT 1`) three times daily from the default branch to reduce that risk. It prevents pauses but does not auto-restore one. Do not demand high-frequency pings or treat this as a missing PITR feature unless asked.
+- v1 is approval only: no cash / cash-equivalent accounts, opening balances, or ledger. Reports of open + `CLOSED`/`WITHDRAWN` in period remaining readable by any authenticated role is intended. OM withdraw (Needs revise → `WITHDRAWN`) is soft terminate with history kept — not a hard delete.
+- Hosted first-Admin bootstrap is **deferred until deploy**. Local seed already creates `admin@local.test`. Do not file “no production Admin bootstrap” as a finding, and do not recommend public register to solve it.
+
+Treat as a **finding** if present (these are no longer accepted):
+
+- Public register: `POST /auth/register`, a `/register` page, or any self-serve signup
+- Email invites, magic links, or invite tokens
+- Creating users (any role) without `ADMIN`/`BOSS` `POST /users` (except local seed)
 
 ## Report format
 
@@ -68,7 +84,7 @@ Save exactly this structure:
 - **Mitigation:** concrete fix; do not write the patch
 
 ## Residual / accepted
-Spec-intended or explicitly accepted risks (if any).
+Spec-intended or explicitly accepted risks (if any), including the hosting bullets above.
 
 ## Out of scope
 What was not reviewed and why.

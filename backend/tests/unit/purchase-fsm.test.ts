@@ -1,40 +1,38 @@
-import {
-  applyTransition,
-  canTransition,
-} from "../../src/domain/purchase-fsm"
+import { applyTransition, canTransition } from "../../src/domain/purchase-fsm"
 
 describe("purchase FSM", () => {
-  it("allows the happy-path transitions", () => {
-    expect(applyTransition("SUBMITTED", "SUBMIT")).toBe("PENDING_MANAGER")
-    expect(applyTransition("PENDING_MANAGER", "MANAGER_APPROVE")).toBe(
-      "PENDING_BOSS",
-    )
-    expect(applyTransition("PENDING_BOSS", "BOSS_APPROVE")).toBe("APPROVED_READY")
+  it("follows Operation Manager → Boss → Finance → Purchasing", () => {
+    expect(applyTransition("SUBMITTED", "SUBMIT")).toBe("PENDING_BOSS")
+    expect(applyTransition("PENDING_BOSS", "BOSS_APPROVE")).toBe("PENDING_FINANCE")
+    expect(applyTransition("PENDING_FINANCE", "FINANCE_APPROVE")).toBe("APPROVED_READY")
     expect(applyTransition("APPROVED_READY", "LOG_RECEIPT")).toBe("RECEIPT_LOGGED")
-    expect(applyTransition("RECEIPT_LOGGED", "RUN_VARIANCE")).toBe(
-      "FINANCE_REVIEW",
+    expect(applyTransition("RECEIPT_LOGGED", "RUN_VARIANCE")).toBe("VARIANCE_REVIEW")
+    expect(applyTransition("VARIANCE_REVIEW", "VARIANCE_WITHIN")).toBe("CLOSED")
+    expect(applyTransition("VARIANCE_REVIEW", "VARIANCE_OVER")).toBe("VARIANCE_REVIEW")
+    expect(applyTransition("VARIANCE_REVIEW", "BOSS_VARIANCE_ACK")).toBe("VARIANCE_REVIEW")
+    expect(applyTransition("VARIANCE_REVIEW", "FINANCE_VARIANCE_ACK")).toBe(
+      "VARIANCE_REVIEW",
     )
-    expect(applyTransition("FINANCE_REVIEW", "VARIANCE_WITHIN")).toBe("CLOSED")
-    expect(applyTransition("FINANCE_REVIEW", "VARIANCE_OVER")).toBe(
-      "MANUAL_REVIEW",
-    )
-    expect(applyTransition("MANUAL_REVIEW", "MANUAL_CLOSE")).toBe("CLOSED")
+    expect(applyTransition("VARIANCE_REVIEW", "VARIANCE_ACK_COMPLETE")).toBe("CLOSED")
   })
 
-  it("returns reject loops to SUBMITTED", () => {
-    expect(applyTransition("PENDING_MANAGER", "MANAGER_REJECT")).toBe("SUBMITTED")
+  it("returns rejects and purchasing refuse to Operation Manager", () => {
     expect(applyTransition("PENDING_BOSS", "BOSS_REJECT")).toBe("SUBMITTED")
+    expect(applyTransition("PENDING_FINANCE", "FINANCE_REJECT")).toBe("SUBMITTED")
+    expect(applyTransition("APPROVED_READY", "PURCHASING_REFUSE")).toBe("SUBMITTED")
   })
 
-  it("rejects illegal jumps", () => {
-    expect(canTransition("PENDING_MANAGER", "BOSS_APPROVE")).toBe(false)
-    expect(canTransition("SUBMITTED", "MANAGER_APPROVE")).toBe(false)
-    expect(canTransition("APPROVED_READY", "VARIANCE_WITHIN")).toBe(false)
-    expect(canTransition("CLOSED", "SUBMIT")).toBe(false)
-    expect(() => applyTransition("PENDING_MANAGER", "BOSS_APPROVE")).toThrow(
-      "ILLEGAL_TRANSITION",
-    )
-    expect(() => applyTransition("CLOSED", "MANUAL_CLOSE")).toThrow(
+  it("lets Operation Manager withdraw a needs-revise request", () => {
+    expect(applyTransition("SUBMITTED", "WITHDRAW")).toBe("WITHDRAWN")
+    expect(canTransition("PENDING_BOSS", "WITHDRAW")).toBe(false)
+    expect(canTransition("WITHDRAWN", "SUBMIT")).toBe(false)
+  })
+
+  it("blocks skipped reviews", () => {
+    expect(canTransition("SUBMITTED", "BOSS_APPROVE")).toBe(false)
+    expect(canTransition("PENDING_BOSS", "FINANCE_APPROVE")).toBe(false)
+    expect(canTransition("SUBMITTED", "FINANCE_APPROVE")).toBe(false)
+    expect(() => applyTransition("PENDING_BOSS", "FINANCE_APPROVE")).toThrow(
       "ILLEGAL_TRANSITION",
     )
   })

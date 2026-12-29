@@ -1,25 +1,36 @@
 import { useQuery } from "@tanstack/react-query"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { Link } from "react-router"
 import { PageHeader } from "@/components/page-header"
 import { QueryStatus } from "@/components/query-status"
+import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { queryKeys } from "@/features/queues/query-keys"
-import { api, buildQuery } from "@/lib/api-client"
-import { formatYangon, isoToYangonLocalInput, yangonLocalToIso } from "@/lib/datetime"
+import {
+  snapshotOmLabel,
+  snapshotPurchasingLabel,
+  snapshotReviewLabel,
+} from "@/features/reports/snapshot-label"
+import { api, ApiError, buildQuery } from "@/lib/api-client"
+import {
+  formatYangon,
+  isoToYangonLocalInput,
+  yangonLocalToIso,
+  yangonLocalToIsoEndOfMinute,
+  yangonMonthStartLocal,
+} from "@/lib/datetime"
 import { downloadCsv } from "@/lib/download"
-import { formatMmk } from "@/lib/money"
-import type { FinanceReportsResponse, FinanceSummaryResponse } from "@/types/api"
+import type { ReportsResponse } from "@/types/api"
 
 function defaultPeriod() {
-  const now = new Date()
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0))
+  const nowIso = new Date().toISOString()
   return {
-    from: isoToYangonLocalInput(start.toISOString()),
-    to: isoToYangonLocalInput(now.toISOString()),
+    from: yangonMonthStartLocal(nowIso),
+    to: isoToYangonLocalInput(nowIso),
   }
 }
 
@@ -32,18 +43,13 @@ export function ReportsPage() {
   const [exportError, setExportError] = useState<string | null>(null)
 
   const fromIso = yangonLocalToIso(applied.from)
-  const toIso = yangonLocalToIso(applied.to)
-
-  const summaryQuery = useQuery({
-    queryKey: queryKeys.finance.summary,
-    queryFn: () => api.get<FinanceSummaryResponse>("/api/v1/finance/summary"),
-  })
+  const toIso = yangonLocalToIsoEndOfMinute(applied.to)
 
   const reportsQuery = useQuery({
-    queryKey: queryKeys.finance.reports(fromIso, toIso),
+    queryKey: queryKeys.reports.list(fromIso, toIso),
     queryFn: () =>
-      api.get<FinanceReportsResponse>(
-        `/api/v1/finance/reports${buildQuery({ from: fromIso, to: toIso })}`,
+      api.get<ReportsResponse>(
+        `/api/v1/reports${buildQuery({ from: fromIso, to: toIso })}`,
       ),
   })
 
@@ -51,11 +57,13 @@ export function ReportsPage() {
     setExportError(null)
     try {
       await downloadCsv(
-        `/api/v1/finance/reports/export${buildQuery({ from: fromIso, to: toIso })}`,
-        "finance-report.csv",
+        `/api/v1/reports/export${buildQuery({ from: fromIso, to: toIso })}`,
+        "reports.csv",
       )
-    } catch {
-      setExportError(t("requests.exportFailed"))
+    } catch (error) {
+      setExportError(
+        error instanceof ApiError ? error.message : t("requests.exportFailed"),
+      )
     }
   }
 
@@ -85,33 +93,6 @@ export function ReportsPage() {
           {exportError}
         </p>
       ) : null}
-
-      <QueryStatus
-        isPending={summaryQuery.isPending}
-        isError={summaryQuery.isError}
-        isFetching={summaryQuery.isFetching}
-        errorMessage={summaryQuery.error?.message}
-        isEmpty={false}
-        pendingLabel={t("common.loading")}
-        onRetry={() => {
-          void summaryQuery.refetch()
-        }}
-      >
-        <section className="grid gap-4 sm:grid-cols-3">
-          <MetricCard
-            title={t("reports.cash")}
-            value={formatMmk(summaryQuery.data?.cashBalance ?? 0)}
-          />
-          <MetricCard
-            title={t("reports.cashEquivalents")}
-            value={formatMmk(summaryQuery.data?.cashEquivalentsBalance ?? 0)}
-          />
-          <MetricCard
-            title={t("reports.combined")}
-            value={formatMmk(summaryQuery.data?.combinedLiquidity ?? 0)}
-          />
-        </section>
-      </QueryStatus>
 
       <form
         className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3"
@@ -147,6 +128,27 @@ export function ReportsPage() {
         </div>
       </form>
 
+      {reportsQuery.data ? (
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard
+            title={t("reports.closedPurchases")}
+            value={String(reportsQuery.data.totals.count)}
+          />
+          <MetricCard
+            title={t("reports.ongoingPurchases")}
+            value={String(reportsQuery.data.totals.ongoingCount)}
+          />
+          <MetricCard
+            title={t("reports.overBudgetCount")}
+            value={String(reportsQuery.data.totals.overBudgetCount)}
+          />
+          <MetricCard
+            title={t("reports.withinBudgetCount")}
+            value={String(reportsQuery.data.totals.withinBudgetCount)}
+          />
+        </section>
+      ) : null}
+
       <QueryStatus
         isPending={reportsQuery.isPending}
         isError={reportsQuery.isError}
@@ -159,46 +161,53 @@ export function ReportsPage() {
           void reportsQuery.refetch()
         }}
       >
-        <section className="grid gap-4 sm:grid-cols-3">
-          <MetricCard
-            title={t("reports.totalOutflow")}
-            value={formatMmk(reportsQuery.data?.totals.totalActual ?? 0)}
-          />
-          <MetricCard
-            title={t("reports.overBudgetCount")}
-            value={String(reportsQuery.data?.totals.overBudgetCount ?? 0)}
-          />
-          <MetricCard
-            title={t("reports.budgetVsActual")}
-            value={`${formatMmk(reportsQuery.data?.totals.totalBudget ?? 0)} / ${formatMmk(reportsQuery.data?.totals.totalActual ?? 0)}`}
-          />
-        </section>
-
         <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+          <table className="w-full min-w-[56rem] text-left text-sm">
             <thead className="bg-muted/60 text-muted-foreground">
               <tr>
-                <th className="px-3 py-2 font-medium">{t("requests.titleLabel")}</th>
-                <th className="px-3 py-2 font-medium">{t("requests.budgetAmount")}</th>
-                <th className="px-3 py-2 font-medium">{t("requests.amount")}</th>
-                <th className="px-3 py-2 font-medium">{t("requests.variance")}</th>
-                <th className="px-3 py-2 font-medium">{t("reports.closedAt")}</th>
+                <th className="px-3 py-2 font-medium">{t("requests.number")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.date")}</th>
+                <th className="px-3 py-2 font-medium">{t("requests.descriptionLabel")}</th>
+                <th className="px-3 py-2 font-medium">{t("requests.outlet")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.operationManager")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.boss")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.financeManager")}</th>
+                <th className="px-3 py-2 font-medium">{t("reports.purchasing")}</th>
+                <th className="px-3 py-2 font-medium">{t("requests.status")}</th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id} className="border-t">
-                  <td className="px-3 py-2">{item.title}</td>
-                  <td className="px-3 py-2">{formatMmk(item.budgetAmount)}</td>
-                  <td className="px-3 py-2">{formatMmk(item.amount)}</td>
-                  <td className="px-3 py-2">
-                    {formatMmk(item.varianceAmount)} ·{" "}
-                    {item.withinBudget
-                      ? t("requests.withinBudget")
-                      : t("requests.overBudget")}
+                  <td className="px-3 py-2 whitespace-nowrap font-medium">
+                    {item.requestNumber}
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    {formatYangon(item.createdAt)}
                   </td>
                   <td className="px-3 py-2">
-                    {item.closedAt ? formatYangon(item.closedAt) : "—"}
+                    <Link
+                      to={`/requests/${item.id}`}
+                      className="font-medium hover:underline"
+                    >
+                      {item.title}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-2">{item.outletName}</td>
+                  <td className="px-3 py-2">
+                    {snapshotOmLabel(item.operationManager, (key) => t(key))}
+                  </td>
+                  <td className="px-3 py-2">
+                    {snapshotReviewLabel(item.boss, (key) => t(key))}
+                  </td>
+                  <td className="px-3 py-2">
+                    {snapshotReviewLabel(item.finance, (key) => t(key))}
+                  </td>
+                  <td className="px-3 py-2">
+                    {snapshotPurchasingLabel(item.purchasing, (key) => t(key))}
+                  </td>
+                  <td className="px-3 py-2">
+                    <StatusBadge status={item.status} displayStatus={item.displayStatus} />
                   </td>
                 </tr>
               ))}

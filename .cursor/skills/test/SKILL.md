@@ -13,7 +13,9 @@ description: >-
 
 Write and run a small, high-value set of tests for the code being changed. Focus on critical business logic, public APIs, edge cases, regressions, and bug fixes—not exhaustive coverage. Prefer behavior-focused tests over implementation details. Reuse and extend existing tests instead of creating duplicates. Keep the test suite fast and maintainable. Run only the relevant tests when possible, and report any failures with concise explanations. Avoid writing low-value or redundant tests solely to increase coverage.
 
-`PROJECT_SPEC.md` wins on expected statuses, roles, error codes, and API shapes. Do not assert stale skill names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTED`).
+`PROJECT_SPEC.md` and `.cursor/skills/purchase-approval/SKILL.md` win on expected statuses, roles, error codes, and API shapes. Do not assert stale skill names (`APPROVED`, `PURCHASED`, `RECONCILED`, `REJECTED`). Do not add cash / opening-balance tests — those APIs are gone. Do not add public-register cases. Create users via Admin/Boss (`POST /users`) or Prisma helpers. Do not require email-invite tests.
+
+Backend tests use Docker Postgres on host **5434** and `FILE_STORAGE=local` (temp `UPLOADS_DIR` / `AVATARS_DIR`). Do not call live Supabase Storage or require `FILE_STORAGE=supabase` for the suite. Public JSON still exposes authenticated GET file paths, not bucket URLs.
 
 ## Workflow
 
@@ -27,11 +29,11 @@ Write and run a small, high-value set of tests for the code being changed. Focus
 
 | Priority | Examples in this repo |
 | --- | --- |
-| Critical business logic | `purchase-fsm` transitions, `checkFinanceVariance` (Within / Over Budget, cents), concerned-actor rules |
-| Public APIs | Auth, RBAC 401/403, `409 ILLEGAL_TRANSITION`, receipt/avatar multipart 422, `{ user }` / `{ items }` / `{ purchaseRequest }` shapes |
+| Critical business logic | `purchase-fsm` transitions, `checkVariance` (Within / Over Budget, cents), concerned-actor rules |
+| Public APIs | Login/me (no register), RBAC 401/403, `409 ILLEGAL_TRANSITION`, receipt/avatar multipart 422, `{ user }` / `{ items, nextCursor }` / `{ purchaseRequest }` shapes. No cash / opening-balance APIs. |
 | Edge cases | Last Admin, deactivated login, missing file, illegal jump, empty list |
 | Regressions / bug fixes | One test that would have failed before the fix |
-| UI behavior | Roles, labels, headings via `renderApp`; QueryStatus pending/error/empty — not CSS class strings or internal state |
+| UI behavior | Roles, labels, headings via `renderApp`; QueryStatus pending/error/empty; Yes/No on account changes; reports title is a link; notifications hide Mark as read when `needsAction` is false — not CSS class strings or internal state |
 
 Do **not** add tests for: private helpers with no behavior, snapshot/class-string UI, duplicate happy paths already in `purchase-flow` / page tests, or extra locales.
 

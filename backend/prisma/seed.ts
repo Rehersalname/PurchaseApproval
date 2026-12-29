@@ -6,15 +6,28 @@ const SEED_PASSWORD = "Password123!"
 async function main() {
   const passwordHash = await hashPassword(SEED_PASSWORD)
 
+  await prisma.user.deleteMany({
+    where: { email: { in: ["buyer@local.test", "manager@local.test"] } },
+  })
+
   const users = [
     { name: "Admin", email: "admin@local.test", role: "ADMIN" as const },
     { name: "Boss", email: "boss@local.test", role: "BOSS" as const },
     {
       name: "Finance Manager",
-      email: "manager@local.test",
-      role: "MANAGER" as const,
+      email: "finance@local.test",
+      role: "FINANCE_MANAGER" as const,
     },
-    { name: "Buyer", email: "buyer@local.test", role: "BUYER" as const },
+    {
+      name: "Operation Manager",
+      email: "operations@local.test",
+      role: "OPERATION_MANAGER" as const,
+    },
+    {
+      name: "Purchasing",
+      email: "purchasing@local.test",
+      role: "PURCHASING" as const,
+    },
   ]
 
   for (const user of users) {
@@ -25,45 +38,12 @@ async function main() {
     })
   }
 
-  const cash = await prisma.financialAccount.findFirst({
-    where: { isDefaultCash: true },
-  })
-  if (!cash) {
-    await prisma.financialAccount.create({
-      data: {
-        name: "Cash",
-        kind: "CASH",
-        isDefaultCash: true,
-        openingBalance: 0,
-      },
-    })
-  }
-
-  const cashEq = await prisma.financialAccount.findFirst({
-    where: { kind: "CASH_EQUIVALENT" },
-  })
-  if (!cashEq) {
-    await prisma.financialAccount.create({
-      data: {
-        name: "Cash Equivalents",
-        kind: "CASH_EQUIVALENT",
-        isDefaultCash: false,
-        openingBalance: 0,
-      },
-    })
-  }
-
-  const purchases = await prisma.financialAccount.findFirst({
-    where: { kind: "EXPENSE" },
-  })
-  if (!purchases) {
-    await prisma.financialAccount.create({
-      data: {
-        name: "Purchases",
-        kind: "EXPENSE",
-        isDefaultCash: false,
-        openingBalance: 0,
-      },
+  const outlets = ["Main Shop", "Downtown", "North Branch", "South Branch"]
+  for (const name of outlets) {
+    await prisma.outlet.upsert({
+      where: { name },
+      update: { isActive: true },
+      create: { name, isActive: true },
     })
   }
 }
