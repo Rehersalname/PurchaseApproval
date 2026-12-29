@@ -89,11 +89,6 @@ Edit `JWT_SECRET` in `backend/.env` before any non-local use. Seed users (passwo
 
 | Email | Role |
 | --- | --- |
-| `admin@local.test` | ADMIN |
-| `boss@local.test` | BOSS |
-| `finance@local.test` | FINANCE_MANAGER |
-| `operations@local.test` | OPERATION_MANAGER |
-| `purchasing@local.test` | PURCHASING |
 
 ### 3. Web app
 
@@ -161,14 +156,6 @@ This demo:
 There is **no** public register. An Admin or Boss creates users on `/users`. Do **not** run `npm run db:seed` against Supabase (`Password123!` / `*.local.test` are local-only).
 
 **First Admin on hosted (until §14 bootstrap ships):** after migrate succeeds, insert one Admin with a strong password via Prisma Studio (or a one-off SQL/`bcrypt` hash), then log in and create the other roles on `/users`. Example pattern (change these):
-
-| Email | Role | Password (example — pick your own) |
-| --- | --- | --- |
-| `admin@yourcompany.com` | ADMIN | `NaraAdmin!2026` |
-| `boss@yourcompany.com` | BOSS | `NaraBoss!2026` |
-| `finance@yourcompany.com` | FINANCE_MANAGER | `NaraFinance!2026` |
-| `operations@yourcompany.com` | OPERATION_MANAGER | `NaraOps!2026` |
-| `purchasing@yourcompany.com` | PURCHASING | `NaraBuy!2026` |
 
 Change every password after first login (Settings). Do not reuse the local seed password on the demo.
 
